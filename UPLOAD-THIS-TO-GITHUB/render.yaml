@@ -3,9 +3,15 @@ services:
     name: closed-caption
     runtime: node
     plan: free
-    buildCommand: npm install
+    # package-lock.json is committed: a clean, reproducible install without the dev dependencies (Playwright is dev only)
+    buildCommand: npm ci --omit=dev
     startCommand: node server.js
-    healthCheckPath: /
+    healthCheckPath: /healthz        # cheap text "ok"; never the gzipped index.html
     envVars:
-      - key: RESTORE_KEY        # seals each phone's copy of its room; a random secret, never the source default
+      - key: NODE_VERSION           # Node 22 (package.json "engines" says the same; test/index.js relies on 22's directory resolution)
+        value: "22"
+      - key: RESTORE_KEY            # seals each phone's copy of its room; a random secret, never the source default
         generateValue: true
+      # RENDER_GIT_COMMIT is set by Render and becomes the cache-busting BUILD token (/build.json, window.CC_BUILD).
+      # Not set on purpose on the free plan (no disk): DATA_DIR (the server Gallery is memory-only; phones carry it),
+      # STATS_KEY (/stats is 404 without it; the tally lives in /tmp and starts over on a redeploy).

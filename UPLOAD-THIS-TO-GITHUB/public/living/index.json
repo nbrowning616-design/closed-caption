@@ -1,0 +1,1647 @@
+{
+ "1000": {
+  "bg": "card_1000_bg.a1238ffc.jpg",
+  "cover": 0.4416,
+  "cx": 0.4184,
+  "cy": 0.7471,
+  "m": "card_1000_m.afafa99b.png"
+ },
+ "1007": {
+  "bg": "card_1007_bg.93908ebf.jpg",
+  "cover": 0.4303,
+  "cx": 0.5284,
+  "cy": 0.5223,
+  "m": "card_1007_m.506fd564.png"
+ },
+ "1010": {
+  "bg": "card_1010_bg.8388ece6.jpg",
+  "cover": 0.1664,
+  "cx": 0.2675,
+  "cy": 0.5791,
+  "m": "card_1010_m.45e3e9e4.png"
+ },
+ "1084": {
+  "bg": "card_1084_bg.7db21208.jpg",
+  "cover": 0.2191,
+  "cx": 0.7497,
+  "cy": 0.6174,
+  "m": "card_1084_m.1bdb808b.png"
+ },
+ "1086": {
+  "bg": "card_1086_bg.6e9f71a9.jpg",
+  "cover": 0.0531,
+  "cx": 0.3638,
+  "cy": 0.5834,
+  "m": "card_1086_m.f710c5ab.png"
+ },
+ "1090": {
+  "bg": "card_1090_bg.b674a07a.jpg",
+  "cover": 0.3,
+  "cx": 0.525,
+  "cy": 0.5152,
+  "m": "card_1090_m.3330c805.png"
+ },
+ "1113": {
+  "bg": "card_1113_bg.821bb4e4.jpg",
+  "cover": 0.0858,
+  "cx": 0.2889,
+  "cy": 0.5805,
+  "m": "card_1113_m.32655e75.png"
+ },
+ "1121": {
+  "bg": "card_1121_bg.fb9c7f06.jpg",
+  "cover": 0.2996,
+  "cx": 0.711,
+  "cy": 0.4424,
+  "m": "card_1121_m.af3599b2.png"
+ },
+ "1130": {
+  "bg": "card_1130_bg.bd847855.jpg",
+  "cover": 0.1179,
+  "cx": 0.5425,
+  "cy": 0.592,
+  "m": "card_1130_m.b04cd559.png"
+ },
+ "1132": {
+  "bg": "card_1132_bg.d16b8c80.jpg",
+  "cover": 0.1375,
+  "cx": 0.2225,
+  "cy": 0.5954,
+  "m": "card_1132_m.734992da.png"
+ },
+ "1133": {
+  "bg": "card_1133_bg.0c6903c0.jpg",
+  "cover": 0.1499,
+  "cx": 0.3965,
+  "cy": 0.5629,
+  "m": "card_1133_m.7e6f01cd.png"
+ },
+ "115": {
+  "bg": "card_115_bg.b5056812.jpg",
+  "cover": 0.2395,
+  "cx": 0.6336,
+  "cy": 0.3307,
+  "m": "card_115_m.ddc3185a.png"
+ },
+ "117": {
+  "bg": "card_117_bg.4d8a6f8f.jpg",
+  "cover": 0.1238,
+  "cx": 0.4274,
+  "cy": 0.5143,
+  "m": "card_117_m.c4e840ba.png"
+ },
+ "119": {
+  "bg": "card_119_bg.9a3a394e.jpg",
+  "cover": 0.2785,
+  "cx": 0.4899,
+  "cy": 0.569,
+  "m": "card_119_m.98f5dfcd.png"
+ },
+ "124": {
+  "bg": "card_124_bg.f296f8b6.jpg",
+  "cover": 0.3087,
+  "cx": 0.2905,
+  "cy": 0.4508,
+  "m": "card_124_m.2a6a0c02.png"
+ },
+ "125": {
+  "bg": "card_125_bg.97ba1976.jpg",
+  "cover": 0.1567,
+  "cx": 0.3943,
+  "cy": 0.544,
+  "m": "card_125_m.6234223a.png"
+ },
+ "127": {
+  "bg": "card_127_bg.af165cfe.jpg",
+  "cover": 0.3527,
+  "cx": 0.4515,
+  "cy": 0.5368,
+  "m": "card_127_m.b13f29f7.png"
+ },
+ "129": {
+  "bg": "card_129_bg.72a2eb31.jpg",
+  "cover": 0.374,
+  "cx": 0.6542,
+  "cy": 0.5467,
+  "m": "card_129_m.ed6ecb29.png"
+ },
+ "130": {
+  "bg": "card_130_bg.74a87a37.jpg",
+  "cover": 0.0967,
+  "cx": 0.3497,
+  "cy": 0.6654,
+  "m": "card_130_m.a8985361.png"
+ },
+ "134": {
+  "bg": "card_134_bg.90a9152d.jpg",
+  "cover": 0.3775,
+  "cx": 0.5344,
+  "cy": 0.5225,
+  "m": "card_134_m.483d9d6b.png"
+ },
+ "135": {
+  "bg": "card_135_bg.f34a7e8b.jpg",
+  "cover": 0.3778,
+  "cx": 0.5864,
+  "cy": 0.4951,
+  "m": "card_135_m.2e79278e.png"
+ },
+ "138": {
+  "bg": "card_138_bg.bb50e27d.jpg",
+  "cover": 0.1243,
+  "cx": 0.1598,
+  "cy": 0.609,
+  "m": "card_138_m.00390fba.png"
+ },
+ "139": {
+  "bg": "card_139_bg.51246aac.jpg",
+  "cover": 0.1959,
+  "cx": 0.3099,
+  "cy": 0.6232,
+  "m": "card_139_m.78232b56.png"
+ },
+ "140": {
+  "bg": "card_140_bg.85d892f6.jpg",
+  "cover": 0.4053,
+  "cx": 0.4994,
+  "cy": 0.5801,
+  "m": "card_140_m.da3e3a63.png"
+ },
+ "142": {
+  "bg": "card_142_bg.ae701d7b.jpg",
+  "cover": 0.1864,
+  "cx": 0.5121,
+  "cy": 0.4845,
+  "m": "card_142_m.5d198e73.png"
+ },
+ "143": {
+  "bg": "card_143_bg.5ce919d1.jpg",
+  "cover": 0.3066,
+  "cx": 0.5358,
+  "cy": 0.5381,
+  "m": "card_143_m.0fe9ee6a.png"
+ },
+ "147": {
+  "bg": "card_147_bg.c057164a.jpg",
+  "cover": 0.3393,
+  "cx": 0.3924,
+  "cy": 0.5423,
+  "m": "card_147_m.a18c166f.png"
+ },
+ "149": {
+  "bg": "card_149_bg.79d6ddd7.jpg",
+  "cover": 0.2264,
+  "cx": 0.4742,
+  "cy": 0.4693,
+  "m": "card_149_m.663f6cdf.png"
+ },
+ "150": {
+  "bg": "card_150_bg.cd358280.jpg",
+  "cover": 0.4085,
+  "cx": 0.5182,
+  "cy": 0.5579,
+  "m": "card_150_m.32b3f5af.png"
+ },
+ "153": {
+  "bg": "card_153_bg.da25eccd.jpg",
+  "cover": 0.324,
+  "cx": 0.5858,
+  "cy": 0.6645,
+  "m": "card_153_m.731bb2d6.png"
+ },
+ "155": {
+  "bg": "card_155_bg.d1353581.jpg",
+  "cover": 0.1205,
+  "cx": 0.4195,
+  "cy": 0.4723,
+  "m": "card_155_m.1ebed308.png"
+ },
+ "159": {
+  "bg": "card_159_bg.aff91732.jpg",
+  "cover": 0.2367,
+  "cx": 0.5068,
+  "cy": 0.5357,
+  "m": "card_159_m.f5362324.png"
+ },
+ "161": {
+  "bg": "card_161_bg.2f493ebc.jpg",
+  "cover": 0.3371,
+  "cx": 0.5631,
+  "cy": 0.4536,
+  "m": "card_161_m.42f9fddb.png"
+ },
+ "162": {
+  "bg": "card_162_bg.df4220f4.jpg",
+  "cover": 0.2021,
+  "cx": 0.5134,
+  "cy": 0.6136,
+  "m": "card_162_m.1d81021b.png"
+ },
+ "167": {
+  "bg": "card_167_bg.ac49e513.jpg",
+  "cover": 0.2657,
+  "cx": 0.4607,
+  "cy": 0.5687,
+  "m": "card_167_m.4259e2c9.png"
+ },
+ "168": {
+  "bg": "card_168_bg.69835425.jpg",
+  "cover": 0.3611,
+  "cx": 0.5192,
+  "cy": 0.5541,
+  "m": "card_168_m.2472caf5.png"
+ },
+ "169": {
+  "bg": "card_169_bg.539f5a49.jpg",
+  "cover": 0.1459,
+  "cx": 0.6628,
+  "cy": 0.4918,
+  "m": "card_169_m.b4281aa5.png"
+ },
+ "172": {
+  "bg": "card_172_bg.a2074e15.jpg",
+  "cover": 0.2926,
+  "cx": 0.4613,
+  "cy": 0.5242,
+  "m": "card_172_m.a200d6ec.png"
+ },
+ "174": {
+  "bg": "card_174_bg.053e5c6d.jpg",
+  "cover": 0.2711,
+  "cx": 0.4935,
+  "cy": 0.4918,
+  "m": "card_174_m.be1b045d.png"
+ },
+ "176": {
+  "bg": "card_176_bg.f59b3561.jpg",
+  "cover": 0.0614,
+  "cx": 0.482,
+  "cy": 0.4659,
+  "m": "card_176_m.bc4f1fe1.png"
+ },
+ "178": {
+  "bg": "card_178_bg.c5622ed5.jpg",
+  "cover": 0.2177,
+  "cx": 0.672,
+  "cy": 0.5453,
+  "m": "card_178_m.308b2c81.png"
+ },
+ "179": {
+  "bg": "card_179_bg.9fd585eb.jpg",
+  "cover": 0.1877,
+  "cx": 0.4514,
+  "cy": 0.4922,
+  "m": "card_179_m.654c83c6.png"
+ },
+ "180": {
+  "bg": "card_180_bg.db6bda70.jpg",
+  "cover": 0.3173,
+  "cx": 0.3928,
+  "cy": 0.6096,
+  "m": "card_180_m.4dd6a4f1.png"
+ },
+ "181": {
+  "bg": "card_181_bg.67f581be.jpg",
+  "cover": 0.2438,
+  "cx": 0.481,
+  "cy": 0.4918,
+  "m": "card_181_m.5d69d6e9.png"
+ },
+ "182": {
+  "bg": "card_182_bg.e505efaf.jpg",
+  "cover": 0.43,
+  "cx": 0.4854,
+  "cy": 0.6295,
+  "m": "card_182_m.ddbf72f0.png"
+ },
+ "184": {
+  "bg": "card_184_bg.0f0a497b.jpg",
+  "cover": 0.3222,
+  "cx": 0.4267,
+  "cy": 0.7092,
+  "m": "card_184_m.82dbb45a.png"
+ },
+ "186": {
+  "bg": "card_186_bg.c6294c8f.jpg",
+  "cover": 0.2454,
+  "cx": 0.3322,
+  "cy": 0.4915,
+  "m": "card_186_m.822a6c75.png"
+ },
+ "188": {
+  "bg": "card_188_bg.190cbb7f.jpg",
+  "cover": 0.0699,
+  "cx": 0.2176,
+  "cy": 0.4398,
+  "m": "card_188_m.2cabe832.png"
+ },
+ "189": {
+  "bg": "card_189_bg.38853048.jpg",
+  "cover": 0.396,
+  "cx": 0.3954,
+  "cy": 0.5387,
+  "m": "card_189_m.aa24cdb4.png"
+ },
+ "192": {
+  "bg": "card_192_bg.83d262fe.jpg",
+  "cover": 0.0711,
+  "cx": 0.4176,
+  "cy": 0.5422,
+  "m": "card_192_m.0d2f5238.png"
+ },
+ "193": {
+  "bg": "card_193_bg.474dbf06.jpg",
+  "cover": 0.2106,
+  "cx": 0.5048,
+  "cy": 0.5084,
+  "m": "card_193_m.718f526b.png"
+ },
+ "194": {
+  "bg": "card_194_bg.1f85fc97.jpg",
+  "cover": 0.0784,
+  "cx": 0.5526,
+  "cy": 0.4343,
+  "m": "card_194_m.e2bab4f4.png"
+ },
+ "195": {
+  "bg": "card_195_bg.705d19e5.jpg",
+  "cover": 0.3919,
+  "cx": 0.4186,
+  "cy": 0.5639,
+  "m": "card_195_m.ba048191.png"
+ },
+ "206": {
+  "bg": "card_206_bg.da757c6a.jpg",
+  "cover": 0.1644,
+  "cx": 0.3189,
+  "cy": 0.5263,
+  "m": "card_206_m.40c318a7.png"
+ },
+ "207": {
+  "bg": "card_207_bg.b3413119.jpg",
+  "cover": 0.4079,
+  "cx": 0.4938,
+  "cy": 0.5488,
+  "m": "card_207_m.58e9190e.png"
+ },
+ "208": {
+  "bg": "card_208_bg.e7235d4f.jpg",
+  "cover": 0.3856,
+  "cx": 0.5562,
+  "cy": 0.5286,
+  "m": "card_208_m.39d2b29a.png"
+ },
+ "212": {
+  "bg": "card_212_bg.38a10287.jpg",
+  "cover": 0.3379,
+  "cx": 0.4337,
+  "cy": 0.5291,
+  "m": "card_212_m.c8eda0b3.png"
+ },
+ "216": {
+  "bg": "card_216_bg.2225b993.jpg",
+  "cover": 0.2866,
+  "cx": 0.5422,
+  "cy": 0.4716,
+  "m": "card_216_m.d1a7cee8.png"
+ },
+ "219": {
+  "bg": "card_219_bg.6ded8c3c.jpg",
+  "cover": 0.2887,
+  "cx": 0.4796,
+  "cy": 0.5407,
+  "m": "card_219_m.716a4bc8.png"
+ },
+ "220": {
+  "bg": "card_220_bg.6aa9e712.jpg",
+  "cover": 0.135,
+  "cx": 0.482,
+  "cy": 0.4766,
+  "m": "card_220_m.38dc5240.png"
+ },
+ "221": {
+  "bg": "card_221_bg.bb3d6b08.jpg",
+  "cover": 0.245,
+  "cx": 0.4694,
+  "cy": 0.5876,
+  "m": "card_221_m.200d01f1.png"
+ },
+ "222": {
+  "bg": "card_222_bg.3aabeb00.jpg",
+  "cover": 0.2149,
+  "cx": 0.6008,
+  "cy": 0.7311,
+  "m": "card_222_m.d89d6f23.png"
+ },
+ "223": {
+  "bg": "card_223_bg.842d8072.jpg",
+  "cover": 0.1612,
+  "cx": 0.6119,
+  "cy": 0.5291,
+  "m": "card_223_m.363f1e71.png"
+ },
+ "224": {
+  "bg": "card_224_bg.dad9dbd1.jpg",
+  "cover": 0.2136,
+  "cx": 0.4008,
+  "cy": 0.4267,
+  "m": "card_224_m.476ec8a8.png"
+ },
+ "226": {
+  "bg": "card_226_bg.ae1e6f86.jpg",
+  "cover": 0.233,
+  "cx": 0.7033,
+  "cy": 0.5739,
+  "m": "card_226_m.ef39ae1f.png"
+ },
+ "228": {
+  "bg": "card_228_bg.18c5a9b3.jpg",
+  "cover": 0.2911,
+  "cx": 0.5341,
+  "cy": 0.522,
+  "m": "card_228_m.be9a022b.png"
+ },
+ "233": {
+  "bg": "card_233_bg.a232c0e6.jpg",
+  "cover": 0.1607,
+  "cx": 0.3598,
+  "cy": 0.604,
+  "m": "card_233_m.104670dc.png"
+ },
+ "236": {
+  "bg": "card_236_bg.bcaa4e58.jpg",
+  "cover": 0.2531,
+  "cx": 0.5374,
+  "cy": 0.4371,
+  "m": "card_236_m.90a7c493.png"
+ },
+ "239": {
+  "bg": "card_239_bg.80079146.jpg",
+  "cover": 0.1535,
+  "cx": 0.4711,
+  "cy": 0.4875,
+  "m": "card_239_m.bff12e82.png"
+ },
+ "247": {
+  "bg": "card_247_bg.c53c2425.jpg",
+  "cover": 0.2147,
+  "cx": 0.6788,
+  "cy": 0.4276,
+  "m": "card_247_m.5dc19a73.png"
+ },
+ "249": {
+  "bg": "card_249_bg.9b0283ba.jpg",
+  "cover": 0.249,
+  "cx": 0.4964,
+  "cy": 0.6811,
+  "m": "card_249_m.772873b8.png"
+ },
+ "251": {
+  "bg": "card_251_bg.430c774e.jpg",
+  "cover": 0.1895,
+  "cx": 0.4918,
+  "cy": 0.5614,
+  "m": "card_251_m.6437708b.png"
+ },
+ "252": {
+  "bg": "card_252_bg.afc33242.jpg",
+  "cover": 0.0756,
+  "cx": 0.6269,
+  "cy": 0.6164,
+  "m": "card_252_m.9d2b16cc.png"
+ },
+ "256": {
+  "bg": "card_256_bg.4c74e3a3.jpg",
+  "cover": 0.3927,
+  "cx": 0.5063,
+  "cy": 0.5446,
+  "m": "card_256_m.ccaa7b56.png"
+ },
+ "258": {
+  "bg": "card_258_bg.a57c195e.jpg",
+  "cover": 0.2361,
+  "cx": 0.4927,
+  "cy": 0.5301,
+  "m": "card_258_m.9d5a90be.png"
+ },
+ "259": {
+  "bg": "card_259_bg.85e3cbe7.jpg",
+  "cover": 0.2583,
+  "cx": 0.4362,
+  "cy": 0.5049,
+  "m": "card_259_m.95442853.png"
+ },
+ "261": {
+  "bg": "card_261_bg.b34180e3.jpg",
+  "cover": 0.4087,
+  "cx": 0.4701,
+  "cy": 0.4158,
+  "m": "card_261_m.07e1fa79.png"
+ },
+ "263": {
+  "bg": "card_263_bg.00703e0b.jpg",
+  "cover": 0.3883,
+  "cx": 0.4432,
+  "cy": 0.6318,
+  "m": "card_263_m.46109d93.png"
+ },
+ "266": {
+  "bg": "card_266_bg.536217d9.jpg",
+  "cover": 0.1432,
+  "cx": 0.7591,
+  "cy": 0.5592,
+  "m": "card_266_m.eeaff177.png"
+ },
+ "268": {
+  "bg": "card_268_bg.f5af0d45.jpg",
+  "cover": 0.1812,
+  "cx": 0.5498,
+  "cy": 0.6661,
+  "m": "card_268_m.0e5da77c.png"
+ },
+ "273": {
+  "bg": "card_273_bg.007dc8b5.jpg",
+  "cover": 0.2423,
+  "cx": 0.4896,
+  "cy": 0.5282,
+  "m": "card_273_m.4d812bd2.png"
+ },
+ "277": {
+  "bg": "card_277_bg.ec385a56.jpg",
+  "cover": 0.1688,
+  "cx": 0.2219,
+  "cy": 0.4759,
+  "m": "card_277_m.5cf29658.png"
+ },
+ "278": {
+  "bg": "card_278_bg.132cdfc3.jpg",
+  "cover": 0.3549,
+  "cx": 0.4953,
+  "cy": 0.5263,
+  "m": "card_278_m.47ea1deb.png"
+ },
+ "279": {
+  "bg": "card_279_bg.82e3b887.jpg",
+  "cover": 0.093,
+  "cx": 0.4256,
+  "cy": 0.6985,
+  "m": "card_279_m.c063929f.png"
+ },
+ "281": {
+  "bg": "card_281_bg.d97f4a5d.jpg",
+  "cover": 0.1672,
+  "cx": 0.4903,
+  "cy": 0.4843,
+  "m": "card_281_m.d4671142.png"
+ },
+ "286": {
+  "bg": "card_286_bg.3f826f6d.jpg",
+  "cover": 0.3182,
+  "cx": 0.6023,
+  "cy": 0.5757,
+  "m": "card_286_m.e2599825.png"
+ },
+ "287": {
+  "bg": "card_287_bg.c261c6db.jpg",
+  "cover": 0.2893,
+  "cx": 0.3288,
+  "cy": 0.608,
+  "m": "card_287_m.f13e6c43.png"
+ },
+ "297": {
+  "bg": "card_297_bg.5c02d15d.jpg",
+  "cover": 0.2833,
+  "cx": 0.3534,
+  "cy": 0.5392,
+  "m": "card_297_m.e0e68aad.png"
+ },
+ "298": {
+  "bg": "card_298_bg.372fd157.jpg",
+  "cover": 0.3538,
+  "cx": 0.4994,
+  "cy": 0.5326,
+  "m": "card_298_m.0103ff83.png"
+ },
+ "299": {
+  "bg": "card_299_bg.da61793b.jpg",
+  "cover": 0.223,
+  "cx": 0.3698,
+  "cy": 0.4607,
+  "m": "card_299_m.d84af7c3.png"
+ },
+ "308": {
+  "bg": "card_308_bg.afd7558e.jpg",
+  "cover": 0.2652,
+  "cx": 0.2799,
+  "cy": 0.4805,
+  "m": "card_308_m.6cc87525.png"
+ },
+ "311": {
+  "bg": "card_311_bg.b4906781.jpg",
+  "cover": 0.277,
+  "cx": 0.499,
+  "cy": 0.5061,
+  "m": "card_311_m.418f08a1.png"
+ },
+ "313": {
+  "bg": "card_313_bg.d745b79b.jpg",
+  "cover": 0.321,
+  "cx": 0.5172,
+  "cy": 0.4753,
+  "m": "card_313_m.21f6a067.png"
+ },
+ "319": {
+  "bg": "card_319_bg.14032659.jpg",
+  "cover": 0.292,
+  "cx": 0.4379,
+  "cy": 0.6827,
+  "m": "card_319_m.675dae55.png"
+ },
+ "321": {
+  "bg": "card_321_bg.64051faf.jpg",
+  "cover": 0.3876,
+  "cx": 0.503,
+  "cy": 0.5334,
+  "m": "card_321_m.fa663008.png"
+ },
+ "329": {
+  "bg": "card_329_bg.cab16d3d.jpg",
+  "cover": 0.3457,
+  "cx": 0.3725,
+  "cy": 0.5141,
+  "m": "card_329_m.7222df2f.png"
+ },
+ "338": {
+  "bg": "card_338_bg.ba63072b.jpg",
+  "cover": 0.061,
+  "cx": 0.5147,
+  "cy": 0.6711,
+  "m": "card_338_m.dd50245d.png"
+ },
+ "340": {
+  "bg": "card_340_bg.a98d588e.jpg",
+  "cover": 0.1242,
+  "cx": 0.3801,
+  "cy": 0.5134,
+  "m": "card_340_m.ba0e5805.png"
+ },
+ "345": {
+  "bg": "card_345_bg.abd0f04f.jpg",
+  "cover": 0.3599,
+  "cx": 0.5479,
+  "cy": 0.4601,
+  "m": "card_345_m.0e3b800c.png"
+ },
+ "348": {
+  "bg": "card_348_bg.6164e9fa.jpg",
+  "cover": 0.0683,
+  "cx": 0.324,
+  "cy": 0.6915,
+  "m": "card_348_m.06276573.png"
+ },
+ "350": {
+  "bg": "card_350_bg.c3c060db.jpg",
+  "cover": 0.1926,
+  "cx": 0.3869,
+  "cy": 0.5713,
+  "m": "card_350_m.2db7ede6.png"
+ },
+ "351": {
+  "bg": "card_351_bg.8af3b3ef.jpg",
+  "cover": 0.2564,
+  "cx": 0.4986,
+  "cy": 0.5391,
+  "m": "card_351_m.f11ef398.png"
+ },
+ "355": {
+  "bg": "card_355_bg.37aa9ea9.jpg",
+  "cover": 0.1788,
+  "cx": 0.4519,
+  "cy": 0.645,
+  "m": "card_355_m.4ad2d33c.png"
+ },
+ "360": {
+  "bg": "card_360_bg.0a81986a.jpg",
+  "cover": 0.1341,
+  "cx": 0.3276,
+  "cy": 0.6039,
+  "m": "card_360_m.56fe9b31.png"
+ },
+ "363": {
+  "bg": "card_363_bg.13f8ebe0.jpg",
+  "cover": 0.3415,
+  "cx": 0.5315,
+  "cy": 0.522,
+  "m": "card_363_m.9e62a4b1.png"
+ },
+ "371": {
+  "bg": "card_371_bg.fa6783d3.jpg",
+  "cover": 0.1484,
+  "cx": 0.7226,
+  "cy": 0.4505,
+  "m": "card_371_m.7e42c7ae.png"
+ },
+ "372": {
+  "bg": "card_372_bg.da12f067.jpg",
+  "cover": 0.1838,
+  "cx": 0.6412,
+  "cy": 0.5367,
+  "m": "card_372_m.934dabee.png"
+ },
+ "374": {
+  "bg": "card_374_bg.768bced9.jpg",
+  "cover": 0.0929,
+  "cx": 0.6611,
+  "cy": 0.4988,
+  "m": "card_374_m.7d909344.png"
+ },
+ "375": {
+  "bg": "card_375_bg.4ad0b75e.jpg",
+  "cover": 0.4339,
+  "cx": 0.3606,
+  "cy": 0.4974,
+  "m": "card_375_m.30c63655.png"
+ },
+ "377": {
+  "bg": "card_377_bg.e1a973e5.jpg",
+  "cover": 0.0982,
+  "cx": 0.5021,
+  "cy": 0.5546,
+  "m": "card_377_m.3fde5e09.png"
+ },
+ "386": {
+  "bg": "card_386_bg.b664c9cd.jpg",
+  "cover": 0.2644,
+  "cx": 0.5228,
+  "cy": 0.6733,
+  "m": "card_386_m.1b46b1ce.png"
+ },
+ "388": {
+  "bg": "card_388_bg.a529f54b.jpg",
+  "cover": 0.349,
+  "cx": 0.5671,
+  "cy": 0.5401,
+  "m": "card_388_m.3dcc14c7.png"
+ },
+ "392": {
+  "bg": "card_392_bg.24d12e5f.jpg",
+  "cover": 0.3286,
+  "cx": 0.5152,
+  "cy": 0.563,
+  "m": "card_392_m.63c0bf0d.png"
+ },
+ "396": {
+  "bg": "card_396_bg.85d92c2d.jpg",
+  "cover": 0.3738,
+  "cx": 0.5699,
+  "cy": 0.5843,
+  "m": "card_396_m.b60c6789.png"
+ },
+ "398": {
+  "bg": "card_398_bg.d1dc07af.jpg",
+  "cover": 0.1291,
+  "cx": 0.4982,
+  "cy": 0.4306,
+  "m": "card_398_m.9cba5aa4.png"
+ },
+ "400": {
+  "bg": "card_400_bg.f9edeec4.jpg",
+  "cover": 0.3063,
+  "cx": 0.434,
+  "cy": 0.5143,
+  "m": "card_400_m.1353a06a.png"
+ },
+ "401": {
+  "bg": "card_401_bg.7556dcee.jpg",
+  "cover": 0.2656,
+  "cx": 0.4795,
+  "cy": 0.4969,
+  "m": "card_401_m.cee25843.png"
+ },
+ "405": {
+  "bg": "card_405_bg.139a561e.jpg",
+  "cover": 0.1285,
+  "cx": 0.3739,
+  "cy": 0.5148,
+  "m": "card_405_m.08541851.png"
+ },
+ "406": {
+  "bg": "card_406_bg.11b10933.jpg",
+  "cover": 0.0949,
+  "cx": 0.4722,
+  "cy": 0.6402,
+  "m": "card_406_m.be1142fe.png"
+ },
+ "408": {
+  "bg": "card_408_bg.6e79c5a2.jpg",
+  "cover": 0.2951,
+  "cx": 0.5211,
+  "cy": 0.5834,
+  "m": "card_408_m.c9767643.png"
+ },
+ "410": {
+  "bg": "card_410_bg.e75e1242.jpg",
+  "cover": 0.2402,
+  "cx": 0.5837,
+  "cy": 0.5828,
+  "m": "card_410_m.edded7f7.png"
+ },
+ "413": {
+  "bg": "card_413_bg.ebf16677.jpg",
+  "cover": 0.4269,
+  "cx": 0.4578,
+  "cy": 0.5642,
+  "m": "card_413_m.b877290c.png"
+ },
+ "415": {
+  "bg": "card_415_bg.bd5a4ab9.jpg",
+  "cover": 0.2766,
+  "cx": 0.3236,
+  "cy": 0.4843,
+  "m": "card_415_m.331f7fc6.png"
+ },
+ "418": {
+  "bg": "card_418_bg.c64778a4.jpg",
+  "cover": 0.1823,
+  "cx": 0.5219,
+  "cy": 0.4856,
+  "m": "card_418_m.9fb92ec4.png"
+ },
+ "419": {
+  "bg": "card_419_bg.4c7ef667.jpg",
+  "cover": 0.2453,
+  "cx": 0.5996,
+  "cy": 0.5939,
+  "m": "card_419_m.161418c8.png"
+ },
+ "421": {
+  "bg": "card_421_bg.297d3528.jpg",
+  "cover": 0.2457,
+  "cx": 0.612,
+  "cy": 0.5463,
+  "m": "card_421_m.76110b23.png"
+ },
+ "424": {
+  "bg": "card_424_bg.4c00bda6.jpg",
+  "cover": 0.0872,
+  "cx": 0.3215,
+  "cy": 0.6831,
+  "m": "card_424_m.d324466a.png"
+ },
+ "429": {
+  "bg": "card_429_bg.88924e49.jpg",
+  "cover": 0.2606,
+  "cx": 0.5704,
+  "cy": 0.5075,
+  "m": "card_429_m.c081afdf.png"
+ },
+ "432": {
+  "bg": "card_432_bg.6a6b2e08.jpg",
+  "cover": 0.0518,
+  "cx": 0.2581,
+  "cy": 0.541,
+  "m": "card_432_m.c4c367ed.png"
+ },
+ "433": {
+  "bg": "card_433_bg.328514fd.jpg",
+  "cover": 0.3765,
+  "cx": 0.5613,
+  "cy": 0.4919,
+  "m": "card_433_m.9dd54a96.png"
+ },
+ "435": {
+  "bg": "card_435_bg.e2c1fadb.jpg",
+  "cover": 0.0725,
+  "cx": 0.1943,
+  "cy": 0.562,
+  "m": "card_435_m.9222de77.png"
+ },
+ "439": {
+  "bg": "card_439_bg.ac6b5247.jpg",
+  "cover": 0.3668,
+  "cx": 0.513,
+  "cy": 0.4859,
+  "m": "card_439_m.c62d04f2.png"
+ },
+ "440": {
+  "bg": "card_440_bg.fd4cca59.jpg",
+  "cover": 0.3855,
+  "cx": 0.4666,
+  "cy": 0.4978,
+  "m": "card_440_m.227cfa30.png"
+ },
+ "441": {
+  "bg": "card_441_bg.95bd0712.jpg",
+  "cover": 0.2166,
+  "cx": 0.4808,
+  "cy": 0.5314,
+  "m": "card_441_m.e7bc9388.png"
+ },
+ "444": {
+  "bg": "card_444_bg.ee30f610.jpg",
+  "cover": 0.0864,
+  "cx": 0.3565,
+  "cy": 0.5377,
+  "m": "card_444_m.d1c50fca.png"
+ },
+ "445": {
+  "bg": "card_445_bg.e6a3ea17.jpg",
+  "cover": 0.3675,
+  "cx": 0.5447,
+  "cy": 0.4828,
+  "m": "card_445_m.ec551995.png"
+ },
+ "449": {
+  "bg": "card_449_bg.477f9e7a.jpg",
+  "cover": 0.1374,
+  "cx": 0.1646,
+  "cy": 0.5192,
+  "m": "card_449_m.41ebde91.png"
+ },
+ "454": {
+  "bg": "card_454_bg.c4b5f96f.jpg",
+  "cover": 0.2221,
+  "cx": 0.3455,
+  "cy": 0.5341,
+  "m": "card_454_m.997b80f6.png"
+ },
+ "455": {
+  "bg": "card_455_bg.cecd05bf.jpg",
+  "cover": 0.2309,
+  "cx": 0.3869,
+  "cy": 0.545,
+  "m": "card_455_m.9a97f3c8.png"
+ },
+ "460": {
+  "bg": "card_460_bg.87769fd5.jpg",
+  "cover": 0.1977,
+  "cx": 0.6007,
+  "cy": 0.4706,
+  "m": "card_460_m.92768860.png"
+ },
+ "462": {
+  "bg": "card_462_bg.2af0abb5.jpg",
+  "cover": 0.0594,
+  "cx": 0.5822,
+  "cy": 0.4308,
+  "m": "card_462_m.031253fe.png"
+ },
+ "466": {
+  "bg": "card_466_bg.a1954bb8.jpg",
+  "cover": 0.3702,
+  "cx": 0.4975,
+  "cy": 0.4709,
+  "m": "card_466_m.a5c170fc.png"
+ },
+ "472": {
+  "bg": "card_472_bg.1991c211.jpg",
+  "cover": 0.3532,
+  "cx": 0.5315,
+  "cy": 0.5,
+  "m": "card_472_m.35ce68e0.png"
+ },
+ "473": {
+  "bg": "card_473_bg.ae22006d.jpg",
+  "cover": 0.443,
+  "cx": 0.4844,
+  "cy": 0.538,
+  "m": "card_473_m.a7366534.png"
+ },
+ "476": {
+  "bg": "card_476_bg.5161d3f7.jpg",
+  "cover": 0.0773,
+  "cx": 0.315,
+  "cy": 0.5125,
+  "m": "card_476_m.d474d371.png"
+ },
+ "487": {
+  "bg": "card_487_bg.89ca6663.jpg",
+  "cover": 0.0504,
+  "cx": 0.4385,
+  "cy": 0.5857,
+  "m": "card_487_m.ccd337c1.png"
+ },
+ "488": {
+  "bg": "card_488_bg.812d51fc.jpg",
+  "cover": 0.1665,
+  "cx": 0.4247,
+  "cy": 0.5725,
+  "m": "card_488_m.9360a24f.png"
+ },
+ "491": {
+  "bg": "card_491_bg.d89c37fb.jpg",
+  "cover": 0.1665,
+  "cx": 0.4385,
+  "cy": 0.5063,
+  "m": "card_491_m.62960163.png"
+ },
+ "492": {
+  "bg": "card_492_bg.2193178b.jpg",
+  "cover": 0.4066,
+  "cx": 0.4859,
+  "cy": 0.5865,
+  "m": "card_492_m.9aa4b5e3.png"
+ },
+ "494": {
+  "bg": "card_494_bg.ebe9ba57.jpg",
+  "cover": 0.052,
+  "cx": 0.4522,
+  "cy": 0.5374,
+  "m": "card_494_m.f838a105.png"
+ },
+ "495": {
+  "bg": "card_495_bg.cf5fa22d.jpg",
+  "cover": 0.2782,
+  "cx": 0.5832,
+  "cy": 0.5493,
+  "m": "card_495_m.651bbf11.png"
+ },
+ "499": {
+  "bg": "card_499_bg.7f99b2df.jpg",
+  "cover": 0.2903,
+  "cx": 0.4018,
+  "cy": 0.4514,
+  "m": "card_499_m.ad145b5c.png"
+ },
+ "500": {
+  "bg": "card_500_bg.7b20cad5.jpg",
+  "cover": 0.0608,
+  "cx": 0.4023,
+  "cy": 0.6121,
+  "m": "card_500_m.9b15d78c.png"
+ },
+ "503": {
+  "bg": "card_503_bg.f08d8bf7.jpg",
+  "cover": 0.142,
+  "cx": 0.3099,
+  "cy": 0.576,
+  "m": "card_503_m.c86d92f7.png"
+ },
+ "510": {
+  "bg": "card_510_bg.e826e99e.jpg",
+  "cover": 0.2126,
+  "cx": 0.3121,
+  "cy": 0.2748,
+  "m": "card_510_m.520b42c4.png"
+ },
+ "513": {
+  "bg": "card_513_bg.bb2827a2.jpg",
+  "cover": 0.3031,
+  "cx": 0.5077,
+  "cy": 0.5289,
+  "m": "card_513_m.1f892d5a.png"
+ },
+ "517": {
+  "bg": "card_517_bg.5aeca350.jpg",
+  "cover": 0.385,
+  "cx": 0.3908,
+  "cy": 0.4724,
+  "m": "card_517_m.ebdfcfbd.png"
+ },
+ "519": {
+  "bg": "card_519_bg.65b15d8f.jpg",
+  "cover": 0.2523,
+  "cx": 0.6031,
+  "cy": 0.4524,
+  "m": "card_519_m.69772642.png"
+ },
+ "523": {
+  "bg": "card_523_bg.d8312e51.jpg",
+  "cover": 0.1554,
+  "cx": 0.5957,
+  "cy": 0.5445,
+  "m": "card_523_m.6d77b447.png"
+ },
+ "529": {
+  "bg": "card_529_bg.c5b95ec3.jpg",
+  "cover": 0.1685,
+  "cx": 0.1895,
+  "cy": 0.5621,
+  "m": "card_529_m.4e6435ea.png"
+ },
+ "530": {
+  "bg": "card_530_bg.153d8aec.jpg",
+  "cover": 0.0704,
+  "cx": 0.4115,
+  "cy": 0.5852,
+  "m": "card_530_m.1f5b192c.png"
+ },
+ "531": {
+  "bg": "card_531_bg.16ee211b.jpg",
+  "cover": 0.2352,
+  "cx": 0.6118,
+  "cy": 0.5225,
+  "m": "card_531_m.1081efaa.png"
+ },
+ "532": {
+  "bg": "card_532_bg.b7f765be.jpg",
+  "cover": 0.3179,
+  "cx": 0.4227,
+  "cy": 0.5019,
+  "m": "card_532_m.34a1493f.png"
+ },
+ "538": {
+  "bg": "card_538_bg.d05e6268.jpg",
+  "cover": 0.0527,
+  "cx": 0.5039,
+  "cy": 0.3364,
+  "m": "card_538_m.c9810f08.png"
+ },
+ "540": {
+  "bg": "card_540_bg.1e2f293f.jpg",
+  "cover": 0.1539,
+  "cx": 0.4486,
+  "cy": 0.5267,
+  "m": "card_540_m.1ad2cab0.png"
+ },
+ "542": {
+  "bg": "card_542_bg.c4856c55.jpg",
+  "cover": 0.2231,
+  "cx": 0.4333,
+  "cy": 0.5334,
+  "m": "card_542_m.fbe72f86.png"
+ },
+ "544": {
+  "bg": "card_544_bg.aaed70d8.jpg",
+  "cover": 0.0768,
+  "cx": 0.7405,
+  "cy": 0.3267,
+  "m": "card_544_m.7d28a371.png"
+ },
+ "550": {
+  "bg": "card_550_bg.3dd2a8f8.jpg",
+  "cover": 0.0913,
+  "cx": 0.3854,
+  "cy": 0.5536,
+  "m": "card_550_m.c571473e.png"
+ },
+ "552": {
+  "bg": "card_552_bg.7dad1a78.jpg",
+  "cover": 0.2361,
+  "cx": 0.2384,
+  "cy": 0.5044,
+  "m": "card_552_m.2b4307ba.png"
+ },
+ "553": {
+  "bg": "card_553_bg.cd44ff36.jpg",
+  "cover": 0.2945,
+  "cx": 0.4945,
+  "cy": 0.5659,
+  "m": "card_553_m.20d3d1c5.png"
+ },
+ "556": {
+  "bg": "card_556_bg.8adf8be9.jpg",
+  "cover": 0.2677,
+  "cx": 0.5093,
+  "cy": 0.3621,
+  "m": "card_556_m.05b67ffa.png"
+ },
+ "558": {
+  "bg": "card_558_bg.590ab16f.jpg",
+  "cover": 0.1778,
+  "cx": 0.59,
+  "cy": 0.1259,
+  "m": "card_558_m.b701879d.png"
+ },
+ "560": {
+  "bg": "card_560_bg.97a9b8dd.jpg",
+  "cover": 0.0944,
+  "cx": 0.6608,
+  "cy": 0.5049,
+  "m": "card_560_m.6fff03ce.png"
+ },
+ "654": {
+  "bg": "card_654_bg.b6964e4a.jpg",
+  "cover": 0.25,
+  "cx": 0.4946,
+  "cy": 0.4939,
+  "m": "card_654_m.dae6f38c.png"
+ },
+ "660": {
+  "bg": "card_660_bg.62b44e4d.jpg",
+  "cover": 0.3512,
+  "cx": 0.4788,
+  "cy": 0.6393,
+  "m": "card_660_m.b34cc217.png"
+ },
+ "669": {
+  "bg": "card_669_bg.164cea41.jpg",
+  "cover": 0.0729,
+  "cx": 0.3663,
+  "cy": 0.6445,
+  "m": "card_669_m.f52cdb57.png"
+ },
+ "672": {
+  "bg": "card_672_bg.f0e2ebe4.jpg",
+  "cover": 0.1582,
+  "cx": 0.664,
+  "cy": 0.5025,
+  "m": "card_672_m.65436dd5.png"
+ },
+ "675": {
+  "bg": "card_675_bg.aa2d9324.jpg",
+  "cover": 0.4319,
+  "cx": 0.4639,
+  "cy": 0.4782,
+  "m": "card_675_m.8d9a9af2.png"
+ },
+ "676": {
+  "bg": "card_676_bg.7ed63ad5.jpg",
+  "cover": 0.0431,
+  "cx": 0.6424,
+  "cy": 0.5551,
+  "m": "card_676_m.9df1b292.png"
+ },
+ "677": {
+  "bg": "card_677_bg.632040cb.jpg",
+  "cover": 0.144,
+  "cx": 0.4309,
+  "cy": 0.4819,
+  "m": "card_677_m.3307b1d2.png"
+ },
+ "697": {
+  "bg": "card_697_bg.831739f9.jpg",
+  "cover": 0.1929,
+  "cx": 0.4801,
+  "cy": 0.5032,
+  "m": "card_697_m.05b6a6db.png"
+ },
+ "698": {
+  "bg": "card_698_bg.e9fa9335.jpg",
+  "cover": 0.3851,
+  "cx": 0.2991,
+  "cy": 0.3786,
+  "m": "card_698_m.eb019e4f.png"
+ },
+ "699": {
+  "bg": "card_699_bg.75be0155.jpg",
+  "cover": 0.187,
+  "cx": 0.4117,
+  "cy": 0.5485,
+  "m": "card_699_m.894b9833.png"
+ },
+ "701": {
+  "bg": "card_701_bg.5fcf2e1e.jpg",
+  "cover": 0.1506,
+  "cx": 0.3677,
+  "cy": 0.5814,
+  "m": "card_701_m.6a98a5cc.png"
+ },
+ "703": {
+  "bg": "card_703_bg.7ed85173.jpg",
+  "cover": 0.1113,
+  "cx": 0.4207,
+  "cy": 0.6411,
+  "m": "card_703_m.22074627.png"
+ },
+ "705": {
+  "bg": "card_705_bg.4143b1f9.jpg",
+  "cover": 0.3045,
+  "cx": 0.7133,
+  "cy": 0.5667,
+  "m": "card_705_m.f6535f22.png"
+ },
+ "707": {
+  "bg": "card_707_bg.72ef324b.jpg",
+  "cover": 0.2046,
+  "cx": 0.4716,
+  "cy": 0.5423,
+  "m": "card_707_m.ee36313d.png"
+ },
+ "708": {
+  "bg": "card_708_bg.82c5be94.jpg",
+  "cover": 0.0428,
+  "cx": 0.4141,
+  "cy": 0.5229,
+  "m": "card_708_m.e66a29f2.png"
+ },
+ "710": {
+  "bg": "card_710_bg.7fa6c339.jpg",
+  "cover": 0.2612,
+  "cx": 0.5137,
+  "cy": 0.5935,
+  "m": "card_710_m.224904cf.png"
+ },
+ "711": {
+  "bg": "card_711_bg.b0b60fda.jpg",
+  "cover": 0.3065,
+  "cx": 0.5895,
+  "cy": 0.6976,
+  "m": "card_711_m.0b558dc1.png"
+ },
+ "713": {
+  "bg": "card_713_bg.4ca16482.jpg",
+  "cover": 0.0625,
+  "cx": 0.2473,
+  "cy": 0.4856,
+  "m": "card_713_m.b83db079.png"
+ },
+ "717": {
+  "bg": "card_717_bg.2b0451f4.jpg",
+  "cover": 0.0808,
+  "cx": 0.4078,
+  "cy": 0.5659,
+  "m": "card_717_m.0879e18b.png"
+ },
+ "721": {
+  "bg": "card_721_bg.aa3c3300.jpg",
+  "cover": 0.1842,
+  "cx": 0.4314,
+  "cy": 0.4934,
+  "m": "card_721_m.d008eef4.png"
+ },
+ "824": {
+  "bg": "card_824_bg.1bc7a0fe.jpg",
+  "cover": 0.152,
+  "cx": 0.3616,
+  "cy": 0.6114,
+  "m": "card_824_m.e9140cef.png"
+ },
+ "826": {
+  "bg": "card_826_bg.4967151a.jpg",
+  "cover": 0.0487,
+  "cx": 0.1022,
+  "cy": 0.3552,
+  "m": "card_826_m.9484565c.png"
+ },
+ "827": {
+  "bg": "card_827_bg.a5d069e0.jpg",
+  "cover": 0.1796,
+  "cx": 0.3793,
+  "cy": 0.5409,
+  "m": "card_827_m.c0ea66b7.png"
+ },
+ "830": {
+  "bg": "card_830_bg.78687644.jpg",
+  "cover": 0.3967,
+  "cx": 0.5378,
+  "cy": 0.4055,
+  "m": "card_830_m.60dc6b43.png"
+ },
+ "831": {
+  "bg": "card_831_bg.a4fda66e.jpg",
+  "cover": 0.0699,
+  "cx": 0.5207,
+  "cy": 0.466,
+  "m": "card_831_m.c9ef477b.png"
+ },
+ "832": {
+  "bg": "card_832_bg.a58ed164.jpg",
+  "cover": 0.2009,
+  "cx": 0.5883,
+  "cy": 0.6057,
+  "m": "card_832_m.87277f95.png"
+ },
+ "836": {
+  "bg": "card_836_bg.9b2dd7a3.jpg",
+  "cover": 0.0895,
+  "cx": 0.2151,
+  "cy": 0.5845,
+  "m": "card_836_m.137cb784.png"
+ },
+ "839": {
+  "bg": "card_839_bg.6e53b0be.jpg",
+  "cover": 0.1574,
+  "cx": 0.7271,
+  "cy": 0.5457,
+  "m": "card_839_m.4e00bc75.png"
+ },
+ "842": {
+  "bg": "card_842_bg.69e5a31d.jpg",
+  "cover": 0.1102,
+  "cx": 0.5484,
+  "cy": 0.6164,
+  "m": "card_842_m.ae5559ff.png"
+ },
+ "844": {
+  "bg": "card_844_bg.3ed595c8.jpg",
+  "cover": 0.3618,
+  "cx": 0.5699,
+  "cy": 0.571,
+  "m": "card_844_m.b2a1574c.png"
+ },
+ "846": {
+  "bg": "card_846_bg.fe62f1db.jpg",
+  "cover": 0.2323,
+  "cx": 0.3812,
+  "cy": 0.5201,
+  "m": "card_846_m.7dc11909.png"
+ },
+ "848": {
+  "bg": "card_848_bg.c5a92e9d.jpg",
+  "cover": 0.0707,
+  "cx": 0.3922,
+  "cy": 0.3892,
+  "m": "card_848_m.45d65e65.png"
+ },
+ "849": {
+  "bg": "card_849_bg.f4195aea.jpg",
+  "cover": 0.198,
+  "cx": 0.3566,
+  "cy": 0.5273,
+  "m": "card_849_m.cb80d06f.png"
+ },
+ "851": {
+  "bg": "card_851_bg.5f3d3567.jpg",
+  "cover": 0.2954,
+  "cx": 0.4103,
+  "cy": 0.544,
+  "m": "card_851_m.0d4ace8a.png"
+ },
+ "852": {
+  "bg": "card_852_bg.af1001f2.jpg",
+  "cover": 0.1936,
+  "cx": 0.5532,
+  "cy": 0.4789,
+  "m": "card_852_m.ece880be.png"
+ },
+ "856": {
+  "bg": "card_856_bg.d14d543f.jpg",
+  "cover": 0.1476,
+  "cx": 0.242,
+  "cy": 0.5066,
+  "m": "card_856_m.b26be59f.png"
+ },
+ "857": {
+  "bg": "card_857_bg.55a6bcfa.jpg",
+  "cover": 0.2564,
+  "cx": 0.5856,
+  "cy": 0.539,
+  "m": "card_857_m.a9083334.png"
+ },
+ "861": {
+  "bg": "card_861_bg.69a0892b.jpg",
+  "cover": 0.1145,
+  "cx": 0.522,
+  "cy": 0.5232,
+  "m": "card_861_m.1a416f95.png"
+ },
+ "862": {
+  "bg": "card_862_bg.738378ce.jpg",
+  "cover": 0.1019,
+  "cx": 0.5962,
+  "cy": 0.7375,
+  "m": "card_862_m.34b47a26.png"
+ },
+ "866": {
+  "bg": "card_866_bg.b49dcd76.jpg",
+  "cover": 0.1431,
+  "cx": 0.8898,
+  "cy": 0.5861,
+  "m": "card_866_m.9c2c32fb.png"
+ },
+ "871": {
+  "bg": "card_871_bg.10163b2e.jpg",
+  "cover": 0.238,
+  "cx": 0.4267,
+  "cy": 0.636,
+  "m": "card_871_m.a7f3c014.png"
+ },
+ "872": {
+  "bg": "card_872_bg.6e97f792.jpg",
+  "cover": 0.25,
+  "cx": 0.5938,
+  "cy": 0.6381,
+  "m": "card_872_m.6851483f.png"
+ },
+ "873": {
+  "bg": "card_873_bg.95b253a3.jpg",
+  "cover": 0.1372,
+  "cx": 0.3721,
+  "cy": 0.5422,
+  "m": "card_873_m.95445a7c.png"
+ },
+ "874": {
+  "bg": "card_874_bg.8c453274.jpg",
+  "cover": 0.4468,
+  "cx": 0.4586,
+  "cy": 0.5961,
+  "m": "card_874_m.4f7c1a00.png"
+ },
+ "877": {
+  "bg": "card_877_bg.0b983288.jpg",
+  "cover": 0.2986,
+  "cx": 0.4201,
+  "cy": 0.535,
+  "m": "card_877_m.7c889128.png"
+ },
+ "879": {
+  "bg": "card_879_bg.14772f50.jpg",
+  "cover": 0.0821,
+  "cx": 0.2673,
+  "cy": 0.5226,
+  "m": "card_879_m.64e65bf7.png"
+ },
+ "882": {
+  "bg": "card_882_bg.75f10ffb.jpg",
+  "cover": 0.2275,
+  "cx": 0.2961,
+  "cy": 0.7132,
+  "m": "card_882_m.82be4b94.png"
+ },
+ "953": {
+  "bg": "card_953_bg.181411f6.jpg",
+  "cover": 0.1091,
+  "cx": 0.4933,
+  "cy": 0.6191,
+  "m": "card_953_m.63c8a457.png"
+ },
+ "962": {
+  "bg": "card_962_bg.da8a4de1.jpg",
+  "cover": 0.123,
+  "cx": 0.6994,
+  "cy": 0.6685,
+  "m": "card_962_m.bb4b4699.png"
+ },
+ "963": {
+  "bg": "card_963_bg.9d151e1a.jpg",
+  "cover": 0.203,
+  "cx": 0.3265,
+  "cy": 0.6728,
+  "m": "card_963_m.5e538762.png"
+ },
+ "965": {
+  "bg": "card_965_bg.088894e4.jpg",
+  "cover": 0.2468,
+  "cx": 0.4227,
+  "cy": 0.5747,
+  "m": "card_965_m.dbce5cf8.png"
+ },
+ "968": {
+  "bg": "card_968_bg.79951e57.jpg",
+  "cover": 0.162,
+  "cx": 0.4749,
+  "cy": 0.4356,
+  "m": "card_968_m.2f0368ef.png"
+ },
+ "969": {
+  "bg": "card_969_bg.85c98630.jpg",
+  "cover": 0.4,
+  "cx": 0.4841,
+  "cy": 0.5212,
+  "m": "card_969_m.3a4c49c1.png"
+ },
+ "970": {
+  "bg": "card_970_bg.919934a6.jpg",
+  "cover": 0.0789,
+  "cx": 0.5242,
+  "cy": 0.5743,
+  "m": "card_970_m.7bde8964.png"
+ },
+ "974": {
+  "bg": "card_974_bg.14960421.jpg",
+  "cover": 0.4271,
+  "cx": 0.3313,
+  "cy": 0.5664,
+  "m": "card_974_m.a37d5fa9.png"
+ },
+ "979": {
+  "bg": "card_979_bg.2f392109.jpg",
+  "cover": 0.0727,
+  "cx": 0.7589,
+  "cy": 0.3823,
+  "m": "card_979_m.cd790ea9.png"
+ },
+ "981": {
+  "bg": "card_981_bg.1fdf1e64.jpg",
+  "cover": 0.2929,
+  "cx": 0.398,
+  "cy": 0.543,
+  "m": "card_981_m.51f6ba76.png"
+ },
+ "984": {
+  "bg": "card_984_bg.e326d911.jpg",
+  "cover": 0.108,
+  "cx": 0.4856,
+  "cy": 0.6847,
+  "m": "card_984_m.1658ca10.png"
+ },
+ "986": {
+  "bg": "card_986_bg.4ce92d1e.jpg",
+  "cover": 0.2371,
+  "cx": 0.4681,
+  "cy": 0.5934,
+  "m": "card_986_m.83a6bc8f.png"
+ },
+ "987": {
+  "bg": "card_987_bg.50a5d1dd.jpg",
+  "cover": 0.4212,
+  "cx": 0.3918,
+  "cy": 0.445,
+  "m": "card_987_m.1250131d.png"
+ },
+ "988": {
+  "bg": "card_988_bg.94cbc9ca.jpg",
+  "cover": 0.0442,
+  "cx": 0.5501,
+  "cy": 0.4082,
+  "m": "card_988_m.c81c15b9.png"
+ },
+ "995": {
+  "bg": "card_995_bg.b34312c5.jpg",
+  "cover": 0.2148,
+  "cx": 0.5486,
+  "cy": 0.5565,
+  "m": "card_995_m.a9b40ae4.png"
+ }
+}

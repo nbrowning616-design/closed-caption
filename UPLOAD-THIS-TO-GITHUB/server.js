@@ -1,767 +1,562 @@
-// server.js — Express + WebSocket server for Closed Caption
+// server.js — Closed Caption: HTTP (Express 5) + WebSocket (ws) + rooms + timers + the sealed-copy restore.
+//
+// The game itself lives in engine.js (pure). This file owns sockets, seats and keys, cid dedupe, the one timer per
+// room, heartbeats, the sealed copies phones hold against a restart, and room cleanup.
+'use strict';
 const express = require('express');
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const G = require('./game');
-const Stats = require('./stats');     // a private tally (counts only)
-const { PHASES } = G;
+const E = require('./engine');
+const Store = require('./store');
+const Stats = require('./stats');
+const { polish } = require('./polish');
 
-// Address friends on the same Wi-Fi should type in (only used when running on a home computer)
-function lanUrl() {
-  const port = process.env.PORT || 3000;
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const i of list || []) {
-      if (i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254')) return `http://${i.address}:${port}`;
-    }
-  }
-  return null;
-}
-const LAN_URL = lanUrl();
+const PORT = Number(process.env.PORT) || 3000;
+const BOOT = crypto.randomBytes(4).toString('hex');            // changes on every restart; phones tell a restart from a closed room
+const PUBLIC = path.join(__dirname, 'public');
+const INDEX = path.join(PUBLIC, 'index.html');
+const HEARTBEAT_MS = 25000, SEAL_EVERY_MS = 20000, ROOM_IDLE_MS = 60 * 60000, CIDS_KEPT = 500, MAX_ROOMS = 2000;
+const SEAL_CIDS = 200;                                          // S2: the sealed copy carries the last 200 cids (the outbox replays at most 15 s)
+const TEST_HOOKS = process.env.TEST_HOOKS === '1';              // GET /__test/mute?pid=&ms= (e2e only; never set in production)
+const HELLO_MS = Number(process.env.HELLO_MS) > 0 ? Number(process.env.HELLO_MS) : 10000;                                         // a socket that has not said hello by then is closed
+const MAX_PAYLOAD = 32 * 1024;                                  // one message (and so one sealed copy) at most
+const MSG_RATE = { perSec: 10, burst: 20 };                     // per socket; over it the socket is closed (4008)
+const MAX_SOCKETS_PER_IP = 20;
+const BUILD = String(process.env.RENDER_GIT_COMMIT || process.env.BUILD || Date.now()).slice(0, 40);   // cache-busting token the client reads
+const YEAR = 365 * 24 * 3600;
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';                // no I or O (and no digits), so a code reads aloud cleanly
+const SEAL_KEY = crypto.createHash('sha256').update('seal|' + (process.env.RESTORE_KEY || 'dev')).digest();
+if (!process.env.RESTORE_KEY) console.warn('RESTORE_KEY is not set: sealed copies use the dev key');
 
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+/* ── HTTP ── */
 const app = express();
-// Smaller downloads on a weak party signal (gzip), when the helper is installed
-try { app.use(require('compression')()); } catch (e) { console.warn('  (compression not installed — serving uncompressed)'); }
-const BOOT = crypto.randomBytes(4).toString('hex');   // changes on every restart; phones use it to tell a restart from a closed room
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server, maxPayload: 32 * 1024 });   // phone → server messages are small (a Gallery sync or a restore fits)
-
-// Build id: phones compare it and refresh themselves after an update
-const INDEX_PATH = path.join(__dirname, 'public', 'index.html');
-const INDEX_HTML = fs.readFileSync(INDEX_PATH, 'utf8');
-// (a helper that isn't there yet just counts as empty, so a missing file never stops the server)
-const readOr = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf8'); } catch (e) { return ''; } };
-const BUILD = crypto.createHash('sha1').update(INDEX_HTML + ['game.js', 'store.js'].concat(fs.readdirSync(path.join(__dirname, 'public')).filter(f => f.endsWith('.js') || f.endsWith('.css')).sort().map(f => 'public/' + f)).map(readOr).join('')).digest('hex').slice(0, 10);   // every public/*.js and *.css counts, so no helper is ever left stale
-// __V__ busts the phone's cache for the helper scripts after an update
-const PAGE = INDEX_HTML.replace('__BUILD__', BUILD).split('__V__').join(BUILD);
-app.get('/', (req, res) => { res.set('Cache-Control', 'no-store'); res.type('html').send(PAGE); });
-app.get('/index.html', (req, res) => res.redirect('/'));
-app.get('/healthz', (req, res) => res.send('ok'));
-// Cartoon drop-box for the daily ChatGPT batch: the browser hands a finished picture to /intake.html, which posts it
-// here; the batch session (with the key) collects it. Pictures only, in memory, gone after 6 hours. Key: sha256 below.
-const INTAKE_HASH = '79b119f2571078130ab0bc5d1ef2d2b7a590d274017c29cb9332d8afeec2af69';
-const intake = new Map();   // name -> { buf, type, at }
-const intakeOk = (k) => typeof k === 'string' && k.length < 100 && crypto.createHash('sha256').update(k).digest('hex') === INTAKE_HASH;
-const intakeSweep = () => { const now = Date.now(); for (const [n, v] of intake) if (now - v.at > 6 * 3600 * 1000) intake.delete(n); };
-app.post('/intake', express.json({ limit: '6mb' }), (req, res) => {
-  const { k, name, data } = req.body || {};
-  if (!intakeOk(k)) return res.status(403).end();
-  const m = /^data:(image\/(png|jpeg|webp));base64,(.+)$/.exec(String(data || ''));
-  const n = String(name || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 40);
-  if (!m || !n) return res.status(400).end();
-  intakeSweep();
-  if (intake.size >= 60) return res.status(507).end();
-  intake.set(n, { buf: Buffer.from(m[3], 'base64'), type: m[1], at: Date.now() });
-  res.set('Cache-Control', 'no-store').json({ ok: true, name: n, bytes: intake.get(n).buf.length });
+app.disable('x-powered-by');
+// Behind Cloudflare → Render. The client's address (the rate-limit / per-address key) is `True-Client-IP`, else
+// `CF-Connecting-IP`, else the FIRST X-Forwarded-For entry (Render puts the real client first; the last hop is a Cloudflare
+// edge, which every phone on the service would share), else the socket. The first entry is spoofable, but a spoof is never
+// shared: it only buys the spoofer its own bucket. `trust proxy: true` makes req.ip the same first entry for Express routes
+// (req.ip is unused today; addressOf is the one key). REVIEW2_ENG 2 / S1.
+app.set('trust proxy', true);
+try { app.use(require('compression')()); } catch (e) { console.warn('(compression not installed)'); }
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff').set('Referrer-Policy', 'same-origin'); next(); });
+app.get('/healthz', (req, res) => res.set('Cache-Control', 'no-store').type('text').send('ok'));
+app.get('/ping', (req, res) => res.set('Cache-Control', 'no-store').status(204).end());   // the phone may call it on visibilitychange
+// Test hook (TEST_HOOKS=1 only): mute the server's JSON sends to one seated phone for `ms` (protocol pings still flow), so
+// the e2e can prove the phone's own liveness check reconnects it (C13 / REVIEW2_ENG 1). 404 unless enabled.
+if (TEST_HOOKS) app.get('/__test/mute', (req, res) => {
+  const pid = typeof req.query.pid === 'string' ? req.query.pid : '', ms = Math.min(600000, Math.max(0, Number(req.query.ms) || 0));
+  let ws = null;
+  for (const r of rooms.values()) if (r.sockets.has(pid)) ws = r.sockets.get(pid);
+  if (!ws) return res.status(404).set('Cache-Control', 'no-store').json({ muted: false });
+  ws.mutedUntil = now() + ms;
+  log('test hook: muted', pid, 'for', ms, 'ms');
+  res.set('Cache-Control', 'no-store').json({ muted: true, pid, ms });
 });
-app.get('/intake/list', (req, res) => { if (!intakeOk(req.query.k)) return res.status(403).end(); intakeSweep(); res.set('Cache-Control', 'no-store').json([...intake].map(([n, v]) => ({ name: n, type: v.type, bytes: v.buf.length }))); });
-app.get('/intake/get', (req, res) => { if (!intakeOk(req.query.k)) return res.status(403).end(); const v = intake.get(String(req.query.name || '')); if (!v) return res.status(404).end(); res.set('Cache-Control', 'no-store').type(v.type).send(v.buf); });
-app.get('/intake/clear', (req, res) => { if (!intakeOk(req.query.k)) return res.status(403).end(); intake.delete(String(req.query.name || '')); res.status(204).end(); });
-// The phone's name, kept as a year-long cookie set by the server: iPhones wipe a site's own storage after
-// 7 days without a visit, but keep this. Only the name the player typed; nothing else.
-app.get('/remember', (req, res) => {
-  const n = String(req.query.name || '').replace(/\s+/g, ' ').trim().slice(0, 12);
-  if (n) res.cookie('cc_name', n, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', path: '/' });
-  res.set('Cache-Control', 'no-store').status(204).end();
-});
-// Is anyone playing right now? Updates are only pushed when this says no phones are connected. Counts only.
+app.get('/build.json', (req, res) => res.set('Cache-Control', 'no-store').json({ build: BUILD }));
 app.get('/status', (req, res) => {
-  const live = Object.values(clients).filter(c => c && c.ws && c.ws.readyState === 1);
-  const codes = new Set(live.map(c => c.gameCode));
-  const inGame = [...codes].filter(c => games[c] && games[c].phase !== 'lobby').length;
-  res.set('Cache-Control', 'no-store').json({ phones: live.length, rooms: codes.size, gamesInProgress: inGame });
+  const live = [...rooms.values()].map(r => [...r.sockets.values()].filter(ws => ws.readyState === 1).length);
+  const withPhones = [...rooms.values()].filter((r, i) => live[i] > 0);
+  res.set('Cache-Control', 'no-store').json({
+    phones: live.reduce((a, b) => a + b, 0),
+    rooms: withPhones.length,
+    gamesInProgress: withPhones.filter(r => !['lobby', 'ending'].includes(r.game.phase)).length,
+  });
 });
-// An invite link (?join=CODE) asks whose table it is, so the page can say "Join Nick's table — 3 here".
-// Only the host's first name and a head count; a closed or unknown code is just { open: false }.
-app.get('/room/:code', (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  const ip = clientIp(req);
-  const code = String(req.params.code || '').toUpperCase();
-  if (blocked(ip)) return res.status(429).json({ open: false, wait: true });
-  const g = /^[A-Z]{4}$/.test(code) ? games[code] : null;
-  if (!g) { wrongCode(ip); return res.json({ open: false }); }
-  const host = g.players.find(p => p.id === g.hostId) || g.players.find(p => p.connected) || g.players[0];
-  const here = g.players.filter(p => p.connected).length;
-  res.json({ open: true, host: host ? (String(host.name).trim().split(/\s+/)[0] || '') : '', here, started: g.phase !== PHASES.LOBBY, full: g.players.length >= G.MAX_PLAYERS });
-});
-// The private tally, for Nick only: /stats?k=<STATS_KEY>. Without the key it doesn't exist (404). Counts only.
+// A private tally, counts only: /stats?k=<STATS_KEY>; without the key it does not exist
 app.get('/stats', (req, res, next) => {
   const want = process.env.STATS_KEY || '', k = typeof req.query.k === 'string' ? req.query.k : '';
   const a = crypto.createHash('sha256').update(want).digest(), b = crypto.createHash('sha256').update(k).digest();
   if (!want || !crypto.timingSafeEqual(a, b)) return next();
   res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').json(Stats.report());
 });
-app.use('/images', (req, res, next) => { res.set('Access-Control-Allow-Origin', '*'); next(); });   // the cartoons are public pictures
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
+// index.html is served through a tiny template: every literal __CC_BUILD__ (or __BUILD__) becomes the build token, and
+// window.CC_BUILD is set before the first script unless the page sets it itself, so the client can version its imports
+// (`?v=`). Re-read when the file changes (dev).
+let indexCache = { mtime: 0, html: null };
+function indexHtml() {
+  let st;
+  try { st = fs.statSync(INDEX); } catch (e) { return null; }
+  if (indexCache.html && st.mtimeMs === indexCache.mtime) return indexCache.html;
+  let html = fs.readFileSync(INDEX, 'utf8').split('__CC_BUILD__').join(BUILD).split('__BUILD__').join(BUILD);
+  const tag = `<script>window.CC_BUILD=${JSON.stringify(BUILD)};</script>`;
+  if (!html.includes('window.CC_BUILD')) {
+    const i = html.search(/<script\b/i);
+    html = i >= 0 ? html.slice(0, i) + tag + '\n' + html.slice(i) : html.replace(/<\/head>/i, tag + '\n</head>');
+  }
+  indexCache = { mtime: st.mtimeMs, html };
+  return html;
+}
+function sendIndex(req, res) {
+  const html = indexHtml();
+  if (!html) return res.status(503).type('text').send('The app is not built yet.');
+  res.set('Cache-Control', 'no-cache').type('html').send(html);
+}
+app.get('/g/:code', sendIndex);                                 // the invite link: the app reads the code from the path
+app.get(['/', '/index.html'], sendIndex);
+app.use(express.static(PUBLIC, {
+  index: false, etag: true, lastModified: true,
+  setHeaders(res, file) {
+    const rel = path.relative(PUBLIC, file).split(path.sep).join('/');
+    if (/^(fonts|images|living|icons)\//.test(rel)) res.set('Cache-Control', `public, max-age=${YEAR}, immutable`);   // versioned with ?v=
+    else if (/\.(html|js|css|json|webmanifest)$/.test(rel)) res.set('Cache-Control', 'no-cache');                   // revalidate (ETag)
+    else res.set('Cache-Control', 'public, max-age=86400');
+  },
+}));
 
-const games = {};    // code -> game
-const clients = {};  // playerId -> { ws, gameCode }
+const server = http.createServer(app);
+server.keepAliveTimeout = 65000;   // longer than Render's proxy idle timeout, so the proxy never reuses a connection Node just closed (sporadic 502s)
+server.headersTimeout = 66000;
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD });
 
-function broadcast(code, sealTo = null) {
-  const game = games[code];
-  if (!game) return;
-  // Every phone keeps a sealed copy of the room, refreshed on each new step (or every 20 s), to hand back after a
-  // restart; and whenever a caption, a bet, the steal or a Bravo lands, so a restart never loses the last one. Also
-  // whenever a seat changes hands (a new key), someone leaves or comes back, or the lobby's settings change: every
-  // phone's copy must let every player back into their own seat.
-  const seats = game.players.map(p => p.id.slice(0, 8) + ':' + (p.key ? crypto.createHash('sha1').update(p.key).digest('hex').slice(0, 8) : '-') + (p.gone ? 'g' : '')).join(',');
-  const tag = [game.phase, game.round, game.reel ? game.reel.step : '', game.players.length, (game.roundFrames || []).length,
-    game.finale ? (game.finale.winner || 'v') + Object.keys(game.finale.votes || {}).length : '', (game.submissions || []).length, (game.bets || []).length,
-    Object.keys(game.blind || {}).length, game.dropAt || '', Object.keys(game.lateBlind || {}).length, game.lateDropAt || '', game.steal ? 's' : '', game.flipped ? 'f' : '',
-    game.actN || 0, game.ending ? game.ending.step : '', game.hostId, game.origHostId || '', seats,
-    JSON.stringify(game.settings || {}), game.timerDuration].join('|');
-  if (game.phase === PHASES.SCORES && game.over && game.gameNo && game._statDone !== game.gameNo) { game._statDone = game.gameNo; Stats.finished(); }
-  let seal = null;
-  if (tag !== game._sealTag || Date.now() - (game._sealAt || 0) > 20000) { try { seal = G.sealGame(game); game._sealTag = tag; game._sealAt = Date.now(); } catch (e) { console.error('seal failed', e); } }
-  for (const p of game.players) {
-    const c = clients[p.id];
-    if (c && c.ws.readyState === 1) {
-      const view = G.getPlayerView(game, p.id);
-      view.lanUrl = LAN_URL;
-      view.build = BUILD;
-      c.ws.send(JSON.stringify({ type: 'state', data: view }));
-      if (seal) c.ws.send(JSON.stringify({ type: 'seal', code, boot: BOOT, data: seal }));
-      else if (sealTo === p.id) { try { c.ws.send(JSON.stringify({ type: 'seal', code, boot: BOOT, data: G.sealGame(game) })); } catch (e) {} }   // a phone back in its seat gets a fresh copy at once
-    }
+/* ── rooms ── */
+// code → { code, game, sockets: Map pid→ws, keys: {pid: seatKey}, cids: [], cidSet: Set, timer, sealTag, sealAt,
+//          lastPhoneAt, restoredAt, actedSince, framedSynced }
+const rooms = new Map();
+const now = () => Date.now();
+
+function newCode() {
+  for (let tries = 0; tries < 50; tries++) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += CODE_LETTERS[crypto.randomInt(CODE_LETTERS.length)];
+    if (!rooms.has(c)) return c;
+  }
+  return null;
+}
+function newRoom(code, game) {
+  const room = { code, game, sockets: new Map(), keys: {}, cids: [], cidSet: new Set(), timer: null, sealTag: '', sealAt: 0, lastPhoneAt: now(), restoredAt: 0, actedSince: false, framedSynced: 0 };
+  rooms.set(code, room);
+  return room;
+}
+function dropRoom(room, why) {
+  clearTimeout(room.timer);
+  for (const ws of room.sockets.values()) try { ws.close(4002, 'room closed'); } catch (e) {}
+  rooms.delete(room.code);
+  log('room closed', room.code, why);
+}
+
+/* ── the sealed copy ── */
+// Every phone holds an encrypted, signed copy of its room (AES-256-GCM, which is a MAC and more: the copy carries the
+// real caption and everyone's bets, so it must be unreadable on the phone). After a restart the first copy back wins.
+// S2 (seal diet): the copy leaves out `players[].seen` and `players[].career.seenLines`: every phone re-sends both in its next
+// hello and `connect` merges them, so they would only make the copy outgrow one message. Cids: the last 200.
+function sealPlain(room) {
+  const game = { ...room.game, players: room.game.players.map(p => ({ ...p, seen: [], career: p.career ? { ...p.career, seenLines: [] } : p.career })) };
+  return { v: 1, game, keys: room.keys, cids: room.cids.slice(-SEAL_CIDS), sealedAt: now() };
+}
+function seal(room) {
+  const plain = sealPlain(room);
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', SEAL_KEY, iv);
+  const body = Buffer.concat([c.update(zlib.deflateSync(Buffer.from(JSON.stringify(plain)))), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
+}
+function unseal(blob) {
+  try {
+    const b = Buffer.from(String(blob || ''), 'base64url');
+    if (b.length < 30 || b.length > MAX_PAYLOAD) return null;   // a copy must fit in one message
+    const d = crypto.createDecipheriv('aes-256-gcm', SEAL_KEY, b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    const plain = JSON.parse(zlib.inflateSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+    if (!plain || plain.v !== 1 || !plain.game || !plain.game.code || !Array.isArray(plain.game.players)) return null;
+    if (now() - plain.sealedAt > 6 * 3600 * 1000) return null;   // a copy older than six hours is another night
+    return plain;
+  } catch (e) { return null; }
+}
+function sealTag(room) {
+  const g = room.game;
+  return [g.phase, g.step, g.round, g.gameNo, g.players.length, g.players.map(p => p.id + (p.gone ? 'g' : '') + (p.connected ? '' : 'd')).join(','),
+    Object.keys(g.subs).length, g.chips.length, g.captions.map(c => c.bravos.length + (c.framed ? 'f' : '')).join(''), g.flipped, g.stolen ? g.stolen.chipId : '',
+    g.hostId, g.dealerId, JSON.stringify(g.settings), Object.keys(g.finaleVotes).length, Object.keys(room.keys).join(','), g.lastActivity].join('|');
+}
+
+/* ── sending ── */
+const send = (ws, obj) => { if (ws && ws.readyState === 1 && !(ws.mutedUntil > now())) ws.send(JSON.stringify(obj)); };
+// A copy that could never come back (ws refuses > MAX_PAYLOAD on the way in) is not sent; it is logged instead
+function sealIfFits(room) {
+  const data = seal(room);
+  if (data.length > MAX_PAYLOAD - 1024) { console.warn('seal skipped', room.code, data.length, 'bytes exceeds', MAX_PAYLOAD - 1024); return null; }
+  return data;
+}
+function broadcast(room, sealTo = null) {
+  const t = now(), tag = sealTag(room);
+  let sealed = null;
+  if (tag !== room.sealTag || t - room.sealAt > SEAL_EVERY_MS) { room.sealTag = tag; room.sealAt = t; sealed = sealIfFits(room); }
+  for (const [pid, ws] of room.sockets) {
+    if (ws.readyState !== 1) continue;
+    send(ws, { type: 'state', you: pid, now: t, game: E.viewFor(room.game, pid, t) });
+    if (ws.bufferedAmount >= 64 * 1024) continue;   // a stalled phone gets the next one
+    const data = sealed || (sealTo === pid ? sealIfFits(room) : null);
+    if (data) send(ws, { type: 'seal', code: room.code, boot: BOOT, data });
   }
 }
 
-// Run fn later, but only if the game is still where we left it
-function later(code, ms, expectPhase, fn) {
-  const g0 = games[code];
-  if (!g0) return;
-  const token = g0.timerToken, round = g0.round;
-  setTimeout(() => {
-    const g = games[code];
-    if (!g || g.phase !== expectPhase || g.round !== round || g.timerToken !== token) return;
-    try { fn(g); broadcast(code); } catch (e) { console.error('delayed step failed', code, expectPhase, e); }   // one bad step never takes down every game
-  }, ms);
+/* ── timers: one per room, from the engine's next deadline ── */
+let closing = false;
+function schedule(room) {
+  clearTimeout(room.timer); room.timer = null;
+  if (closing || rooms.get(room.code) !== room) return;   // by object: a room replaced by a restored copy never fires again
+  const d = E.nextDeadline(room.game, now());
+  if (!d) return;
+  room.timer = setTimeout(() => {
+    room.timer = null;
+    if (rooms.get(room.code) !== room) return;
+    try { act(room, null, d.action); } catch (e) { console.error('timer failed', room.code, e); room.timer = setTimeout(() => { room.timer = null; schedule(room); }, 1000); }   // back off: an overdue clock would fire again at once
+  }, Math.max(0, d.at - now()));
 }
-// Last line of defence: log and keep serving rather than dropping every room on the site
-process.on('uncaughtException', (e) => { console.error('uncaught', e); if (e && (e.code === 'EADDRINUSE' || e.code === 'EACCES')) process.exit(1); });
-process.on('unhandledRejection', (e) => console.error('unhandled rejection', e));
 
-// Writing ends on its own when the clock runs out (with a short grace for phones auto-sending drafts)
-function scheduleWritingEnd(code) {
-  const game = games[code];
-  if (!game || game.phase !== PHASES.WRITING || !game.timerEnd) return;   // no timer: writing ends when everyone's in
-  later(code, Math.max(0, game.timerEnd - Date.now()) + 2000, PHASES.WRITING, (g) => {
-    // One caption plus the real one gives the answer away: 30 s more, up to twice, then on regardless
-    if (g.submissions.length === 1 && (g.oneCapExt || 0) < 2 && g.players.filter(G.isSeated).length >= 2) {
-      g.oneCapExt = (g.oneCapExt || 0) + 1; g.timerEnd = Date.now() + 30000; g.timerToken++;
-      g.notice = { text: 'One caption isn’t a game. Thirty more seconds.', at: Date.now() };
-      return setTimeout(() => scheduleWritingEnd(code), 0);
+/* ── one action through the engine, then everything that follows ── */
+function act(room, ws, action, cid = null) {
+  const before = room.game.players.map(p => p.id);
+  const phaseBefore = room.game.phase, gameNoBefore = room.game.gameNo;
+  E.apply(room.game, action, now());
+  if (room.game.error) {
+    // A refused action's cid is remembered too: a replay after a reconnect is acked, never applied in a later context
+    if (ws && cid) remember(room, ws.pid + ':' + cid);
+    if (ws) send(ws, { type: 'error', message: room.game.error, cid });
+    schedule(room);
+    return false;
+  }
+  if (ws && cid) { remember(room, ws.pid + ':' + cid); send(ws, { type: 'ack', cid }); }
+  if (action.type !== 'tick' && action.type !== 'clock_end') room.actedSince = true;
+  if (room.game.changed) {
+    // Seats that are no longer there (removed by the host, or gone) hear it and are unseated
+    for (const pid of before) if (!room.game.players.some(p => p.id === pid)) {
+      const s = room.sockets.get(pid);
+      if (s) { send(s, { type: 'kicked' }); s.pid = null; s.code = null; room.sockets.delete(pid); }
+      delete room.keys[pid];
     }
-    g.oneCapExt = 0;
-    endWriting(g);
+    if (phaseBefore !== room.game.phase) log('room', room.code, 'phase', room.game.phase, 'round', room.game.round);
+    if (room.game.gameNo !== gameNoBefore) Stats.started(room.game.players.filter(p => !p.gone).length);
+    if (phaseBefore !== 'ending' && room.game.phase === 'ending') Stats.finished();
+    syncFramed(room);
+    broadcast(room);
+  }
+  schedule(room);   // always: a tick that changed nothing must not drop the room's next clock
+  return true;
+}
+function remember(room, cid) {
+  room.cids.push(cid); room.cidSet.add(cid);
+  while (room.cids.length > CIDS_KEPT) room.cidSet.delete(room.cids.shift());
+}
+// Tonight's framed captions go into the server's Gallery store, stamped as framed at a real table
+const signFrame = (f) => crypto.createHmac('sha256', SEAL_KEY).update(f.cartoonId + '|' + Store.norm(f.caption)).digest('hex').slice(0, 32);
+function syncFramed(room) {
+  const list = room.game.framedTonight || [];
+  for (; room.framedSynced < list.length; room.framedSynced++) {
+    const f = list[room.framedSynced];
+    Store.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, at: f.at, sig: signFrame(f) });
+    log('room', room.code, 'framed', f.cartoonId);
+  }
+  if (room.framedSynced > list.length) room.framedSynced = list.length;   // a new game: the list started over
+  const ws = (room.game.ending && room.game.ending.nightWinners) || [];
+  if (ws.length && !room.nightMarked) { room.nightMarked = true; for (const w of ws) Store.markBest(w.cartoonId, w.caption, ws.length > 1 ? 'Caption of the Night (shared)' : 'Caption of the Night'); }
+  if (!ws.length) room.nightMarked = false;
+}
+
+/* ── seats ── */
+const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+
+/* ── rate limits (per address, in memory): rooms made, and wrong-code guesses ── */
+const CREATE_LIMIT = { n: 20, ms: 60 * 60000 }, GUESS_LIMIT = { n: 60, ms: 10 * 60000 };
+const limits = new Map();   // ip → { creates: [ms], guesses: [ms] }
+function limited(ip, kind, lim) {
+  const t = now();
+  let e = limits.get(ip);
+  if (!e) { e = { creates: [], guesses: [] }; limits.set(ip, e); }
+  const list = e[kind].filter(at => t - at < lim.ms);
+  e[kind] = list;
+  if (list.length >= lim.n) return true;
+  list.push(t);
+  return false;
+}
+setInterval(() => {   // forget quiet addresses
+  const t = now();
+  for (const [ip, e] of limits) if (!e.creates.some(at => t - at < CREATE_LIMIT.ms) && !e.guesses.some(at => t - at < GUESS_LIMIT.ms)) limits.delete(ip);
+}, 5 * 60000).unref();
+// The client's address as the platform presents it (S1): True-Client-IP → CF-Connecting-IP → the FIRST X-Forwarded-For entry
+// → the socket. Returns { ip, header } so the server can log which header carried it (boot and the first 20 connections).
+function addressWithHeader(req) {
+  const h = (req && req.headers) || {};
+  for (const name of ['true-client-ip', 'cf-connecting-ip']) {
+    if (typeof h[name] === 'string' && h[name].trim()) return { ip: h[name].trim().slice(0, 64), header: name };
+  }
+  const fwd = h['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) { const parts = fwd.split(',').map(x => x.trim()).filter(Boolean); if (parts.length) return { ip: parts[0].slice(0, 64), header: 'x-forwarded-for' }; }
+  return { ip: (req && req.socket && req.socket.remoteAddress) || 'unknown', header: 'socket' };
+}
+const addressOf = (req) => addressWithHeader(req).ip;
+let addrLogged = 0;
+const ADDR_LOG_FIRST = 20;
+const socketsPerIp = new Map();
+
+function seat(room, ws, pid, msg) {
+  // One seat per socket; one socket per seat (a second phone on the same key replaces the first)
+  if (ws.code && (ws.code !== room.code || ws.pid !== pid)) unseat(ws);
+  const old = room.sockets.get(pid);
+  if (old && old !== ws) { old.pid = null; old.code = null; try { old.close(4000, 'replaced'); } catch (e) {} }
+  ws.pid = pid; ws.code = room.code;
+  room.sockets.set(pid, ws);
+  const wasSeated = room.game.players.some(p => p.id === pid);
+  E.apply(room.game, { type: 'connect', pid, seen: Array.isArray(msg.seen) ? msg.seen.slice(0, 2000) : null, career: msg.career }, now());
+  if (room.game.error) {   // back after being gone to a table that filled up: say so, drop the key and let go of the socket
+    log('connect refused', room.code, pid, room.game.error);
+    send(ws, { type: 'error', message: room.game.error, cid: msg.cid || null });
+    ws.pid = null; ws.code = null; room.sockets.delete(pid);
+    delete room.keys[pid];   // REVIEW2_ENG 15: the next hello with that key is a plain join (refused in words, no 4003 loop)
+    try { ws.close(4003, 'refused'); } catch (e) {}
+    return wasSeated;
+  }
+  // The seat key goes out only once the engine has accepted the connect (REVIEW2_ENG 15)
+  if (!room.keys[pid]) room.keys[pid] = crypto.randomBytes(16).toString('base64url');
+  send(ws, { type: 'seat', code: room.code, pid, key: room.keys[pid], seat: { pid, key: room.keys[pid] } });
+  if (msg.cid) { remember(room, pid + ':' + msg.cid); send(ws, { type: 'ack', cid: msg.cid }); }
+  send(ws, { type: 'gallery', entries: Store.recent(300).map(e => ({ cartoonId: e.cartoonId, image: e.image, caption: e.caption, author: e.author, month: e.month })) });   // E2: merge into cc.gallery
+  room.lastPhoneAt = now();
+  syncFramed(room);
+  broadcast(room, pid);
+  schedule(room);
+  return wasSeated;
+}
+function unseat(ws) {
+  const room = ws.code && rooms.get(ws.code), pid = ws.pid;
+  ws.pid = null; ws.code = null;
+  if (!room || !pid || room.sockets.get(pid) !== ws) return;
+  room.sockets.delete(pid);
+  room.lastPhoneAt = now();
+  act(room, null, { type: 'disconnect', pid });
+}
+
+function hello(ws, msg) {
+  const cid = msg.cid || null;
+  const name = E.cleanName(msg.name);
+  const err = (message, extra = {}) => send(ws, { type: 'error', message, cid, ...extra });
+  if (msg.create) {
+    if (!name) return err('Enter your name.');
+    if (rooms.size >= MAX_ROOMS) return err('The server is full tonight. Try again in a minute.');
+    if (limited(ws.ip, 'creates', CREATE_LIMIT)) return err('That’s a lot of rooms from one place. Try again in an hour.');
+    const code = newCode();
+    if (!code) return err('No room codes left. Try again in a minute.');
+    const room = newRoom(code, E.createGame({ code, now: now() }));
+    const pid = newPid();
+    E.apply(room.game, { type: 'join', pid, name, seen: msg.seen, career: msg.career }, now());
+    log('room', code, 'created by', pid);
+    return seat(room, ws, pid, msg);
+  }
+  const code = cleanCode(msg.code);
+  const room = rooms.get(code);
+  if (!room) {
+    if (limited(ws.ip, 'guesses', GUESS_LIMIT)) return err('Too many wrong codes. Take a breath and try again in a few minutes.', { reason: 'limited' });
+    return err('That room doesn’t exist.', { reason: 'no_room' });
+  }
+  // Back to a seat: the key says which (a bare key string, or the stored { pid, key })
+  const key = typeof msg.seat === 'string' ? msg.seat : msg.seat && typeof msg.seat === 'object' ? msg.seat.key : null;
+  if (key) {
+    const pid = Object.keys(room.keys).find(id => room.keys[id] === key && room.game.players.some(p => p.id === id));
+    if (pid) { log('room', code, 'reclaimed', pid); return seat(room, ws, pid, msg); }
+  }
+  if (!name) return err('Enter your name.');
+  const pid = newPid();
+  E.apply(room.game, { type: 'join', pid, name, seen: msg.seen, career: msg.career }, now());
+  if (room.game.error) return err(room.game.error);
+  room.actedSince = true;
+  Stats.joined(msg.via);
+  log('room', code, 'joined', pid);
+  return seat(room, ws, pid, msg);
+}
+const newPid = () => 'p_' + crypto.randomBytes(4).toString('base64url').replace(/[^a-zA-Z0-9]/g, 'x').slice(0, 5);
+
+// After a restart: a phone hands back its sealed copy. The first copy in wins; a newer copy replaces a restored room
+// nobody has acted on yet.
+function restore(ws, msg) {
+  const cid = msg.cid || null;
+  const plain = unseal(msg.data);
+  if (!plain) return send(ws, { type: 'error', message: 'That copy can’t be used.', cid });
+  const code = plain.game.code, cur = rooms.get(code);
+  const newer = cur && cur.restoredAt && !cur.actedSince && plain.sealedAt > cur.sealedAt + 1000;
+  // REVIEW2_ENG 17: the code is taken by a different game (a fresh room, or another night's copy): this copy is not it
+  if (cur && !newer && cur.game.createdAt !== plain.game.createdAt) return send(ws, { type: 'error', message: 'That copy can’t be used.', cid });
+  if (!cur || newer) {
+    if (cur) clearTimeout(cur.timer);
+    const room = newRoom(code, plain.game);
+    room.keys = plain.keys || {};
+    room.cids = Array.isArray(plain.cids) ? plain.cids.slice(-CIDS_KEPT) : [];
+    room.cidSet = new Set(room.cids);
+    room.restoredAt = now(); room.sealedAt = plain.sealedAt;
+    room.framedSynced = 0;   // Store.add dedupes, so re-adding tonight's frames after a restart is safe and keeps the store whole
+    for (const p of room.game.players) if (p.connected) { p.connected = false; p.disconnectedAt = now(); }   // nobody is back yet
+    freshClocks(room.game);
+    // Phones already seated in the copy this one replaces come along, and are connected again in the engine's eyes
+    if (cur) for (const [pid, s] of cur.sockets) { room.sockets.set(pid, s); E.apply(room.game, { type: 'connect', pid }, now()); }
+    log('room', code, 'restored', room.game.phase, 'round', room.game.round);
+    if (cur && cur.sockets.size) broadcast(room);
+    schedule(room);
+  }
+  send(ws, { type: 'ack', cid, restored: code });
+}
+
+// A restored room gets its clocks back whole: the table lost them to the restart, not to the game
+function freshClocks(g) {
+  const t = now();
+  if (g.phase === 'write' && g.timerEnd) g.timerEnd = t + (g.settings.timer || 0) * 1000;
+  if (g.phase === 'bets' && g.clockEnd) g.clockEnd = t + E.BETS_MS;
+  if (g.phase === 'late' && g.clockEnd) g.clockEnd = t + E.LATE_MS;
+  if (g.phase === 'drop' || (g.phase === 'flip' && g.flipped) || (g.phase === 'ending' && g.step === 2)) g.phaseAt = t;
+}
+
+/* ── the socket ── */
+wss.on('connection', (ws, req) => {
+  ws.isAlive = true;
+  const addr = addressWithHeader(req);
+  ws.ip = addr.ip;
+  if (addrLogged < ADDR_LOG_FIRST) { addrLogged++; log('addr', addr.header, addr.ip); }   // S1: confirm on the first deploy that this is a real client address
+  ws.pid = null; ws.code = null;
+  ws.on('error', (e) => log('socket error', e && (e.code || e.message)));   // before any early return: an unhandled 'error' would take the process down
+  const perIp = (socketsPerIp.get(ws.ip) || 0) + 1;
+  if (perIp > MAX_SOCKETS_PER_IP) { try { ws.close(4009, 'too many connections'); } catch (e) {} return; }
+  socketsPerIp.set(ws.ip, perIp);
+  ws.tokens = MSG_RATE.burst; ws.tokensAt = now();
+  ws.helloTimer = setTimeout(() => { if (!ws.code) { try { ws.close(4001, 'no hello'); } catch (e) {} } }, HELLO_MS);
+  send(ws, { type: 'welcome', boot: BOOT });
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', (raw) => {
+    if (!takeToken(ws)) { log('socket rate limited', ws.ip); try { ws.close(4008, 'too many messages'); } catch (e) {} return; }
+    try { onMessage(ws, raw); } catch (e) { console.error('message failed', e); send(ws, { type: 'error', message: 'That didn’t take. Try again.' }); }
   });
-}
-function endWriting(g) {
-  const r = G.finishWriting(g);
-  if (r.empty) { G.startRound(g, { sameRound: true }); setTimeout(() => scheduleWritingEnd(g.code), 0); }   // nobody wrote: a fresh cartoon, same dealer
-}
-
-/* Bets, everyone at once: one timer per room and stage. Everyone in -> a short beat (the last one can still take
-   theirs back) -> every chip drops onto the table together. Or the clock runs out first. */
-const blindT = new Map(), lateT = new Map();
-function scheduleBlind(code) {
-  const g = games[code];
-  clearTimeout(blindT.get(code)); blindT.delete(code);
-  if (!g || g.phase !== PHASES.FIRST_BETS || g.dropAt) return;
-  const allIn = G.pendingBetters(g).length === 0;
-  const at = allIn ? Date.now() + G.ALL_IN_BEAT_MS : (g.blindEnd || Date.now() + G.BLIND_MS);
-  const round = g.round;
-  blindT.set(code, setTimeout(() => {
-    blindT.delete(code);
-    const x = games[code];
-    if (!x || x.phase !== PHASES.FIRST_BETS || x.round !== round || x.dropAt) return;
-    if (allIn ? G.pendingBetters(x).length > 0 : Date.now() < (x.blindEnd || 0) - 50) return scheduleBlind(code);   // someone took theirs back / the clock moved
-    dropNow(code);
-  }, Math.max(0, at - Date.now())));
-}
-// The chips drop (every phone, one shared moment), the table gets a look, then the dealer's steal (or the flip)
-function dropNow(code) {
-  const g = games[code];
-  if (!g || g.phase !== PHASES.FIRST_BETS) return;
-  clearTimeout(blindT.get(code)); blindT.delete(code);
-  try { G.dropBlind(g); } catch (e) { console.error('drop failed', code, e); }
-  broadcast(code);
-  later(code, Math.max(0, g.dropAt + G.DROP_HOLD_MS - Date.now()), PHASES.FIRST_BETS, G.afterBlinds);
-}
-function scheduleLate(code) {
-  const g = games[code];
-  clearTimeout(lateT.get(code)); lateT.delete(code);
-  if (!g || g.phase !== PHASES.SECOND_BETS || g.lateDropAt) return;
-  const allIn = G.pendingBetters(g).length === 0;
-  const at = allIn ? Math.max(Date.now() + G.ALL_IN_BEAT_MS, (g.flipAt || 0) + G.FLIP_MS) : (g.lateEnd || Date.now() + G.LATE_BET_MS);
-  const round = g.round;
-  lateT.set(code, setTimeout(() => {
-    lateT.delete(code);
-    const x = games[code];
-    if (!x || x.phase !== PHASES.SECOND_BETS || x.round !== round || x.lateDropAt) return;
-    if (allIn ? G.pendingBetters(x).length > 0 : Date.now() < (x.lateEnd || 0) - 50) return scheduleLate(code);
-    lateDropNow(code);
-  }, Math.max(0, at - Date.now())));
-}
-// The last chips drop together; then the table waits for the dealer's Next (the reveal)
-function lateDropNow(code) {
-  const g = games[code];
-  if (!g || g.phase !== PHASES.SECOND_BETS) return;
-  clearTimeout(lateT.get(code)); lateT.delete(code);
-  try { G.dropLate(g); } catch (e) { console.error('late drop failed', code, e); }
-  broadcast(code);
-}
-function autoAdvanceBets(code) {
-  const g = games[code];
-  if (!g) return;
-  if (g.phase === PHASES.FIRST_BETS) scheduleBlind(code);
-  else if (g.phase === PHASES.SECOND_BETS) scheduleLate(code);
-}
-
-// Limits, per phone address. New rooms: 6 a minute. Wrong room codes typed on 'join': 40 per 5 minutes, then a
-// 2-minute wait. A whole party shares one Wi-Fi address, so the bar is high, and a phone reconnecting to its own
-// seat (with its key) never counts and is never blocked.
-const MAX_ROOMS = 1500, MISSES_PER_5MIN = 40;
-const hits = new Map();   // ip -> { creates: [t], misses: [t], blockedUntil }
-function hitsOf(ip) { let h = hits.get(ip); if (!h) hits.set(ip, h = { creates: [], misses: [], blockedUntil: 0 }); return h; }
-const recent = (list, ms) => { const now = Date.now(); while (list.length && now - list[0] > ms) list.shift(); return list; };
-function wrongCode(ip) { const h = hitsOf(ip); recent(h.misses, 5 * 60000).push(Date.now()); if (h.misses.length >= MISSES_PER_5MIN) { h.blockedUntil = Date.now() + 2 * 60000; h.misses = []; } }
-const TOO_MANY = 'Lots of people on this Wi-Fi. Try again in a minute.';
-// The phone's address: the first public x-forwarded-for entry (Render puts the real client first)
-const PRIVATE_IP = /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|::$|f[cd][0-9a-f]{0,2}:|fe80:|::ffff:(10|127|192\.168)\.)/i;
-function clientIp(req) {
-  const xff = String((req && req.headers && req.headers['x-forwarded-for']) || '').split(',').map(s => s.trim()).filter(Boolean);
-  return xff.find(a => !PRIVATE_IP.test(a)) || xff[0] || String((req && req.socket && req.socket.remoteAddress) || '');
-}
-const blocked = (ip) => hitsOf(ip).blockedUntil > Date.now();
-const ACKED = new Set(['submit_caption', 'place_bet', 'undo_bet', 'steal', 'react']);   // answered by cid, never applied twice
-setInterval(() => { const now = Date.now(); for (const [ip, h] of hits) if (!h.creates.length && !h.misses.length && h.blockedUntil < now) hits.delete(ip); else { recent(h.creates, 60000); recent(h.misses, 5 * 60000); } }, 60000);
-/* Same name at the door: "Are you the Chris who was playing, or a different Chris?" A different Chris gets a seat of
-   their own ("Chris 2"). 'It's me' takes the old seat only once its phone has been gone 2 minutes, or with the host's
-   OK; the old phone is told its seat moved. */
-const CLAIM_FREE_MS = 120000;
-const BACK_NOTICE_MS = 20000;   // away this long mid-game: the table hears "X's back."
-const firstWord = (n) => String(n || '').trim().split(/\s+/)[0] || n;
-const claims = new Map();       // claim id -> { ws, code, pid, at } (a phone waiting for the host's OK)
-function freeName(game, name) {
-  const taken = new Set(game.players.map(p => p.name.toLowerCase()));
-  for (let k = 2; k < 10; k++) { const suf = ' ' + k, n = name.slice(0, 12 - suf.length).trim() + suf; if (!taken.has(n.toLowerCase())) return n; }
-  return null;
-}
-// Seat `claimWs` in an existing player's seat: the old phone (if it's still on) is told, and its key stops working
-function takeSeat(code, existing, claimWs) {
-  const game = games[code];
-  if (!game || !claimWs || claimWs.readyState !== 1 || typeof claimWs.seatFn !== 'function') return;
-  const old = clients[existing.id];
-  if (old && old.ws !== claimWs) { send(old.ws, { type: 'seat_moved' }); try { old.ws.close(4001, 'seat moved'); } catch (e) {} delete clients[existing.id]; }
-  if (existing.key) existing.movedKey = existing.key;
-  existing.key = null;
-  existing.connected = false;
-  existing.disconnectedAt = null;
-  if (game.seatClaim && game.seatClaim.pid === existing.id) game.seatClaim = null;
-  game.notice = { text: `${firstWord(existing.name)}’s back, on a different phone.`, at: Date.now() };
-  claimWs.seatFn(existing.id, code);
-}
-function dropClaim(id) {
-  const c = claims.get(id); if (!c) return;
-  claims.delete(id);
-  const g = games[c.code];
-  if (g && g.seatClaim && g.seatClaim.id === id) { g.seatClaim = null; broadcast(c.code); }
-}
-/* The host. Nick, Oct 29 2026: "it said that I was no longer hosting the game and someone else popped up". The host
-   never changes while the host is still in the game: a locked or dropped phone keeps the job for G.GONE_MS (15 min).
-   Only a host who leaves, or is gone that long, passes it on; one who comes back gets it back. */
-function passHost(g, reason) {
-  const host = g.players.find(p => p.id === g.hostId);
-  const nh = g.players.find(p => p.connected && !p.gone && p.id !== g.hostId);
-  if (!nh) return false;
-  if (host && !g.origHostId) { g.origHostId = host.id; g.origHostUntil = null; }
-  g.hostId = nh.id;
-  g.notice = { text: `${firstWord(nh.name)} is hosting now.`, at: Date.now() };
+  ws.on('close', () => {
+    clearTimeout(ws.helloTimer);
+    const n = (socketsPerIp.get(ws.ip) || 1) - 1;
+    if (n <= 0) socketsPerIp.delete(ws.ip); else socketsPerIp.set(ws.ip, n);
+    unseat(ws);
+  });
+});
+// Token bucket per socket: MSG_RATE.perSec a second, MSG_RATE.burst at once
+function takeToken(ws) {
+  const t = now();
+  ws.tokens = Math.min(MSG_RATE.burst, ws.tokens + (t - ws.tokensAt) / 1000 * MSG_RATE.perSec);
+  ws.tokensAt = t;
+  if (ws.tokens < 1) return false;
+  ws.tokens -= 1;
   return true;
 }
 
-// After a restart: a phone hands back its sealed copy and the room comes back as it was
-function resumeTimers(code) {
-  const g = games[code];
-  if (!g) return;
-  if (g.phase === PHASES.WRITING) scheduleWritingEnd(code);
-  if (g.phase === PHASES.FIRST_BETS && g.dropAt) later(code, 1500, PHASES.FIRST_BETS, G.afterBlinds);   // the drop already happened: on to the steal
-  else autoAdvanceBets(code);
-}
-
-const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
-const sendError = (ws, message) => { if (ws.curCid) ws.curFailed = true; send(ws, ws.curCid ? { type: 'error', message, cid: ws.curCid } : { type: 'error', message }); };
-const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 12);
-
-wss.on('connection', (ws, req) => {
-  let playerId = null;
-  const ip = clientIp(req);
-  send(ws, { type: 'hello', boot: BOOT });
+function onMessage(ws, raw) {
+  let msg;
+  try { msg = JSON.parse(raw); } catch (e) { return; }
+  if (!msg || typeof msg.type !== 'string') return;
   ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-  ws.on('error', (e) => { console.warn('socket error:', e && (e.code || e.message)); });
+  if (msg.type === 'ping') return send(ws, { type: 'pong' });
+  const cid = typeof msg.cid === 'string' && msg.cid.length <= 40 ? msg.cid : null;
+  if (msg.type === 'hello') {
+    clearTimeout(ws.helloTimer);
+    hello(ws, msg);
+    // S7: a hello that did not seat the socket (wrong code, no name, full table) re-arms the no-hello clock, so a socket
+    // that never seats is still closed at HELLO_MS (4001) instead of being held open by the auto-pong
+    if (!ws.code && ws.readyState === 1) ws.helloTimer = setTimeout(() => { if (!ws.code) { try { ws.close(4001, 'no hello'); } catch (e) {} } }, HELLO_MS);
+    return;
+  }
+  if (msg.type === 'restore') return restore(ws, msg);
 
-  const seat = (id, code) => {
-    // One room per phone. Moving to another seat or room leaves the old seat offline
-    if (playerId && playerId !== id && clients[playerId] && clients[playerId].ws === ws) {
-      const oldCode = clients[playerId].gameCode, og = games[oldCode];
-      delete clients[playerId];
-      const op = og && og.players.find(x => x.id === playerId);
-      if (op) { op.connected = false; op.disconnectedAt = Date.now(); if (oldCode !== code) broadcast(oldCode); }
-    }
-    const old = clients[id];
-    if (old && old.ws !== ws) { try { old.ws.close(4000, 'replaced'); } catch (e) {} }
-    playerId = id;
-    ws.claimId = null;
-    clients[id] = { ws, gameCode: code };
-    const g = games[code], p = g.players.find(x => x.id === id);
-    const away = p && !p.connected && p.disconnectedAt ? Date.now() - p.disconnectedAt : 0;
-    if (p) { p.connected = true; p.disconnectedAt = null; p.gone = false; }   // back at the table: deals and all
-    if (p && away >= BACK_NOTICE_MS && g.phase !== PHASES.LOBBY) g.notice = { text: `${firstWord(p.name)}’s back.`, at: Date.now() };
-    // The host who stepped away gets the room back on return (one who tapped Leave: within 15 minutes)
-    if (p && g.origHostId === id && g.hostId !== id && (!g.origHostUntil || Date.now() < g.origHostUntil)) { g.hostId = id; g.origHostId = null; g.origHostUntil = null; g.notice = { text: `${firstWord(p.name)}’s back, and hosting again.`, at: Date.now() }; }
-    if (p && !p.key) p.key = crypto.randomBytes(16).toString('base64url');
-    send(ws, { type: 'joined', playerId: id, code, key: p ? p.key : null, boot: BOOT });   // the key never leaves this phone
-    broadcast(code, id);
-  };
-  ws.seatFn = seat;   // (a host letting someone back into their seat seats them from the host's connection)
+  const room = ws.code && rooms.get(ws.code);
+  if (!room || !ws.pid) return send(ws, { type: 'error', message: 'Join a room first.', cid });
+  if (cid && room.cidSet.has(ws.pid + ':' + cid)) return send(ws, { type: 'ack', cid });   // already taken: never applied twice
+  const key = cid;
+  const pid = ws.pid;
+  room.lastPhoneAt = now();
 
-  // One bad message must never take the whole server down
-  ws.on('message', (raw) => { try { onMessage(raw); } catch (e) { console.error('message failed', e); try { sendError(ws, 'That didn’t take. Try again.'); } catch (e2) {} } });
-  const onMessage = (raw) => {
-    let msg;
-    try { msg = JSON.parse(raw); } catch { return; }
-    if (!msg || typeof msg.action !== 'string') return;
-
-    // Actions that don't need a seat yet
-    if (msg.action === 'create') {
-      const name = cleanName(msg.name);
-      if (!name) return sendError(ws, 'Enter your name');
-      const h = hitsOf(ip);
-      if (recent(h.creates, 60000).length >= 6 || Object.keys(games).length >= MAX_ROOMS) return sendError(ws, 'Too many new rooms just now. Try again in a minute.');
-      h.creates.push(Date.now());
-      const timer = G.cleanTimer(msg.timer) ?? G.DEFAULT_TIMER;
-      const id = crypto.randomUUID();
-      let game; do { game = G.createGame(id, name, timer, Array.isArray(msg.seen) ? msg.seen.slice(0, 200) : []); } while (games[game.code]);
-      games[game.code] = game;
-      return seat(id, game.code);
+  switch (msg.type) {
+    case 'settings': {
+      const a = { type: 'settings', pid };
+      if (msg.timer !== undefined) a.timer = Number(msg.timer);
+      if (msg.length !== undefined) a.length = String(msg.length);
+      if (msg.deck !== undefined) a.deck = String(msg.deck);
+      return act(room, ws, a, key);
     }
-    // A phone coming back to its own seat (reconnect), or bringing the room back after a restart (restore), is never
-    // slowed or blocked by the per-address limits. A seat answers only to its own key.
-    const backToSeat = (code, pid, key) => {
-      const game = games[code];
-      if (!game) return sendError(ws, 'Game not found');
-      const p = game.players.find(x => x.id === pid);
-      if (!p) return sendError(ws, 'Player not in game');
-      if (p.movedKey && key === p.movedKey && key !== p.key) return send(ws, { type: 'seat_moved' });
-      if (p.key && key !== p.key) return sendError(ws, 'Player not in game');
-      return seat(p.id, code);
-    };
-    if (msg.action === 'reconnect') return backToSeat(String(msg.code || '').toUpperCase().trim(), msg.playerId, msg.key);
-    if (msg.action === 'restore') {
-      // The server restarted; this phone brings the room back from its sealed copy (the first copy in wins; a newer
-      // copy replaces a restored one nobody has acted on yet)
-      const want = String(msg.code || '').toUpperCase().trim();
-      const g = G.unsealGame(msg.data);
-      const p = g && g.players.find(x => x.id === msg.playerId);
-      if (!g || !p || (p.key && msg.key !== p.key) || (want && g.code !== want)) return backToSeat(want, msg.playerId, msg.key);
-      const cur = games[g.code];
-      const newer = cur && cur._restoredAt && !cur._actedSince && (g.sealedAt || 0) > (cur.sealedAt || 0) + 1000;
-      if (!cur || newer) { games[g.code] = g; g._lastAct = Date.now(); g._restoredAt = Date.now(); g._actedSince = false; console.log('room restored after restart', g.code, g.phase); resumeTimers(g.code); }
-      else if (cur._restoredAt && (g.sealedAt || 0) > (cur.sealedAt || 0)) {
-        // The room came back from an older copy (another phone's), and has been played on since. This phone's copy is
-        // newer and the server's own: it proves this seat's key (a seat taken on a new phone, a late joiner). The
-        // player gets their seat; nothing else in the room changes.
-        const cp = cur.players.find(x => x.id === p.id);
-        if (cp && p.key && cp.key !== p.key) { if (cp.key) cp.movedKey = cp.key; cp.key = p.key; }
-        else if (!cp && p.key && cur.players.length < G.MAX_PLAYERS && !cur.players.some(x => x.name.toLowerCase() === String(p.name).toLowerCase())) {
-          const r = G.addPlayer(cur, p.id, p.name);
-          const np = !r.error && cur.players.find(x => x.id === p.id);
-          if (np) { np.key = p.key; if (cur.phase !== PHASES.LOBBY && typeof p.score === 'number') np.score = p.score; ['rating', 'games', 'joinedRound'].forEach(k => { if (p[k] !== undefined) np[k] = p[k]; }); }
-        }
-      }
-      return backToSeat(g.code, p.id, msg.key);
+    case 'start': return act(room, ws, { type: 'start', pid }, key);
+    case 'caption': {
+      // Likely typos get one "Fix the spelling?" prompt; the phone re-sends with fix:true or keep:true.
+      // The length rule (R6) is on `raw`, the text as typed (invisible characters out), counted in code points.
+      const raw = E.cleanText(msg.text, 400, false).replace(/\s+/g, ' ').trim();
+      const r = polish(raw);
+      if (E.cpLength(raw) <= E.CAPTION_MAX && r.typos.length && !msg.fix && !msg.keep) return send(ws, { type: 'caption_check', cid, typos: r.typos.map(t => ({ from: t.word, to: t.fix })) });
+      return act(room, ws, { type: 'caption', pid, text: msg.fix ? r.fixed : r.text, raw }, key);
     }
-    if (msg.action === 'join') {
-      const code = String(msg.code || '').toUpperCase().trim();
-      const name = cleanName(msg.name);
-      if (!name) return sendError(ws, 'Enter your name');
-      if (blocked(ip)) return sendError(ws, TOO_MANY);
-      const game = games[code];
-      if (!game) { wrongCode(ip); return sendError(ws, 'Game not found'); }
-      const existing = game.players.find(p => p.name.toLowerCase() === name.toLowerCase());
-      if (existing) {
-        const live = !!(clients[existing.id] && clients[existing.id].ws.readyState === 1);
-        if (clients[existing.id] && clients[existing.id].ws === ws) return seat(existing.id, code);   // (this phone, tapping Join twice)
-        if (msg.as === 'new') {
-          const nm = freeName(game, name);
-          if (!nm) return sendError(ws, 'Pick a different name');
-          const id = crypto.randomUUID(), r = G.addPlayer(game, id, nm);
-          if (r.error) return sendError(ws, r.error);
-          Stats.joined(msg.via);
-          return seat(id, code);
-        }
-        if (msg.as === 'me') {
-          const away = !live && existing.disconnectedAt ? Date.now() - existing.disconnectedAt : 0;
-          if (!live && (away >= CLAIM_FREE_MS || existing.gone)) return takeSeat(code, existing, ws);
-          if (ws.claimId) dropClaim(ws.claimId);
-          const host = game.players.find(p => p.id === game.hostId);
-          const hostLive = !!host && host.id !== existing.id && !!clients[host.id] && clients[host.id].ws.readyState === 1;
-          const cid = crypto.randomBytes(6).toString('hex');
-          ws.claimId = cid;
-          claims.set(cid, { ws, code, pid: existing.id, at: Date.now() });
-          if (hostLive) { game.seatClaim = { id: cid, pid: existing.id, name: existing.name, oldLive: live, awaySecs: Math.round(away / 1000), at: Date.now() }; broadcast(code); }
-          return send(ws, { type: 'claim_wait', name: existing.name, host: hostLive ? host.name : null, oldLive: live, secs: !live ? Math.ceil((CLAIM_FREE_MS - away) / 1000) : null });
-        }
-        return send(ws, { type: 'same_name', name: existing.name, code, playing: game.phase !== PHASES.LOBBY });
-      }
-      if ((game.shownOut || {})[name.toLowerCase()] > Date.now()) return sendError(ws, 'The host showed you out of this room. Ask them to let you back in.');
-      const id = crypto.randomUUID();
-      const r = G.addPlayer(game, id, name);
-      if (r.error) return sendError(ws, r.error);
-      Stats.joined(msg.via);
-      return seat(id, code);
-    }
-    if (msg.action === 'tally') {
-      ws.tallyN = (ws.tallyN || 0) + 1;
-      if (ws.tallyN <= 20) Stats.shared(String(msg.what || ''));
+    case 'skip': return act(room, ws, { type: 'skip', pid, ...(typeof msg.on === 'boolean' ? { on: msg.on } : {}) }, key);
+    case 'bet': return act(room, ws, { type: 'bet', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [] }, key);
+    case 'more_time': return act(room, ws, { type: 'more_time', pid }, key);
+    case 'steal': return act(room, ws, { type: 'steal', pid, chipId: String(msg.chipId || '') }, key);
+    case 'next': return act(room, ws, { type: 'next', pid, from: String(msg.from || '') }, key);
+    case 'pass': return act(room, ws, { type: 'pass', pid }, key);
+    case 'bravo': return act(room, ws, { type: 'bravo', pid, key: String(msg.key || ''), ...(typeof msg.on === 'boolean' ? { on: msg.on } : {}) }, key);
+    case 'finale_vote': return act(room, ws, { type: 'finale_vote', pid, cartoonId: Number(msg.cartoonId), caption: String(msg.caption || '') }, key);
+    case 'move_on': return act(room, ws, { type: 'move_on', pid }, key);
+    case 'remove': return act(room, ws, { type: 'remove', by: pid, pid: String(msg.pid || '') }, key);
+    case 'play_again': return act(room, ws, { type: 'play_again', pid }, key);
+    case 'leave': {
+      // The socket leaves its seat first, so the leaver is not told "kicked"; mid-game the seat stays (gone), the score with it
+      room.sockets.delete(pid); ws.pid = pid;
+      const ok = act(room, ws, { type: 'leave', pid }, key);
+      ws.pid = null; ws.code = null;
+      if (ok) delete room.keys[pid]; else room.sockets.set(pid, ws);
       return;
     }
+    default: return send(ws, { type: 'error', message: 'Unknown message.', cid });
+  }
+}
 
-    if (!playerId || !clients[playerId]) return;
-    const code = clients[playerId].gameCode;
-    const game = games[code];
-    if (!game) return;
-    const me = game.players.find(p => p.id === playerId);
-    if (!me) return;
-    game._lastAct = Date.now();
-    // (a restored room that has been played on stays; see 'restore'. A phone's housekeeping, and a repeat of something
-    // the room already has, which every phone sends again after a restart, isn't playing on.)
-    const acted = () => { if (!/^(career|seen_sync|gallery_sync|demo_watched)$/.test(String(msg.action))) game._actedSince = true; };   // (demo_watched: a page from before the update)
-    const dealer = game.players[game.dealerIndex];
-    const isDealer = !!dealer && dealer.id === playerId;
-    const isHost = game.hostId === playerId;
-    const fail = (r) => { if (r && r.error) { sendError(ws, r.error); return true; } return false; };
-
-    /* Captions, bets, the steal and Bravos carry an id (cid). Each one is answered (an 'ack', or an error tied to it),
-       and one the room has already taken is never applied again: a phone that lost its connection re-sends whatever
-       wasn't answered. The room keeps its recent cids (they travel in the sealed copy, so this holds across a restart). */
-    const handle = () => handleSeated(msg, game, code, me, isDealer, isHost, fail);
-    const cid = ACKED.has(msg.action) && typeof msg.cid === 'string' && /^[A-Za-z0-9_-]{4,40}$/.test(msg.cid) ? msg.cid : null;
-    if (!cid) { acted(); return handle(); }
-    const done = ((game.acks = game.acks || {})[playerId] = game.acks[playerId] || []);
-    if (done.includes(cid)) return send(ws, { type: 'ack', cid, dup: true });
-    acted();
-    done.push(cid); if (done.length > 24) done.splice(0, done.length - 24);
-    game.actN = (game.actN || 0) + 1;
-    ws.curCid = cid; ws.curFailed = false; ws.curHeld = false;
-    let threw = null;
-    try { handle(); } catch (e) { threw = e; }
-    const failed = !!threw || ws.curFailed, held = ws.curHeld;
-    ws.curCid = null; ws.curFailed = false; ws.curHeld = false;
-    if (failed || held) { const i = done.indexOf(cid); if (i >= 0) done.splice(i, 1); }   // refused, or only a spelling question: the same cid may come again
-    if (threw) { console.error('message failed', msg.action, threw); return send(ws, { type: 'error', message: 'That didn’t take. Try again.', cid }); }
-    if (!failed && !held) send(ws, { type: 'ack', cid });
-  };
-
-  // After the dealer's one button (or the host's "Move on without <name>"): every phone, and the next step's clock
-  const afterStep = (game, code) => {
-    broadcast(code);
-    if (game.phase === PHASES.WRITING) scheduleWritingEnd(code);
-    if (game.phase === PHASES.FIRST_BETS) scheduleBlind(code);
-    if (game.phase === PHASES.SECOND_BETS) scheduleLate(code);
-  };
-  // One tap per step: a tap meant for an earlier step (a double tap, a slow screen) is dropped
-  const staleTap = (game, msg) => (msg.phase !== undefined && msg.phase !== game.phase) || (msg.round !== undefined && msg.round !== game.round)
-    || (game.phase === PHASES.ANSWER && game.reel && msg.step !== undefined && Number(msg.step) !== game.reel.step)
-    || (game.phase === PHASES.REVEAL && msg.flipped !== undefined && !!msg.flipped !== !!game.flipped);
-
-  const handleSeated = (msg, game, code, me, isDealer, isHost, fail) => {
-    switch (msg.action) {
-      case 'start': {
-        if (!isHost) return sendError(ws, 'Only the host can start');
-        if (game.phase !== PHASES.LOBBY) return sendError(ws, 'Game already in progress');
-        if (game.players.filter(p => p.connected).length < 3) return sendError(ws, 'Need at least 3 players');
-        { const c = G.startCheck(game); if (c.error) return sendError(ws, c.error); }
-        if (fail(G.startRound(game))) return;
-        Stats.started(game.players.filter(G.isSeated).length);
-        game.origHostId = null; game.origHostUntil = null;   // whoever started it hosts it
-        broadcast(code);
-        scheduleWritingEnd(code);
-        return;
-      }
-      case 'kick_player': case 'remove_player': {
-        // The lobby: the seat is freed. Mid-game: the host moves on without them (their score stays; they can come back).
-        const targetId = msg.targetPlayerId;
-        const kr = G.removePlayer(game, playerId, targetId); if (fail(kr)) return;
-        if (!kr.midGame) (game.shownOut = game.shownOut || {})[String(kr.kickedName || '').toLowerCase()] = Date.now() + 10 * 60000;
-        const kc = clients[targetId];
-        if (kc) { send(kc.ws, { type: 'kicked', message: kr.midGame ? 'The host moved on without you. Join again with the same name to get back in.' : 'The host has shown you out.' }); try { kc.ws.close(); } catch (e) {} delete clients[targetId]; }
-        if (kr.midGame && game.phase === PHASES.WRITING && game.submissions.length >= 2 && G.allCaptionsIn(game)) endWriting(game);
-        broadcast(code);
-        autoAdvanceBets(code);
-        return;
-      }
-      case 'claim_answer': {
-        // The host lets someone back into a seat on a new phone (or not)
-        if (!isHost) return sendError(ws, 'Only the host can do that');
-        const id = String(msg.id || ''), c = claims.get(id);
-        if (game.seatClaim && game.seatClaim.id === id) game.seatClaim = null;
-        claims.delete(id);
-        const existing = c && c.code === code ? game.players.find(p => p.id === c.pid) : null;
-        if (existing && c.ws.readyState === 1) {
-          if (msg.ok) return takeSeat(code, existing, c.ws);
-          send(c.ws, { type: 'claim_no', name: existing.name, host: me.name });
-          c.ws.claimId = null;
-        }
-        broadcast(code);
-        return;
-      }
-      case 'update_settings': {
-        if (!isHost) return sendError(ws, 'Only the host can change settings');
-        if (fail(G.updateSettings(game, msg.settings || {}))) return;
-        broadcast(code);
-        return;
-      }
-      case 'update_timer': {
-        if (!isHost) return sendError(ws, 'Only the host can change the timer');
-        if (game.phase !== PHASES.LOBBY) return sendError(ws, 'Timer can only be changed in the lobby');
-        const t = G.cleanTimer(msg.timer);
-        if (t === null) return sendError(ws, 'That didn’t take. Try again.');
-        game.timerDuration = t;
-        broadcast(code);
-        return;
-      }
-      case 'seen_sync': { fail(G.setPlayerSeen(game, playerId, msg.seen)); return; }
-      case 'gallery_sync': {
-        const r = G.syncGallery(game, msg.entries);
-        if (fail(r)) return;
-        if (r.refused) send(ws, { type: 'gallery_purge', below: G.FIRST_LIVE_ID });
-        if (r.added) broadcast(code);
-        return;
-      }
-      case 'react': {
-        // Bravo! on any caption but your own; nobody sees a count. A majority frames a revealed fake.
-        if (fail(G.react(game, playerId, msg.target, msg.kind, msg.on))) return;
-        broadcast(code);
-        return;
-      }
-      case 'career': {
-        // Each phone keeps its own rating (and the verdict lines it has seen); the server only does the arithmetic
-        if (fail(G.setCareer(game, playerId, msg))) return;
-        broadcast(code);
-        return;
-      }
-      case 'submit_caption': {
-        const mode = ['check', 'fix', 'keep'].includes(msg.mode) ? msg.mode : 'check';
-        const r = G.submitCaption(game, playerId, msg.caption, mode);
-        if (fail(r)) return;
-        if (r.check) { ws.curHeld = true; return send(ws, ws.curCid ? { type: 'caption_check', ...r.check, cid: ws.curCid } : { type: 'caption_check', ...r.check }); }
-        broadcast(code);
-        if (r.allIn) later(code, 900, PHASES.WRITING, endWriting);
-        return;
-      }
-      case 'mulligan': {
-        const r = G.voteMulligan(game, playerId);
-        if (fail(r)) return;
-        broadcast(code);
-        if (r.triggered) scheduleWritingEnd(code);
-        return;
-      }
-      case 'end_writing': {
-        // No-timer games: the dealer can stop the writing once two captions are in
-        if (!isDealer) return sendError(ws, 'Only the dealer can do that');
-        if (game.phase !== PHASES.WRITING) return;
-        if (game.submissions.length < 2) return sendError(ws, 'Wait for one more caption. With one, the real one is obvious.');
-        endWriting(game);
-        broadcast(code);
-        return;
-      }
-      case 'place_bet': {
-        const r = G.placeBet(game, playerId, { target: msg.target, count: msg.count });
-        if (fail(r)) return;
-        broadcast(code);
-        autoAdvanceBets(code);
-        return;
-      }
-      case 'undo_bet': {
-        if (fail(G.undoBet(game, playerId))) return;
-        broadcast(code);
-        autoAdvanceBets(code);   // the 'all in' beat waits for them again
-        return;
-      }
-      case 'more_bet_time': {
-        // anyone at the table, once per betting stage: +20 s
-        const r = G.moreBetTime(game, playerId);
-        if (fail(r)) return;
-        broadcast(code);
-        autoAdvanceBets(code);
-        return;
-      }
-      case 'steal': {
-        // The dealer must steal one chip: there is no pass
-        if (game.phase !== PHASES.STEAL) return;
-        if (!isDealer) return sendError(ws, 'Only the dealer can steal');
-        if (msg.betIndex === null || msg.betIndex === undefined) return sendError(ws, 'Tap a chip to steal it');
-        if (fail(G.stealChip(game, msg.betIndex))) return;
-        broadcast(code);
-        return;
-      }
-      case 'advance': {
-        // Only the dealer moves the game on (Nick, Oct 29 2026: "anyone at the table can push a button and it forwards
-        // through"). Everyone else is refused.
-        if (!isDealer) return sendError(ws, `Waiting for ${firstWord((game.players[game.dealerIndex] || {}).name || 'the dealer')}`);
-        if (staleTap(game, msg)) return;
-        // a double tap: dropped, but the phone is told so the dealer can tap again at once (not stuck for 2.5 s)
-        if (game._advAt && Date.now() - game._advAt < 600) return send(ws, { type: 'adv_retry' });
-        const r = G.dealerNext(game, false);
-        if (r && r.wait) return send(ws, { type: 'adv_retry' });
-        if (r && r.error) return r.soft ? undefined : sendError(ws, r.error);
-        game._advAt = Date.now();
-        afterStep(game, code);
-        return;
-      }
-      case 'stand_in': {
-        // The only fallback: the dealer's phone has really been off 2+ minutes (or they left). One phone alone can move
-        // on (the host's, or with the host's phone off too, the next one on in seat order); the app makes the dealer's
-        // choices (a random steal).
-        if (!G.canStandIn(game, playerId)) return sendError(ws, 'Waiting for the dealer');
-        if (staleTap(game, msg)) return;
-        if (game._advAt && Date.now() - game._advAt < 600) return send(ws, { type: 'adv_retry' });
-        const r = G.dealerNext(game, true);
-        if (r && r.wait) return;
-        if (r && r.error) return r.soft ? undefined : sendError(ws, r.error);
-        game._advAt = Date.now();
-        afterStep(game, code);
-        return;
-      }
-      case 'ending_next': {
-        // Game over: the host taps on through the winner, everyone's rating, then Caption of the Night (or, with the
-        // host's phone off 2+ minutes, the one phone that may move on without them)
-        if (!isHost && !G.canStandIn(game, playerId)) return sendError(ws, 'The host moves things along');
-        if (fail(G.endingNext(game, msg.step))) return;
-        broadcast(code);
-        return;
-      }
-      case 'finale_vote': { if (fail(G.voteFinale(game, playerId, msg.key))) return; broadcast(code); return; }
-      case 'finale_close': {
-        if (!isHost && !G.canStandIn(game, playerId)) return sendError(ws, 'The host moves things along');
-        if (!game.finale) return;
-        G.resolveFinale(game);
-        broadcast(code);
-        return;
-      }
-      case 'play_again': {
-        if (!isHost && !G.canStandIn(game, playerId)) return sendError(ws, 'Only the host can start a new game');
-        if (game.phase !== PHASES.SCORES || !game.over) return sendError(ws, 'The game is still going');
-        if (Array.isArray(msg.seen)) G.setSeen(game, msg.seen.slice(0, 200));
-        G.resetForNewGame(game);
-        broadcast(code);
-        return;
-      }
-      case 'leave': {
-        // Leaving from the lobby frees the seat; mid-game the seat stays (scores are kept) but no longer deals
-        if (game.phase === PHASES.LOBBY) game.players = game.players.filter(p => p.id !== playerId);
-        else { me.connected = false; me.disconnectedAt = Date.now(); me.gone = true; }
-        // The host who leaves mid-game hands the room on, but gets it back on rejoining (same name) within 15 minutes,
-        // unless a new game has started meanwhile
-        if (isHost) { passHost(game); if (game.phase === PHASES.LOBBY) game.origHostId = null; else if (game.origHostId === me.id) game.origHostUntil = Date.now() + G.GONE_MS; }
-        delete clients[playerId];
-        playerId = null;
-        if (game.phase === PHASES.WRITING && game.submissions.length >= 2 && G.allCaptionsIn(game)) endWriting(game);
-        broadcast(code);
-        autoAdvanceBets(code);
-        return;
-      }
-    }
-  };
-
-  ws.on('close', () => {
-    if (ws.claimId) dropClaim(ws.claimId);
-    if (!playerId || !clients[playerId] || clients[playerId].ws !== ws) return;
-    const code = clients[playerId].gameCode;
-    delete clients[playerId];
-    const game = games[code];
-    if (!game) return;
-    const p = game.players.find(x => x.id === playerId);
-    if (p) { p.connected = false; p.disconnectedAt = Date.now(); }
-    broadcast(code);
-  });
-});
-
-// Housekeeping every 3 seconds
-setInterval(() => {
-  const now = Date.now();
-  for (const code of Object.keys(games)) try {
-    const g = games[code];
-    // Empty for 30 minutes (10 in the lobby): close the room. Any room idle for 8 hours closes too.
-    if (g.players.every(p => !p.connected)) {
-      const last = Math.max(0, ...g.players.map(p => p.disconnectedAt || 0));
-      if (now - last > (g.phase === PHASES.LOBBY ? 10 : 30) * 60 * 1000) { delete games[code]; continue; }
-    }
-    if (now - (g._lastAct || g.phaseAt || now) > 8 * 3600 * 1000) { delete games[code]; continue; }
-    let changed = false;
-    // The host passes on only when the host is gone for good (left, or away 15 minutes)
-    const host = g.players.find(p => p.id === g.hostId);
-    if ((!host || G.isGone(host, now)) && passHost(g)) changed = true;
-    // A phone waiting for the host's OK for a seat: the claim lapses after 3 minutes
-    for (const [cid, c] of claims) if (c.code === code && now - c.at > 180000) { dropClaim(cid); try { send(c.ws, { type: 'claim_no', lapsed: true }); } catch (e) {} }
-    // Writing: everyone at the table has written; or everyone whose phone is on has, and the rest get a short wait
-    if (g.phase === PHASES.WRITING && g.submissions.length >= 2 && G.allCaptionsIn(g)) { endWriting(g); changed = true; }
-    if (g.phase === PHASES.WRITING && G.connectedAllIn(g)) { if (!g._allOnAt) g._allOnAt = now; else if (now - g._allOnAt >= G.AWAY_WAIT_MS) { g._allOnAt = 0; endWriting(g); changed = true; } }
-    else g._allOnAt = 0;
-    // Bets: the only ones not in are phones that are off: a short wait, not the whole clock
-    if ((g.phase === PHASES.FIRST_BETS && !g.dropAt) || (g.phase === PHASES.SECOND_BETS && !g.lateDropAt)) {
-      if (G.onlyAwayPending(g)) { if (!g._betOnAt) g._betOnAt = now; else if (now - g._betOnAt >= G.AWAY_WAIT_MS) { g._betOnAt = 0; if (g.phase === PHASES.FIRST_BETS) dropNow(code); else lateDropNow(code); continue; } }
-      else g._betOnAt = 0;
-      if (g.phase === PHASES.FIRST_BETS && !blindT.has(code)) scheduleBlind(code);
-      if (g.phase === PHASES.SECOND_BETS && !lateT.has(code)) scheduleLate(code);
-    }
-    // "Move on without <name>" appears on one phone once the dealer's (or at the end, the host's) has been off 2 minutes
-    const sid = G.standInId(g, now), si = sid || G.dealerOff(g, now) ? (sid || '-') + '|' + g.round + '|' + g.phase : '';
-    if (si !== (g._siTag || '')) { g._siTag = si; changed = true; }
-    // The dealer's 'phone off' line: refresh when someone drops or comes back (the 'state' carries it)
-    const off = g.players.filter(p => !p.connected).map(p => p.id + (G.isGone(p, now) ? 'g' : '')).join(',');
-    if (off !== (g._offTag || '')) { g._offTag = off; changed = true; }
-    if (changed) broadcast(code);
-  } catch (e) { console.error('housekeeping failed', code, e); }   // one bad room never stops the rest
-}, 3000);
-
-// Heartbeat, every 10 s: a socket that didn't answer the last ping is dropped (so "offline" shows up within ~20 s),
-// and every phone hears a small 'ping' it can see: a phone that hears nothing for ~20 s reconnects at once.
-const PING_MS = 10000;
-setInterval(() => {
-  const ping = JSON.stringify({ type: 'ping' });
-  wss.clients.forEach(ws => {
-    if (!ws.isAlive) { try { ws.terminate(); } catch (e) {} return; }
+/* ── heartbeat and housekeeping ── */
+const heartbeat = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { try { ws.terminate(); } catch (e) {} continue; }
     ws.isAlive = false;
     try { ws.ping(); } catch (e) {}
-    try { if (ws.readyState === 1) ws.send(ping); } catch (e) {}
-  });
-}, PING_MS);
+    send(ws, { type: 'ping' });
+  }
+}, HEARTBEAT_MS);
+function sweepRooms() {
+  const t = now();
+  for (const room of [...rooms.values()]) {
+    const phones = [...room.sockets.values()].filter(ws => ws.readyState === 1).length;
+    if (!phones && t - room.lastPhoneAt > ROOM_IDLE_MS) dropRoom(room, 'idle');   // on phones only: a room's own clocks never keep it alive
+  }
+}
+const housekeeping = setInterval(sweepRooms, 60000);
+heartbeat.unref(); housekeeping.unref();
 
-// The tally is written a few seconds after a change; a deploy's stop signal writes it at once
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { Stats.flush(); } catch (e) {} process.exit(0); });
+// A crash is logged and the process exits: with the sealed copies on the phones a restart is the safer path
+process.on('uncaughtException', (e) => { console.error('uncaught', e); shutdown(1); });
+process.on('unhandledRejection', (e) => { console.error('unhandled rejection', e); });
+let shuttingDown = false;
+// On SIGTERM (a deploy) every room gets one last sealed copy out before the process goes, so nothing since the last
+// broadcast is lost
+function shutdown(code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try { Stats.flush(); } catch (e) {}
+  try { for (const room of rooms.values()) { room.sealTag = ''; broadcast(room); } } catch (e) { console.error('final seal failed', e); }
+  setTimeout(() => process.exit(code), 500).unref();
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => shutdown(0));
 
-// (for the tests: a test can make a dealer's phone look off for longer than it was)
-if (process.env.CC_TEST_HOOKS === '1') app.get('/__test/age', (req, res) => {
-  const g = games[String(req.query.code || '').toUpperCase()], p = g && g.players.find(x => x.id === req.query.pid);
-  if (!p || p.connected) return res.status(404).end();
-  p.disconnectedAt = (p.disconnectedAt || Date.now()) - Number(req.query.ms || 0);
-  res.json({ ok: true });
-});
+function listen(port = PORT) {
+  return new Promise((resolve) => server.listen(port, () => {
+    log(`Closed Caption on http://localhost:${server.address().port} (boot ${BOOT})`);
+    log('addr: client address = true-client-ip, else cf-connecting-ip, else first x-forwarded-for, else socket; the first', ADDR_LOG_FIRST, 'connections log the header used');
+    if (TEST_HOOKS) log('TEST_HOOKS=1: /__test/mute is enabled');
+    resolve(server);
+  }));
+}
+function close() {
+  closing = true;
+  clearInterval(heartbeat); clearInterval(housekeeping);
+  for (const room of rooms.values()) clearTimeout(room.timer);
+  for (const ws of wss.clients) try { ws.terminate(); } catch (e) {}
+  return new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections(); });
+}
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log('');
-  console.log('  CLOSED CAPTION is running.');
-  console.log(`  On this computer:            http://localhost:${PORT}`);
-  if (LAN_URL) console.log(`  On phones (same Wi-Fi):      ${LAN_URL}`);
-  console.log(`  The Gallery (server copy):   ${G.store.count()} captions${G.store.file ? ' (' + G.store.file + ')' : ' (memory only)'}`);
-  console.log('  Keep this window open while you play. Close it to stop.');
-  console.log('');
-});
+if (require.main === module) listen();
+module.exports = { app, server, wss, rooms, listen, close, seal, unseal, BOOT, BUILD, MAX_PAYLOAD, _forTest: { act, broadcast, schedule, sweepRooms, freshClocks, limits, CREATE_LIMIT, GUESS_LIMIT, MSG_RATE, HELLO_MS, ROOM_IDLE_MS, addressOf, addressWithHeader, indexHtml, sealPlain, sealIfFits, SEAL_CIDS, TEST_HOOKS } };

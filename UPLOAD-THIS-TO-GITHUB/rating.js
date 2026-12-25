@@ -122,7 +122,9 @@ function opening(players, snap, seed) {
 
 // Game over: everyone's change, title, and line. scores: { id: finalScore }. players: the current seats (for seen lists).
 // scale (0..1): a short game moves the rating less (game.js: full amount from 8 rounds, in proportion below).
-function settle(snap, scores, players, seed, favoriteId, scale) {
+// finish: { id: 1-based standing } (R8): the night's winner draws from `won`, the last place at a table of 4+ from `last`,
+// everyone else from their band; a player's first three games draw from `provisional` whatever happened.
+function settle(snap, scores, players, seed, favoriteId, scale, finish = {}) {
   const ids = Object.keys(snap).filter(id => typeof scores[id] === 'number');
   const n = ids.length;
   const rows = {};
@@ -154,7 +156,11 @@ function settle(snap, scores, players, seed, favoriteId, scale) {
   for (const id of order) {
     const r = rows[id], p = byId.get(id), name = (p && p.name) || snap[id].name;
     const seen = recency([p && p.seenLines]);
-    const kind = r.provisional ? 'provisional' : bandOf(r.after);
+    const low = n ? Math.min(...ids.map(x => scores[x])) : 0;
+    const won = finish[id] === 1 || (finish[id] === undefined && scores[id] === top);
+    const last = n >= 4 && scores[id] === low && scores[id] < top;
+    const kind = r.provisional ? 'provisional' : won && linesOf('won').length ? 'won' : last && linesOf('last').length ? 'last' : bandOf(r.after);
+    r.kind = kind;
     r.line = n > 1 ? pickLine(kind, seen, taken, rnd, name) : null;
     let extra = null;
     if (n > 1 && r.newTitle) extra = 'newTitle';

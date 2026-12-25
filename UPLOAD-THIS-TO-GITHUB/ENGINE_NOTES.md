@@ -1,0 +1,122 @@
+# Engine and server notes
+
+## Run
+- `npm install` then `node server.js` (port `PORT` or 3000). WebSocket at `/ws`; `public/` is static; `/g/:code` serves
+  `public/index.html`; `/healthz`, `/ping` (204), `/build.json`, `/status`, `/stats?k=<STATS_KEY>`.
+- Env: `RESTORE_KEY` (seals the room copies; warns and uses `dev` if unset), `DATA_DIR` (store.js Gallery + stats.js),
+  `STATS_KEY`, `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
+- Tests: `npm test` = `node --test test/` (95 tests, ~8 s). `test/sim.js` is the pretend table with a fake clock; use it
+  for new engine tests. `test/rulings.test.js` holds the review-round-1 rulings (R1–R15, message lines, hygiene);
+  `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/server.test.js` the socket/HTTP side (incl. S1, S2, S7,
+  the mute hook).
+- Env for tests only: `DEALER_AWAY_MS`, `FORCE_CARD_IDS`, `HELLO_MS`, and `TEST_HOOKS=1` (enables `GET /__test/mute?pid=&ms=`,
+  PROTOCOL Decisions, round 2). Never set `TEST_HOOKS` in production.
+- Deploy layout: this folder's contents become `UPLOAD-THIS-TO-GITHUB/` in the `closed-caption` repo, and that folder is
+  Render's **root directory** (set in the Render service; `render.yaml` here has no `rootDir` because Render reads it from
+  the root directory it is pointed at — `RESTORE_KEY generateValue`, `NODE_VERSION`, `npm ci --omit=dev` and `/healthz` all
+  apply). `.github/workflows/keep-awake.yml` lives at the **repo root** (not in this folder) and hardcodes
+  `https://closed-caption.onrender.com/healthz` every 10 min (there is no `APP_URL` variable). Push to `main` only when
+  `/status` reports no phones.
+- On the first deploy, read the log: the boot line names the address rule and the first 20 connections log
+  `addr <header> <ip>`; the header should be `true-client-ip` (or `cf-connecting-ip`) and the ip a real client, never a
+  Cloudflare edge. If it reads `socket` or a shared address, the per-address limits are shared by the whole service (S1).
+
+## Shape
+- `engine.js` is pure: `createGame`, `apply(game, action, now)`, `viewFor(game, pid, now)`, `nextDeadline(game, now)`,
+  `isOver`. `apply` sets `game.error` (string or null) and `game.changed`; the server turns `error` into an `error` reply
+  and `changed` into a broadcast. Randomness is mulberry32 on `game.rngState` seeded from `game.seed`, so a game replays.
+- `deck.js` loads cards + meta + `public/living/index.json` (if present, at start-up: a regenerated index needs a restart).
+  Living layer names are content-hashed (`card_143_bg.5ce919d1.jpg`); `tools/living.py` writes them that way and
+  `tools/living_rehash.py` migrated the pre-hash files (S9). Nothing under `/living` or `/images` is ever rewritten in place.
+- `server.js` owns rooms, sockets, seat keys, cid dedupe, one timer per room, the sealed copies, heartbeats, cleanup, the
+  per-socket limits, and the index.html template (`__CC_BUILD__` → `BUILD`).
+- `rating.settle(snap, scores, players, seed, favoriteId, scale, finish)`: `finish` (1-based) picks `won` / `last` (R8).
+
+## Timers
+- The engine never looks at a clock. After every change the server asks `nextDeadline(game)` and sets one `setTimeout`
+  per room for the earliest of: writing clock (`clock_end timer`), betting clocks (`clock_end clock`), the drop beat 1.5 s
+  and the flip beat 2.4 s (`clock_end beat`), a phone that just went off (25 s in `write`, 12 s in the betting, `tick`),
+  dealer away (120 s, `tick`), gone (15 min, `tick`), the Caption of the Night vote (45 s, `tick`). `tick` is housekeeping
+  only; it is also run inside every `apply`. An overdue clock or beat always comes first (it fires now).
+- Writing/betting end early when everyone awaited is in; a phone that is off is waited on the grace above, not the whole clock.
+- R14: when the writing clock ends with nobody on, the clock pauses (`timerPaused`) instead of redealing; the first `connect`
+  restarts a full writing clock. An abandoned room therefore makes no changes and is dropped 60 min after its last phone.
+- `stolen` has no timer: it holds until the dealer taps Next (`from:'stolen'`). The client does the 2.5 s hold itself.
+- `flip` is one phase with two halves: `flipped:false` = waiting for the dealer's tap; `flipped:true` = the 2.4 s turn-over
+  beat, then `late` (or straight to `reveal` if nobody holds a chip). `phaseAt` marks the start of each beat.
+- After a restore the clocks are fresh (`freshClocks`): a full writing/betting clock, beats and the vote restart.
+
+## For the client engineer
+- Everything decided beyond PROTOCOL.md is under its "## Decisions" heading; the review-round-1 block at the end is the
+  current contract (set-not-toggle, `alsoBy`, `placedBy`, `why` values, `nextDealerId`/`lastRound`, `displayName`,
+  `voteOpen`/`nightWinners`, `finish`, the `gallery` message, the message lines, `/build.json`, limits). Read it once.
+- `players[].score` updates at each reveal step as the points are shown; `roundScores` is filled in `scores`.
+- `dealerAway` is true only in the steps that wait on the dealer (read, steal, stolen, flip before the tap, reveal, scores);
+  `moverId` says whose phone shows the button. One `move_on` = one dealer step.
+- `captions[].letter` is null for the face-down slot. Keys (`k7`) and chip ids (`ch_3`) are unique for the whole game.
+- Captions are stored polished; the real one is polished too. The 100-character rule is on the text as typed (R6).
+- A sealed copy arrives on every step change and at least every 20 s; keep the latest per room with its `boot`.
+- Bravo: send `on`; the server only accepts it in `reveal`/`scores` for a revealed fake. Render `displayName`, never `name`.
+
+## Review round 1 (Dec 24, qa/RULINGS_R1.md) — what the engine/server did
+- R1 Bravo window `reveal`+`scores`, counts visible from the reveal; framing majority over *active* others (sitting-out excluded).
+- R2 `bravo`/`skip` set with `on` (toggle when absent). R3 merged real caption (`alsoBy`, writer points, `mine`), refusal
+  wording. R4 revenge by `placedBy`. R6 raw length in code points. R7 vote gate (45 s / everyone), hidden counts, ties.
+- R8 `won`/`last` pools (48/47 lines), 15 cuts, motifs thinned (group chat 4, fantasy 2, book club 4), curly quotes;
+  `finish` in standings. R9 15 captions replaced (qa/CAPTIONS.md). R10 `nextDealerId`, `lastRound`. R12/R13 message lines.
+  R14 writing pause, 25 s grace. R15 `displayName`.
+- E1: refused cids remembered; per-socket token bucket (10/s, burst 20, close 4008); no-hello close 10 s (4001); 20 sockets
+  per address; text hygiene (`cleanText`: NFC, `\p{Cf}` + Tags out, marks capped at 2, code points); `store.norm` NFKD +
+  `\p{L}\p{N}`; `trust proxy` 1 and the rate-limit key = `True-Client-IP` else the *last* `X-Forwarded-For` hop (the one the
+  proxy appended; the first is the client's to forge); idle drop on `lastPhoneAt`; fresh clocks on restore; moved sockets
+  re-`connect`ed when a newer copy replaces a restored room; SIGTERM = final seal broadcast then exit; uncaught = log + exit;
+  prototype-key guard on settings; `stateTag` without `seen`; `cleanSeen` keeps known card ids only; cache headers
+  (`no-cache` html/js/css/json; `immutable` 1 y fonts/images/living/icons); `/build.json`, `/ping`; `uuid` dropped;
+  Node 22 pinned; `npm ci --omit=dev`; keep-awake workflow restored.
+
+## Open doubts
+1. Timer restart on a skip: the brief does not say; the clock restarts with the new cartoon (feels right, easy to change).
+2. "Once around" with a late joiner: the joiner deals when the deal reaches their seat in the current lap, so a lap can be
+   one round longer than the head count at the start. Acceptable, but not literally "everyone has dealt once".
+3. Framing before the reveal is withheld (now moot: Bravo opens at the reveal, R1).
+4. Nobody-wrote rounds redeal with a line; a one-fake round goes ahead (a 50/50 is still a bet). If *every* writer matched the
+   real caption (R3) the list is the real caption alone, face-down; the round goes ahead (absurdly rare).
+5. The deal skips a dealer whose phone has been off 2+ minutes (brief says only "passes left"); keeps tables moving.
+6. `apply` computes `changed` by serializing the game twice (without the seen lists now); fine at this size.
+7. Rate limits: 20 rooms / address / hour, 60 wrong codes / address / 10 min (`server.js` `limited()`).
+8. R3 `fooled`: chips on the merged real caption do not count toward the merged writer's `fooled` (nobody was fooled: it was
+   the real caption). They do pay writer points, as ruled.
+9. R15 display names are recomputed when seats change; in the lobby a departed "Sam" can turn "Sam 2" into "Sam". Mid-game,
+   gone seats stay in the list until the next deal (S8), so names hold for the round; at the boundary they are recomputed.
+10. `voters()` for R7 excludes phones that are off at the moment; a phone that reconnects mid-vote may vote if it is still open.
+11. Restore: an old copy from a backgrounded phone can win (REVIEW2_ENG 16). A newer copy replaces a restored room only while
+    nobody has acted; a phone whose socket died 10 min before a deploy holds a 10-min-old seal, and if it is first back and its
+    owner taps before the others arrive, the table is back a round or two. Window of seconds, low likelihood, no cheap fix
+    (the phones cannot compare copies they cannot read). Left as is.
+12. S8 prune and a returning player: a mid-game leaver who comes back after the next deal is a new seat at the lowest score,
+    not their old score. That is the ruling ("gone for good"); the 15-minute return-to-your-seat still works within the round.
+
+## Integration pass (Dec 24, qa/e2e.mjs)
+- `act()` now always reschedules the room's timer, even when an action changed nothing (a housekeeping `tick` used to return
+  early and drop the room's next clock).
+- `game.dealerAwayNow` is kept on the game by `settle()`, so the moment the dealer counts as away is a change and is broadcast
+  (and now carries the "phone has gone quiet" line).
+- `DEALER_AWAY_MS`, `FORCE_CARD_IDS`, `HELLO_MS` env vars (tests only). `cleanName`/`cleanText`/`cpLength`/`NAME_MAX` exported.
+- `qa/e2e.mjs:~565`: the markup-caption check is conditional on that caption being face-up (it is the Closed Caption ~1 round in 5).
+
+## Review round 2 (Dec 25, qa/RULINGS_R2.md) — what the engine/server did
+- S1 `addressWithHeader`: `true-client-ip` → `cf-connecting-ip` → FIRST `x-forwarded-for` → socket; boot log line and
+  `addr <header> <ip>` for the first 20 connections; `trust proxy: true` (req.ip = the same first entry); test re-pinned.
+- S2 seal diet: `sealPlain` empties `players[].seen` and `career.seenLines`, keeps 200 cids; `sealIfFits` skips + `console.warn`
+  over `MAX_PAYLOAD − 1 KB`; test: 8 players × whole deck seen × 1,500 lines × 500 cids fits (≈6 KB), an incompressible 48 KB
+  name is skipped.
+- S3 `players[].voted` (true/false while `voteOpen`, else null). S4 verdicts + captions #860/#868/#992 (qa/CAPTIONS.md).
+- S5 tests: Bravo on Scores frames / refused after Next round / refused on an unrevealed caption; deck tag adjacency + level
+  drift (three decks) + the one-tag fallback; First to 20 ends exactly in the crossing round (3, 4, 8 players), `lastRound` agrees.
+- S7 failed hello re-arms `helloTimer` (4001 at HELLO_MS). S8 `pruneGone` at `nextRoundOrEnd` (dealerSeat re-indexed),
+  `MAX_SEATS` 16. S9 hashed living names (`living.py`, `living_rehash.py`, index.json regenerated; 470 files renamed).
+- Test hook `TEST_HOOKS=1` → `/__test/mute?pid=&ms=` (`ws.mutedUntil`; `send()` drops JSON, protocol pings flow).
+- ENG 10 timer-failure backoff 1 s; ENG 11 `rooms.get(code) === room`; ENG 14 ZWJ kept between pictographs; ENG 15 `seat`
+  after a successful connect, key dropped on refusal; ENG 17 restore refuses a code held by a different game (`createdAt`).
+- Not done here: ENG 13 CSP (client markup owns the inline `style=`/`CC_BUILD` script; a header needs the client's agreement
+  and an e2e run — proposed for round 3), ENG 19 ITP note on the privacy page (client), ENG 12 (client tick).

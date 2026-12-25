@@ -1,76 +1,49 @@
-# Closed Caption — The Caption-Writing Party Game
+# Closed Caption
 
-A web-based multiplayer party game. One person creates a game, shares a 4-letter room code, and everyone joins on their phone browser.
+A caption game for phones at a table. Everyone sees the same wordless cartoon, writes a fake caption, and bets
+on which caption is the real one. A fake that beats the real one gets framed.
 
-## Quick Start
+Rebuilt from scratch in December 2026 to a magazine standard: paper, ink, one serif, one thing to tap per screen.
+`BRIEF.md` is the product spec; `PROTOCOL.md` the wire format; `qa/RULINGS_R1.md` the owner's rulings after the
+first review round.
 
-1. Make sure you have Node.js installed (download from https://nodejs.org)
-2. Open Terminal (Mac) or Command Prompt (Windows)
-3. Navigate to this folder: `cd closed-caption`
-4. Install dependencies: `npm install`
-5. Start the server: `node server.js`
-6. Open http://localhost:3000 on your phone (your computer and phone must be on the same WiFi network — use your computer's local IP address, e.g. http://192.168.1.100:3000)
+## Run
 
-## How to Play
+    npm ci
+    node server.js            # http://localhost:3000
 
-(Oct 29 2026: back to a simple game. Only the dealer moves the game on; every other phone says "Waiting for <dealer>".)
+Env: `PORT`, `RESTORE_KEY` (seals the room copies phones hold; set in Render), `DATA_DIR` (framed captions and the
+anonymous tally persist there; unset = memory only), `STATS_KEY` (enables `/stats?k=`).
 
-- One person taps "Host a game" and shares the 4-letter room code; everyone else taps "Join a game" (late arrivals can join mid-game). The host picks three things in the lobby: the writing timer, the game length and the cartoons (deck). Everything else is fixed
-- Each round everyone, the dealer too, writes a fake caption for the same cartoon (tap the cartoon to zoom). Half the table can vote to skip a cartoon (plain, no animation)
-- The game turns one caption face-down (the Closed Caption): usually a player's, the real one in about 15% of rounds
-- The dealer reads the captions aloud and taps Next. Blind bets: everyone at once, in secret, 1 or 2 chips (Double Down); the chips drop together. The clock is at least 20 s, ends early when everyone's in, and anyone can add 20 s once
-- The steal is forced: the dealer must tap one other player's chip ("Tap a chip to steal it"); nothing skips or rushes it. Then the steal show plays on every phone (public/steal.js and the films in public/steals/). No chip to steal: no steal
-- The dealer flips the face-down caption; anyone with a chip left places it, everyone at once
-- The reveal, one caption at a time at the dealer's pace: who wrote it, who fell for it, the real one last. Then the scores, and the dealer taps Next round
-- Bravo! on every caption but your own, from the reading until the next deal. When most of the other players give a revealed fake a Bravo!, it is framed and hangs in The Gallery (menu, or the lobby)
-- End of the game: the winner and final scores, each player's rating change with one line (public/verdicts.js), then tonight's framed captions (the six with the most Bravos) and the Caption of the Night vote (public/finale.js). The host taps through it
-- If the dealer's phone has really been disconnected for 2 minutes, the host's phone (only) gets "Move on without <name>" and the game makes the dealer's choices. The host stays the host while their phone is locked or away (up to 15 minutes); a host who leaves passes it on and gets it back on return
-- A phone that drops (Wi-Fi, a locked screen, a reload) goes straight back to its seat. Captions, bets, the steal and Bravos wait on the phone until the server confirms them, and go once, never twice. A server restart brings the room back from the phones' sealed copies
-- Every caption, including the real ones, is tidied the same way (capitals, punctuation, apostrophes, quotes) so style never gives anything away. Likely typos get a "Fix the spelling?" before they go in
-- Every in-game screen fits the phone without scrolling (360×640 up to 430×932, 3 to 8 players): the cartoon shrinks to fit, long lists go compact
+## Layout
 
-## Deploying Online
+- `server.js` — Express 5 + ws: rooms, seats, timers, sealed-copy restore, rate limits, static files.
+- `engine.js` — the pure game: `createGame`, `apply(game, action, now)`, `viewFor(game, pid)`.
+- `deck.js`, `cards.json`, `card_meta.json` — the cartoons (584), tags, difficulty; `public/living/` — the
+  living-cartoon layers (235 cards) made by `tools/living.py`, named with a content hash (`card_143_bg.5ce919d1.jpg`)
+  and listed in `public/living/index.json`.
+- `polish.js` — caption tidying; `rating.js` + `public/verdicts.js` — the chess-style rating and the lines.
+- `public/` — the phone client: `app.js`, `net.js`, `living.js`, `zoom.js`, `gallery.js`, `howto.js`, `style.css`.
+- `test/` — `npm test` (node --test, 95 tests). `qa/` — `shots.mjs` (fixture screens) and `e2e.mjs` (phones play a
+  whole game against the real server at four viewport sizes; it starts the server with `TEST_HOOKS=1`).
+- `tools/VIDEO_PIPELINE.md` — how to turn a still card into a 5-second acted scene with an image-to-video model;
+  the client plays `video` cards already.
 
-To make it accessible without being on the same WiFi:
+## Deploy
 
-**Railway (easiest):**
-1. Push this folder to a GitHub repo
-2. Go to railway.app, connect your GitHub
-3. Deploy — it auto-detects Node.js
-4. You'll get a public URL like closed-caption.up.railway.app
+The contents of this folder become `UPLOAD-THIS-TO-GITHUB/` in the `closed-caption` repo, and that folder is Render's
+**root directory** (set on the Render service). Render reads `render.yaml` from there (`npm ci --omit=dev`, Node 22,
+`/healthz`, `RESTORE_KEY` generated once and kept across deploys). The keep-awake workflow,
+`.github/workflows/keep-awake.yml`, lives at the **repo root** — not in this folder — and hardcodes
+`https://closed-caption.onrender.com/healthz` every 10 minutes. Push to `main` only when `/status` reports no phones —
+`../safe_push.sh` waits for that.
 
-**Render:**
-1. Push to GitHub
-2. Go to render.com, create a Web Service
-3. Point to your repo, it deploys automatically
+After the first deploy, check the log: the first 20 connections print `addr <header> <ip>`; the header should be
+`true-client-ip` or `cf-connecting-ip` and the ip a real client address (not a Cloudflare edge), or the per-address
+limits are shared by everyone.
 
-Both have free tiers that work fine for game nights.
+Assets under `public/images`, `public/living`, `public/fonts` and `public/icons` are served immutable for a year:
+never overwrite one in place. A redrawn cartoon is a new file name in `cards.json`; a regenerated living layer gets a new
+content-hashed name from `tools/living.py` (`tools/living_rehash.py` did the one-off migration).
 
-**Private stats (optional):** set an env var `STATS_KEY` to a long random string, then open `/stats?k=<that string>` for a
-tally: games started and finished, players per game, joins by QR code / invite link / typed code, Gallery shares,
-by day. Counts only (no names, captions, room codes or addresses). Without the key the page doesn't exist (404). The tally
-is a small file (in `DATA_DIR` if set, else the temp folder), so on a free plan it starts over when the server is redeployed.
-
-## Files
-
-- `server.js` — Express + WebSocket server
-- `game.js` — All game rules, phases, scoring, and the cartoon deck (627 cartoons)
-- `polish.js` — Caption tidying (punctuation, common grammar slips) and spelling suggestions
-- `words.txt` — English word list used for spelling suggestions (from the wordfreq project)
-- `rating.js` — The chess-style rating: Elo over every pair at the table, and the verdict lines (server side)
-- `store.js` — Saves The Gallery
-- `stats.js` — The private tally behind `/stats` (counts only)
-- `public/index.html` — The page: networking, the lobby, the rules, the Gallery, the rating
-- `public/play.js`, `public/play.css` — Every in-game screen, from the first cartoon to Caption of the Night
-- `public/howto.js` — The self-playing How to play demo
-- `public/verdicts.js` — The pool of verdict lines (shared by the server and the phones)
-- `public/finale.js` — Caption of the Night: the ceremony on every phone
-- `public/gallery.js` — The Gallery wall and its zoom
-- `public/hof.js` — Draws the Gallery share print
-- `public/moments.js` — Keeps big moments in sync across phones; one phone plays the big sounds
-- `public/fx.js` — Reduced-motion check shared by the effects (window.ccReducedMotion)
-- `public/steal.js` — The steal on every phone: drives the show from the server's beat; the painted chip a stolen chip leaves
-- `public/steals/` — The steal films, one per file, loaded while the dealer chooses
-- `public/thieves.js` — The hand-drawn steal engine (CCSteal)
-- `public/qrcode.js` — QR code maker (MIT, Kazuhiko Arase)
-- `public/images/` — Cartoon card images
+Env for tests only (never in production): `TEST_HOOKS=1`, `DEALER_AWAY_MS`, `FORCE_CARD_IDS`, `HELLO_MS`.

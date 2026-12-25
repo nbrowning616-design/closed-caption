@@ -1,0 +1,489 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const WebSocket = require('ws');
+process.env.HELLO_MS = process.env.HELLO_MS || '600';   // the never-hello close, hurried for the test
+process.env.TEST_HOOKS = '1';                              // the e2e's mute hook, exercised below
+const S = require('../server');
+const Deck = require('../deck');
+
+// A pretend phone: collects every message; waits for one by predicate
+class Phone {
+  constructor(url) {
+    this.ws = new WebSocket(url);
+    this.msgs = [];
+    this.waiters = [];
+    this.n = 0;
+    this.ws.on('message', (raw) => {
+      const m = JSON.parse(raw);
+      this.msgs.push(m);
+      for (const w of this.waiters.slice()) if (w.pred(m)) { this.waiters.splice(this.waiters.indexOf(w), 1); w.resolve(m); }
+    });
+    this.ready = new Promise((res) => this.ws.on('open', res));
+  }
+  send(obj) { const cid = 'c_' + (++this.n); this.ws.send(JSON.stringify({ cid, ...obj })); return cid; }
+  sendRaw(obj) { this.ws.send(JSON.stringify(obj)); }
+  wait(pred, ms = 3000) {
+    const found = this.msgs.find(pred);
+    if (found) return Promise.resolve(found);
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('timed out waiting; last: ' + JSON.stringify(this.msgs.slice(-3)))), ms);
+      this.waiters.push({ pred, resolve: (m) => { clearTimeout(t); resolve(m); } });
+    });
+  }
+  ack(cid) { return this.wait(m => (m.type === 'ack' || m.type === 'error' || m.type === 'caption_check') && m.cid === cid); }
+  get state() { const s = this.msgs.filter(m => m.type === 'state'); return s[s.length - 1]; }
+  stateWhere(pred, ms) { return this.wait(m => m.type === 'state' && pred(m.game, m), ms); }
+  get seat() { return this.msgs.find(m => m.type === 'seat'); }
+  get lastSeal() { const s = this.msgs.filter(m => m.type === 'seal'); return s[s.length - 1]; }
+  close() { this.ws.close(); }
+}
+
+let url;
+test.before(async () => { const srv = await S.listen(0); url = `ws://localhost:${srv.address().port}/ws`; });
+test.after(async () => { await S.close(); if (process.env.CC_DEBUG_EXIT) setTimeout(() => console.error('still active:', process.getActiveResourcesInfo()), 1000).unref(); });
+
+async function table(n = 3) {
+  const host = new Phone(url); await host.ready;
+  const c1 = host.send({ type: 'hello', name: 'Nick', create: true, seen: [], career: { rating: 1300, games: 5, seenLines: [] } });
+  await host.ack(c1);
+  const code = host.seat.code;
+  const phones = [host];
+  for (let i = 1; i < n; i++) {
+    const p = new Phone(url); await p.ready;
+    await p.ack(p.send({ type: 'hello', name: ['Nick', 'Sam', 'Dana', 'Lee', 'Max', 'Ava', 'Kim', 'Joe'][i], code }));
+    phones.push(p);
+  }
+  await host.stateWhere(g => g.players.length === n);
+  return { code, phones, host };
+}
+const pidOf = (p) => p.seat.pid;
+
+test('ws: create, join, settings, start; the view reaches every phone; acks on every message', async () => {
+  const { code, phones, host } = await table(3);
+  assert.match(code, /^[A-HJ-NP-Z]{4}$/);
+  assert.ok(host.msgs.find(m => m.type === 'welcome' && m.boot === S.BOOT));
+  assert.ok(host.seat.key.length > 10);
+  const a = await host.ack(host.send({ type: 'settings', timer: 60 }));
+  assert.equal(a.type, 'ack');
+  const e = await phones[1].ack(phones[1].send({ type: 'settings', timer: 60 }));
+  assert.equal(e.type, 'error');
+  assert.equal(await (await fetch(url.replace('ws://', 'http://').replace('/ws', '/status'))).json().then(j => j.phones), 3);
+  await host.ack(host.send({ type: 'start' }));
+  const st = await phones[2].stateWhere(g => g.phase === 'write');
+  assert.equal(st.you, pidOf(phones[2]));
+  assert.equal(st.game.settings.timer, 60);
+  assert.ok(st.game.cartoon.image && !('correct' in st.game.cartoon));
+  assert.ok(phones[2].lastSeal && phones[2].lastSeal.code === code && phones[2].lastSeal.boot === S.BOOT);
+  // caption with a likely typo: caption_check first, then fix:true
+  const chk = await host.ack(host.send({ type: 'caption', text: 'He has teh briefcase' }));
+  assert.equal(chk.type, 'caption_check');
+  assert.deepEqual(chk.typos, [{ from: 'teh', to: 'the' }]);
+  const ok = await host.ack(host.send({ type: 'caption', text: 'He has teh briefcase', fix: true }));
+  assert.equal(ok.type, 'ack');
+  const room = S.rooms.get(code);
+  assert.equal(room.game.subs[pidOf(host)], 'He has the briefcase.');
+  // keep:true keeps the spelling (tidied still)
+  await phones[1].ack(phones[1].send({ type: 'caption', text: 'teh other one', keep: true }));
+  assert.equal(room.game.subs[pidOf(phones[1])], 'Teh other one.');
+  phones.forEach(p => p.close());
+});
+
+test('ws: a repeated cid is acked and not applied twice', async () => {
+  const { code, phones, host } = await table(3);
+  await host.ack(host.send({ type: 'start' }));
+  await host.stateWhere(g => g.phase === 'write');
+  const room = S.rooms.get(code);
+  const cid = 'dup_1';
+  host.sendRaw({ type: 'caption', cid, text: 'Once only.' });
+  await host.ack(cid);
+  host.sendRaw({ type: 'caption', cid, text: 'Once only.' });
+  const acks = await new Promise((res) => setTimeout(() => res(host.msgs.filter(m => m.cid === cid)), 300));
+  assert.equal(acks.length, 2);
+  assert.ok(acks.every(m => m.type === 'ack'));
+  assert.equal(room.game.subs[pidOf(host)], 'Once only.');
+  // a second phone's identical cid is its own
+  phones[1].sendRaw({ type: 'caption', cid, text: 'Mine too.' });
+  assert.equal((await phones[1].ack(cid)).type, 'ack');
+  assert.equal(room.game.subs[pidOf(phones[1])], 'Mine too.');
+  phones.forEach(p => p.close());
+});
+
+test('ws: reconnect reclaims the seat with the key; the old socket is replaced', async () => {
+  const { code, phones, host } = await table(3);
+  const seat = phones[1].seat;
+  phones[1].close();
+  await host.stateWhere(g => g.players.some(p => p.id === seat.pid && p.connected === false));
+  const back = new Phone(url); await back.ready;
+  await back.ack(back.send({ type: 'hello', name: 'Sam', code, seat: seat.key }));
+  assert.equal(back.seat.pid, seat.pid);
+  assert.equal(back.seat.key, seat.key);
+  await host.stateWhere(g => g.players.some(p => p.id === seat.pid && p.connected === true));
+  assert.equal(S.rooms.get(code).game.players.length, 3);
+  // a wrong key is a new seat, not someone else's
+  const other = new Phone(url); await other.ready;
+  await other.ack(other.send({ type: 'hello', name: 'Sam', code, seat: 'not-a-key' }));
+  assert.notEqual(other.seat.pid, seat.pid);
+  assert.equal(S.rooms.get(code).game.players.length, 4);
+  assert.equal(S.rooms.get(code).game.players[3].name, 'Sam');
+  assert.equal(S.rooms.get(code).game.players[3].displayName, 'Sam 2');
+  // an unknown room says so, with a reason the phone can act on
+  const lost = new Phone(url); await lost.ready;
+  const e = await lost.ack(lost.send({ type: 'hello', name: 'Zed', code: 'ZZZZ' }));
+  assert.equal(e.type, 'error'); assert.equal(e.reason, 'no_room');
+  [host, phones[2], back, other, lost].forEach(p => p.close());
+});
+
+test('ws: restore after a restart: the first sealed copy back brings the room, seats reclaim', async () => {
+  const { code, phones, host } = await table(3);
+  await host.ack(host.send({ type: 'start' }));
+  for (const p of phones) assert.equal((await p.ack(p.send({ type: 'caption', text: `Caption by ${pidOf(p)}.`, keep: true }))).type, 'ack');
+  await host.stateWhere(g => g.phase === 'read');
+  await host.ack(host.send({ type: 'next', from: 'read' }));
+  const betsState = await phones[1].stateWhere(g => g.phase === 'bets');
+  const sealMsg = await phones[1].wait(m => m.type === 'seal' && phones[1].msgs.indexOf(m) > phones[1].msgs.indexOf(betsState));
+  const seats = phones.map(p => p.seat);
+  const before = S.rooms.get(code).game;
+  // the "restart": the server forgets every room
+  for (const r of [...S.rooms.values()]) { clearTimeout(r.timer); S.rooms.delete(r.code); }
+  phones.forEach(p => p.close());
+  const back = new Phone(url); await back.ready;
+  const e = await back.ack(back.send({ type: 'hello', name: 'Sam', code, seat: seats[1] }));   // the stored { pid, key } shape
+  assert.equal(e.reason, 'no_room');
+  const r = await back.ack(back.send({ type: 'restore', data: sealMsg.data }));
+  assert.equal(r.type, 'ack'); assert.equal(r.restored, code);
+  await back.ack(back.send({ type: 'hello', name: 'Sam', code, seat: seats[1].key }));
+  assert.equal(back.seat.pid, seats[1].pid);
+  const st = back.state;
+  assert.equal(st.game.phase, 'bets');
+  assert.equal(st.game.round, before.round);
+  assert.equal(st.game.captions.length, 4);
+  assert.deepEqual(st.game.captions.map(c => c.key), before.captions.map(c => c.key));
+  // a second copy does not replace a room already restored and played on
+  await back.ack(back.send({ type: 'bet', chips: [st.game.captions.find(c => !c.mine && !c.faceDown).key] }));
+  const again = new Phone(url); await again.ready;
+  await again.ack(again.send({ type: 'restore', data: sealMsg.data }));
+  assert.equal(S.rooms.get(code).game.chips.length, 1);
+  // a tampered copy is refused
+  const bad = sealMsg.data.slice(0, -4) + 'AAAA';
+  const bo = await again.ack(again.send({ type: 'restore', data: bad }));
+  assert.equal(bo.type, 'error');
+  // the host reclaims too and the room goes on: the clock ends the betting without the others
+  const h = new Phone(url); await h.ready;
+  await h.ack(h.send({ type: 'hello', name: 'Nick', code, seat: seats[0].key }));
+  assert.equal(h.seat.pid, seats[0].pid);
+  assert.equal(h.state.game.hostId, seats[0].pid);
+  [back, again, h].forEach(p => p.close());
+});
+
+test('ws: leave in the lobby frees the seat; remove sends kicked', async () => {
+  const { code, phones, host } = await table(4);
+  const pid3 = pidOf(phones[3]);
+  await host.ack(host.send({ type: 'remove', pid: pid3 }));
+  await phones[3].wait(m => m.type === 'kicked');
+  await host.stateWhere(g => g.players.length === 3);
+  await phones[2].ack(phones[2].send({ type: 'leave' }));
+  await host.stateWhere(g => g.players.length === 2);
+  const e = await phones[2].ack(phones[2].send({ type: 'start' }));
+  assert.equal(e.type, 'error');
+  assert.equal(S.rooms.get(code).game.players.length, 2);
+  phones.forEach(p => p.close());
+});
+
+test('ws: timers run on the server (writing clock ends the round’s writing)', async () => {
+  const { phones, host } = await table(3);
+  await host.ack(host.send({ type: 'settings', timer: 60 }));
+  await host.ack(host.send({ type: 'start' }));
+  const code = host.seat.code;
+  const room = S.rooms.get(code);
+  await host.stateWhere(g => g.phase === 'write');
+  await host.ack(host.send({ type: 'caption', text: 'Only me.' }));
+  assert.ok(room.timer, 'a timer is scheduled');
+  room.game.timerEnd = Date.now() + 50;            // hurry the clock for the test
+  S._forTest.schedule(room);
+  await host.stateWhere(g => g.phase === 'read', 3000);
+  assert.equal(host.state.game.captions.length, 2);
+  phones.forEach(p => p.close());
+});
+
+test('seal/unseal round-trips and refuses a tampered copy', () => {
+  const E = require('../engine');
+  const room = { game: E.createGame({ code: 'ABCD', now: Date.now() }), keys: { p_1: 'k' }, cids: ['p_1:c_1'] };
+  const blob = S.seal(room);
+  const back = S.unseal(blob);
+  assert.equal(back.game.code, 'ABCD'); assert.deepEqual(back.keys, { p_1: 'k' }); assert.deepEqual(back.cids, ['p_1:c_1']);
+  assert.equal(S.unseal(blob.slice(0, -3) + 'xyz'), null);
+  assert.equal(S.unseal('nonsense'), null);
+});
+
+/* ── deck ── */
+test('deck: flags, unseen first, no tag twice, drift, recycle only when necessary', () => {
+  const all = Deck.CARDS;
+  assert.equal(all.length, 584);
+  assert.ok(Deck.allowed('family').every(c => !c.adult && !c.spicy));
+  assert.ok(Deck.allowed('standard').every(c => !c.spicy));
+  assert.equal(Deck.allowed('everything').length, all.length);
+  assert.ok(Deck.allowed('family').length < Deck.allowed('standard').length && Deck.allowed('standard').length < all.length);
+  assert.ok(all.every(c => Array.isArray(c.tags)) && all.some(c => c.tags.length));
+  assert.ok(all.every(c => c.living === null || (typeof c.living.bg === 'string' && typeof c.living.m === 'string' && c.living.cx >= 0 && c.living.cy >= 0)));   // index.json optional
+  const rng = () => 0.5;
+  // unseen first: a table that has seen all but one easy card gets that card
+  const fam = Deck.allowed('family');
+  const target = fam.find(c => c.level === 'easy');
+  const seen = fam.filter(c => c.id !== target.id).map(c => c.id);
+  const game = { settings: { deck: 'family' }, usedCardIds: [], players: [{ seen }, { seen: [] }], cartoon: null, deckProgress: 0 };
+  assert.equal(Deck.pick(game, rng).id, target.id);
+  // the other phone has not seen it either, so a card both have seen is dealt only when every unseen one is used
+  game.players[1].seen = seen;
+  game.usedCardIds = [target.id];
+  const next = Deck.pick(game, rng);
+  assert.ok(next && next.id !== target.id);
+  // no tag twice in a row
+  const first = Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 0.5 }, rng);
+  const tagged = all.find(c => c.tags.length);
+  const after = Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [tagged.id], players: [], cartoon: tagged, deckProgress: 0.5 }, rng);
+  assert.ok(!after.tags.some(t => tagged.tags.includes(t)));
+  assert.ok(first);
+  // drift
+  assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 0 }, rng).level, 'easy');
+  assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 0.5 }, rng).level, 'medium');
+  assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 1 }, rng).level, 'hard');
+  // no repeats within a game; null only when everything is used
+  const used = all.map(c => c.id);
+  assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: used, players: [], cartoon: null, deckProgress: 0 }, rng), null);
+  assert.ok(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: used.slice(1), players: [], cartoon: null, deckProgress: 0 }, rng).id === used[0]);
+});
+
+test('ws: room creation and wrong-code guesses are rate limited per address, politely', async () => {
+  const { CREATE_LIMIT, GUESS_LIMIT, limits } = S._forTest;
+  const saveC = CREATE_LIMIT.n, saveG = GUESS_LIMIT.n;
+  CREATE_LIMIT.n = 2; GUESS_LIMIT.n = 3; limits.clear();
+  try {
+    const p = new Phone(url); await p.ready;
+    const r1 = await p.ack(p.send({ type: 'hello', name: 'A', create: true }));
+    const r2 = await p.ack(p.send({ type: 'hello', name: 'B', create: true }));
+    const r3 = await p.ack(p.send({ type: 'hello', name: 'C', create: true }));
+    assert.equal(r1.type, 'ack'); assert.equal(r2.type, 'ack');
+    assert.equal(r3.type, 'error'); assert.match(r3.message, /Try again in an hour/);
+    const q = new Phone(url); await q.ready;
+    const guesses = [];
+    for (let i = 0; i < 4; i++) guesses.push(await q.ack(q.send({ type: 'hello', name: 'Guess', code: 'ZZZ' + 'ABCD'[i] })));
+    assert.ok(guesses.slice(0, 3).every(m => m.type === 'error' && m.reason === 'no_room'));
+    assert.equal(guesses[3].reason, 'limited');
+    assert.match(guesses[3].message, /Too many wrong codes/);
+    p.close(); q.close();
+  } finally { CREATE_LIMIT.n = saveC; GUESS_LIMIT.n = saveG; limits.clear(); }
+});
+
+test('ws: names arrive clean (control characters stripped, 20 characters) and captions are text', async () => {
+  const p = new Phone(url); await p.ready;
+  await p.ack(p.send({ type: 'hello', name: '<i>Nick</i>\u0007 ' + 'x'.repeat(30), create: true }));
+  const name = p.state.game.players[0].name;
+  assert.equal(name.length, 20);
+  assert.ok(!/[\u0000-\u001F]/.test(name));
+  assert.ok(name.startsWith('<i>Nick</i>'));   // kept as text: the phone renders names with textContent
+  p.close();
+});
+
+
+/* ── review round 1 (E1): refused cids, idle rooms, hygiene, limits, HTTP ── */
+test('ws: a refused action’s cid is remembered: its replay is acked and inert', async () => {
+  const { code, phones, host } = await table(3);
+  const cid = 'replay_1';
+  phones[1].sendRaw({ type: 'skip', cid, on: true });            // refused in the lobby ("Too late to skip.")
+  const e = await phones[1].ack(cid);
+  assert.equal(e.type, 'error');
+  await host.ack(host.send({ type: 'start' }));
+  await phones[1].stateWhere(g => g.phase === 'write');
+  phones[1].sendRaw({ type: 'skip', cid, on: true });            // the reconnect replay
+  const a = await phones[1].wait(m => m.cid === cid && phones[1].msgs.indexOf(m) > phones[1].msgs.indexOf(e));
+  assert.equal(a.type, 'ack');
+  assert.equal(S.rooms.get(code).game.skips.length, 0);
+  phones.forEach(p => p.close());
+});
+
+test('rooms: an idle room is dropped on lastPhoneAt only; a paused writing clock never keeps it alive', async () => {
+  const { code, phones, host } = await table(3);
+  await host.ack(host.send({ type: 'settings', timer: 60 }));
+  await host.ack(host.send({ type: 'start' }));
+  await host.stateWhere(g => g.phase === 'write');
+  const room = S.rooms.get(code);
+  phones.forEach(p => p.close());
+  await new Promise(r => setTimeout(r, 100));
+  for (const p of room.game.players) { assert.equal(p.connected, false); p.disconnectedAt -= 60000; }   // off for a while, not just now
+  room.game.timerEnd = Date.now() - 1; S._forTest.schedule(room);
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(room.game.phase, 'write'); assert.equal(room.game.timerPaused, true);   // R14: no redeal loop
+  room.game.lastActivity = Date.now();
+  S._forTest.sweepRooms();
+  assert.ok(S.rooms.has(code));
+  room.lastPhoneAt = Date.now() - S._forTest.ROOM_IDLE_MS - 1;
+  S._forTest.sweepRooms();
+  assert.ok(!S.rooms.has(code));
+});
+
+test('ws: captions arrive clean (format characters out) and the 100-character rule is on the text as typed', async () => {
+  const { code, phones, host } = await table(3);
+  await host.ack(host.send({ type: 'start' }));
+  await host.stateWhere(g => g.phase === 'write');
+  const room = S.rooms.get(code);
+  const ok = await host.ack(host.send({ type: 'caption', text: '\u2066He\u200B went\u2069 home\u{E0041}', keep: true }));
+  assert.equal(ok.type, 'ack');
+  assert.equal(room.game.subs[pidOf(host)], 'He went home.');
+  const hundred = 'a'.repeat(100);
+  const r1 = await phones[1].ack(phones[1].send({ type: 'caption', text: hundred, keep: true }));
+  assert.equal(r1.type, 'ack');
+  assert.equal(room.game.subs[pidOf(phones[1])], 'A' + 'a'.repeat(99) + '.');
+  const r2 = await phones[2].ack(phones[2].send({ type: 'caption', text: 'a'.repeat(101), keep: true }));
+  assert.equal(r2.type, 'error'); assert.match(r2.message, /100 characters/);
+  phones.forEach(p => p.close());
+});
+
+test('ws: a socket that floods is closed with 4008; one that never says hello is closed with 4001', async () => {
+  const { phones } = await table(3);
+  const closed = new Promise(res => phones[1].ws.on('close', (c) => res(c)));
+  for (let i = 0; i < S._forTest.MSG_RATE.burst + 5; i++) phones[1].sendRaw({ type: 'ping' });
+  assert.equal(await closed, 4008);
+  const mute = new WebSocket(url);
+  const code = await new Promise(res => mute.on('close', (c) => res(c)));
+  assert.equal(code, 4001);
+  phones.forEach(p => p.close());
+});
+
+test('ws: the gallery message follows the seat; addressOf keys true-client-ip → cf-connecting-ip → FIRST forwarded hop → socket (S1)', async () => {
+  const p = new Phone(url); await p.ready;
+  await p.ack(p.send({ type: 'hello', name: 'Nick', create: true }));
+  const i = p.msgs.findIndex(m => m.type === 'seat');
+  const g = p.msgs.find(m => m.type === 'gallery');
+  assert.ok(g && Array.isArray(g.entries));
+  assert.ok(p.msgs.indexOf(g) > i && p.msgs.indexOf(g) < p.msgs.findIndex(m => m.type === 'state'));
+  const { addressOf, addressWithHeader } = S._forTest;
+  // Cloudflare → Render: X-Forwarded-For is "<client>, <cloudflare edge>"; the FIRST entry is the client, never the shared edge
+  assert.equal(addressOf({ headers: { 'x-forwarded-for': '1.1.1.1, 104.22.17.40' }, socket: { remoteAddress: '9.9.9.9' } }), '1.1.1.1');
+  assert.equal(addressOf({ headers: { 'true-client-ip': '3.3.3.3', 'cf-connecting-ip': '4.4.4.4', 'x-forwarded-for': '1.1.1.1' }, socket: {} }), '3.3.3.3');
+  assert.equal(addressOf({ headers: { 'cf-connecting-ip': '4.4.4.4', 'x-forwarded-for': '1.1.1.1' }, socket: {} }), '4.4.4.4');
+  assert.equal(addressOf({ headers: {}, socket: { remoteAddress: '9.9.9.9' } }), '9.9.9.9');
+  assert.deepEqual(addressWithHeader({ headers: { 'x-forwarded-for': ' 1.1.1.1 ,2.2.2.2' }, socket: {} }), { ip: '1.1.1.1', header: 'x-forwarded-for' });
+  assert.equal(addressWithHeader({ headers: {}, socket: { remoteAddress: '9.9.9.9' } }).header, 'socket');
+  assert.equal(S.app.get('trust proxy'), true);
+  p.close();
+});
+
+test('S7: a socket whose hello failed (wrong code) is still closed at HELLO_MS with 4001', async () => {
+  const p = new Phone(url); await p.ready;
+  const e = await p.ack(p.send({ type: 'hello', name: 'Nick', code: 'ZZZZ' }));
+  assert.equal(e.type, 'error'); assert.equal(e.reason, 'no_room');
+  const code = await new Promise(res => p.ws.on('close', (c) => res(c)));
+  assert.equal(code, 4001);
+});
+
+test('S2: the sealed copy leaves out seen lists and seen lines; an 8-player, 500-cid, 1,500-line table fits in one message', async () => {
+  const { phones, host } = await table(8);
+  const room = S.rooms.get(host.seat.code);
+  await host.ack(host.send({ type: 'start' }));
+  // Make the table heavy: every phone has seen the whole deck and carries 1,500 verdict lines; 500 cids are remembered
+  const allIds = Deck.CARDS.map(c => c.id);
+  const lines = Array.from({ length: 1500 }, (_, i) => ('l' + i.toString(36)).padEnd(6, 'x'));
+  for (const p of room.game.players) { p.seen = allIds.slice(); p.career = { rating: 1500, games: 10, seenLines: lines.slice() }; }
+  for (let i = 0; i < 500; i++) room.cids.push(room.game.players[i % 8].id + ':c_fill_' + i);
+  // the plain copy is a diet copy; the live game is untouched
+  const plain = S._forTest.sealPlain(room);
+  assert.ok(plain.game.players.every(p => p.seen.length === 0 && p.career.seenLines.length === 0));
+  assert.equal(plain.cids.length, S._forTest.SEAL_CIDS);
+  assert.ok(room.game.players.every(p => p.seen.length === allIds.length && p.career.seenLines.length === 1500));
+  const data = S.seal(room);
+  assert.ok(data.length <= S.MAX_PAYLOAD - 1024, `seal is ${data.length} bytes`);
+  assert.ok(S._forTest.sealIfFits(room));
+  const back = S.unseal(data);
+  assert.equal(back.game.code, room.game.code); assert.equal(back.game.players.length, 8);
+  // a copy that would not fit is skipped with a warning, not sent
+  room.game.players[0].name = require('crypto').randomBytes(24000).toString('hex');   // incompressible: deflate cannot save it
+  const warned = []; const w = console.warn; console.warn = (...a) => warned.push(a.join(' '));
+  try { assert.equal(S._forTest.sealIfFits(room), null); } finally { console.warn = w; }
+  assert.match(warned.join('\n'), /seal skipped/);
+  room.game.players[0].name = 'Nick';
+  phones.forEach(p => p.close());
+});
+
+test('S3: players[].voted says who has voted while the Caption of the Night vote is open', () => {
+  const E = require('../engine');
+  const g = E.createGame({ code: 'VOTE', now: Date.now() });
+  for (const [i, n] of ['Nick', 'Sam', 'Dana'].entries()) E.apply(g, { type: 'join', pid: 'p' + i, name: n }, Date.now());
+  assert.equal(E.viewFor(g, 'p0').players[0].voted, null);   // not in a vote: null
+});
+
+test('test hook (TEST_HOOKS=1): /__test/mute silences the server’s JSON to one seated phone for ms, then it flows again', async () => {
+  const base = url.replace('ws://', 'http://').replace('/ws', '');
+  assert.equal((await fetch(base + '/__test/mute?pid=p_nobody&ms=1000')).status, 404);
+  const { phones, host } = await table(3);
+  const r = await (await fetch(`${base}/__test/mute?pid=${pidOf(phones[1])}&ms=1200`)).json();
+  assert.deepEqual(r, { muted: true, pid: pidOf(phones[1]), ms: 1200 });
+  const before = phones[1].msgs.length;
+  phones[1].sendRaw({ type: 'ping' });
+  await host.ack(host.send({ type: 'settings', timer: 60 }));          // a broadcast the muted phone must not see
+  await new Promise(res => setTimeout(res, 300));
+  assert.equal(phones[1].msgs.length, before);                           // no pong, no state
+  assert.ok(phones[2].state.game.settings.timer === 60);                 // the others saw it
+  await new Promise(res => setTimeout(res, 1000));
+  phones[1].sendRaw({ type: 'ping' });
+  await phones[1].wait(m => m.type === 'pong' && phones[1].msgs.indexOf(m) >= before);
+  await host.ack(host.send({ type: 'settings', timer: 120 }));
+  await phones[1].stateWhere(g => g.settings.timer === 120);
+  phones.forEach(p => p.close());
+});
+
+test('http: /build.json, CC_BUILD injected into index.html, cache headers, /ping', async () => {
+  const base = url.replace('ws://', 'http://').replace('/ws', '');
+  const b = await (await fetch(base + '/build.json')).json();
+  assert.equal(b.build, S.BUILD);
+  const idx = await fetch(base + '/g/ABCD');
+  const html = await idx.text();
+  assert.ok(html.includes('window.CC_BUILD'));
+  assert.ok(html.includes(`'${S.BUILD}'`) || html.includes(`"${S.BUILD}"`));
+  assert.ok(html.indexOf('window.CC_BUILD') < html.search(/<script type="module"/));
+  assert.ok(!html.includes('__BUILD__') && !html.includes('__CC_BUILD__'));
+  assert.equal(idx.headers.get('cache-control'), 'no-cache');
+  assert.equal((await fetch(base + '/')).headers.get('cache-control'), 'no-cache');
+  assert.equal((await fetch(base + '/app.js')).headers.get('cache-control'), 'no-cache');
+  assert.equal((await fetch(base + '/style.css')).headers.get('cache-control'), 'no-cache');
+  const font = await fetch(base + '/fonts/newsreader.woff2');
+  if (font.status === 200) assert.match(font.headers.get('cache-control'), /immutable/);
+  const ping = await fetch(base + '/ping');
+  assert.equal(ping.status, 204);
+  assert.equal((await fetch(base + '/healthz')).status, 200);
+});
+
+test('restore: a restored room gets fresh clocks, not expired ones', () => {
+  const E = require('../engine');
+  const g = E.createGame({ code: 'FRSH', now: Date.now() - 600000 });
+  g.phase = 'write'; g.timerEnd = Date.now() - 500000; g.settings.timer = 120;
+  S._forTest.freshClocks(g);
+  assert.ok(g.timerEnd > Date.now() + 119000);
+  g.phase = 'bets'; g.clockEnd = Date.now() - 1000;
+  S._forTest.freshClocks(g);
+  assert.ok(g.clockEnd > Date.now() + E.BETS_MS - 1000);
+});
+
+test('ws: a socket refused over the per-address cap cannot crash the server with a bad frame (REVIEW3_ENG N1)', async () => {
+  const net = require('node:net');
+  const port = Number(url.match(/:(\d+)\//)[1]);
+  const socks = [];
+  for (let i = 0; i < 20; i++) { const w = new WebSocket(url); w.on('error', () => {}); socks.push(w); }
+  await Promise.all(socks.map(w => new Promise(r => w.once('open', r))));
+  // The 21st is a raw TCP client: a handshake, then a frame with RSV1 set (a protocol error) and an unmasked frame
+  await new Promise((resolve) => {
+    const s = net.connect(port, '127.0.0.1', () => {
+      s.write('GET /ws HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+      s.write(Buffer.from([0xc1, 0x81, 0x00, 0x00, 0x00, 0x00, 0x41]));
+      s.write(Buffer.from([0x81, 0x01, 0x41]));
+    });
+    s.on('error', () => {}); s.on('close', resolve);
+    setTimeout(() => { s.destroy(); resolve(); }, 1500);
+  });
+  // Still alive: a fresh socket gets a welcome
+  const w = new WebSocket(url);
+  const first = await new Promise((resolve, reject) => { w.once('message', (d) => resolve(JSON.parse(String(d)))); w.once('error', reject); });
+  assert.equal(first.type, 'welcome');
+  w.close(); for (const x of socks) x.close();
+  await new Promise(r => setTimeout(r, 100));
+});

@@ -1,18 +1,17 @@
 {
   "name": "Closed Caption",
   "short_name": "Closed Caption",
-  "description": "A bluffing game, not a joke contest. Everyone gets the same cartoon: write a caption that passes for the real one, then bet on which one is.",
-  "id": "/",
-  "start_url": "/",
-  "scope": "/",
+  "description": "Everyone sees the same cartoon. Everyone writes a fake caption. Find the real one.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#FFF8EA",
-  "theme_color": "#FFF8EA",
-  "categories": ["games", "entertainment"],
+  "orientation": "portrait",
+  "background_color": "#F7F4ED",
+  "theme_color": "#F7F4ED",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -12,7 +12,9 @@ const MAX_ENTRIES = 5000;
 const DIR = process.env.DATA_DIR || '';
 const FILE = DIR ? path.join(DIR, 'hall-of-fame.json') : null;
 
-const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/ +/g, ' ').trim();
+// Two captions are "the same" when this agrees: NFKD, diacritics and every mark dropped, lower case, letters and digits of any
+// script kept (two Cyrillic captions no longer collide as ""), punctuation and apostrophes out, spaces collapsed
+const norm = (t) => String(t || '').normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
 // Captions pulled from The Gallery for good (Nate's "he he" was a test of Frame It, not a real frame)
 // Captions pulled from The Gallery for good: the "he he" test frame (Nick, Oct 19 2026: gone for good), and any
 // frame that is nothing but laughing ("he he", "hehe", "heh", "hee hee", "ha ha"), whoever wrote it

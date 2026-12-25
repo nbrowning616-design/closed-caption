@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closed Caption — fixtures</title>
+<link rel="icon" href="../icons/favicon.svg">
+<style>
+  body { margin: 0; background: #b9b4a8; font: 14px/1.4 Georgia, serif; color: #141414; }
+  .bar { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #F7F4ED; border-bottom: 1px solid #D8D2C4; flex-wrap: wrap; }
+  .bar select, .bar button { font: inherit; }
+  .wrap { display: flex; justify-content: center; padding: 20px; }
+  iframe { border: 0; background: #F7F4ED; outline: 1px solid #141414; display: block; }
+  body.bare { background: #F7F4ED; }
+  body.bare .bar { display: none; }
+  body.bare .wrap { padding: 0; justify-content: flex-start; }
+  body.bare iframe { outline: 0; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <label>Fixture <select id="fx"></select></label>
+  <label>Viewport <select id="vp">
+    <option>360x640</option><option>375x667</option><option selected>390x844</option><option>430x932</option>
+  </select></label>
+  <button id="reload">Reload</button>
+  <a id="open" href="#" target="_blank">Open alone</a>
+</div>
+<div class="wrap"><iframe id="frame" title="Closed Caption"></iframe></div>
+<script type="module">
+  import { fixtures } from './fixtures.js';
+  const q = new URLSearchParams(location.search);
+  const fx = document.getElementById('fx'), vp = document.getElementById('vp'), frame = document.getElementById('frame');
+  for (const name of Object.keys(fixtures)) fx.appendChild(new Option(name, name));
+  if (q.get('fixture')) fx.value = q.get('fixture');
+  if (q.get('w') && q.get('h')) {
+    vp.value = `${q.get('w')}x${q.get('h')}`;
+    if (![...vp.options].some((o) => o.value === vp.value)) vp.appendChild(new Option(vp.value, vp.value, true, true));
+  }
+  if (q.get('bare')) document.body.classList.add('bare');
+  function load() {
+    const [w, hgt] = vp.value.split('x').map(Number);
+    frame.width = w; frame.height = hgt;
+    let extra = '';
+    for (const k of ['draft', 'staged', 'error']) if (q.get(k)) extra += `&${k}=${encodeURIComponent(q.get(k))}`;
+    const src = `../index.html?fixture=${encodeURIComponent(fx.value)}${extra}`;
+    frame.src = src;
+    document.getElementById('open').href = src;
+    history.replaceState(null, '', `?fixture=${fx.value}&w=${w}&h=${hgt}${q.get('bare') ? '&bare=1' : ''}${extra}`);
+  }
+  fx.onchange = load; vp.onchange = load; document.getElementById('reload').onclick = load;
+  load();
+</script>
+</body>
+</html>
