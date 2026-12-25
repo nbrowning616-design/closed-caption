@@ -67,7 +67,7 @@ function steps() {
     // The betting waits for you.
     { ms: 20000, tappable: true, staged: [], idea: 'Two chips. Tap the caption you think is real.',
       clock: 40000, v: view({ phase: 'bets', captions: captions(0) }) },
-    { ms: 11000, staged: ['k4', 'k4'], idea: 'Both on one caption: a Double Down. On the Closed Caption: a Blind Double Down.',
+    { ms: 11000, staged: ['k4', 'k4'], idea: 'Both on one caption: a Double Down. On the Closed Caption: a Blind one.',
       clock: 30000, v: view({ phase: 'bets', captions: captions(0) }) },
     { ms: 10000, idea: 'Place when ready. Bets stay secret until the clock ends.',
       clock: 25000, v: view({ phase: 'bets', captions: captions(0), myBet: { placed: true, chips: ['k4', 'k4'] }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true }, p_sam: { placed: true } }) }) },
