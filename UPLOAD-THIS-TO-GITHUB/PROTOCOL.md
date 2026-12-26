@@ -102,6 +102,74 @@ advances twice. The server replies `state` to everyone after any change, and `ac
 
 ## Decisions
 
+### Panel build (Dec 26)
+
+The engine/server implements exactly these; the client builds to them. Everything is additive to the View unless said.
+
+- **B1 — the flip is silent.** `flipIt` emits no `message` line ("The Closed Caption was the real one." is no longer a server
+  line). Instead every `captions[]` row carries `wasFaceDown: true|false`: true from the reveal step that shows the real
+  caption onward, only when the real caption was the face-down slot (`faceDown && real && revealed`); false everywhere else
+  (fakes, unrevealed, face-up real). The client says the sentence on that reveal step ("The real caption. The Closed Caption.").
+- **B2 — one tap after the steal.** The dealer's `next { from: "stolen" }` performs the flip itself: phase goes `stolen` →
+  `flip` with `flipped: true` (the 2.4 s turn-over beat, `phaseAt` = the tap) → `late` / `reveal`, exactly as the old
+  `flip` tap did. The unflipped `flip` phase (`flipped: false`, waiting on `next { from: "flip" }`) now exists only on the
+  no-steal path. The engine refuses a `next { from: "stolen" }` earlier than `HOLD_STOLEN_MS` (2 500 ms) after `phaseAt` with
+  `error "Not yet."` (the client keeps its own 2.5 s hold, so the table never sees it). `move_on` from `stolen` flips too.
+- **B3 — reveal order.** `revealOrder` = the fakes by chips on them ascending (ties keep list order, which is the round's
+  shuffle), so the most-fooled fake is directly before the real caption, which is last. `step` is still the index into
+  `captions[]` of the caption being shown; the client must not assume the reveal walks the list in order.
+- **B7 — the blind-bet clock grows with the list.** `clockEnd` in `bets` = `phaseAt + betsMs`, where
+  `betsMs = min(50 000, 30 000 + 5 000 × max(0, captions.length − 5))` (5 captions or fewer: 30 s; 6: 35 s; 9+: 50 s).
+  `captions.length` counts the Closed Caption. `+20 s` (`more_time`) and end-early-when-all-placed are unchanged; the late
+  clock stays 20 s. The view also carries `betsMs` (ms, the clock's full length this round; `null` outside `bets`) so a
+  tray can draw the bar.
+- **B14 — default length at six or more.** While the table is in the lobby, whenever the seated count becomes six or more and
+  the host has not chosen a length in this lobby, `settings.length` becomes `"once"` (and goes back to `"twice"` if the
+  count drops under six before Start, still untouched). A host's `settings { length }` marks the length as chosen
+  (`settings.lengthChosen: true` in the view) and the default never overrides it again; `play_again` keeps the choice.
+  The view carries `estimateMin` (integer minutes, lobby only, `null` elsewhere) computed server-side with the ballot's
+  formula: `rounds × (timer + 1.5 + players/3)` minutes, where `rounds` = laps × max(3, seated) (`to20`: 6, as the client
+  used), `timer` = the writing clock in minutes (no timer counts as 2), `players` = max(3, seated) (20 s per player), rounded
+  to the nearest 5 and at least 5. The client shows "About {estimateMin} minutes." and drops its own formula.
+- **B16 — the lobby remembers the last game.** After `play_again` the view carries `lastGame` (lobby only; `null` in a first
+  lobby and from Start onward): `{ "winnerNames": ["Nick"], "nightWinner": { "author": "Dana", "caption": "…", "cartoonId": 878, "image": "card_878.jpg", "table": ["Nick","Sam"], "at": <ms> } | null }`.
+  `winnerNames` are display names (several when the win was shared); `nightWinner` is the Caption of the Night (the first of
+  `nightWinners`; `null` when there was none).
+- **B31 — one framed caption is the Caption of the Night.** With exactly one framed caption tonight, `ending.nightWinners`
+  is `[that entry]` and `ending.nightWinner` is it from the moment the ending begins; `voteOpen` is false throughout and
+  `finale_vote` is refused ("Only one to choose from."). Step 2 still shows the framed step (`framed[0].votes` is 0); the
+  final step shows the card under "Caption of the Night". With zero framed, `nightWinners` is `[]` and the final step stays
+  "Nick took it.". The Gallery store marks the entry "Caption of the Night" as after a vote.
+- **B12(b) — the invite lands as "Nick's table".** `GET /g/:code` serves `index.html` with per-request Open Graph tags
+  replacing the page's own: `og:title` = "Nick’s table · Closed Caption" (the host's display name; the room exists) or
+  "Closed Caption · Room TLTT" (no such room); `og:description` = "Room TLTT. Everyone sees the same cartoon; everyone writes
+  a fake caption. Three to eight phones."; `og:url` = the absolute page URL; `og:image` = absolute
+  `https://<request host>/og-image.png`; `twitter:card` = `summary_large_image`. The protocol/host come from the request
+  (`X-Forwarded-Proto`, then `X-Forwarded-Host` else `Host`), so the preview works on any deployment. `twitter:title`,
+  `twitter:description` and `twitter:image`, when the page carries them, are rewritten to mirror the og:* values. The served page also gets
+  `<script>window.CC_ROOM={"code":"TLTT","host":"Nick"};</script>` before the first `<script>` tag (`null` when the room does
+  not exist). When `index.html` contains the literal `__CC_ROOM__` (it does, in its own `<script>`), every occurrence is
+  replaced by that JSON instead and no tag is injected. `/` and
+  `/index.html` serve `window.CC_ROOM = null` and get the same absolute `og:image`, `og:url` and `twitter:card` with the
+  page's own title and description (Defect D5). `CC_ROOM.host` is the host's display name at the moment the page was served;
+  the `hello` → `state` that follows is the truth.
+- **B29 — the table on the credit.** Framed entries carry `table: ["Nick","Sam","Lee"]` (display names of the other seated
+  players at framing time, seat order, the writer left out) and `at` (ms). It is on `ending.framed[]`, on
+  `ending.nightWinners[]` / `nightWinner`, on `lastGame.nightWinner`, and the server's Gallery store persists it: the
+  `gallery` message's entries now carry `table` (may be `[]` for older entries) and `at`. The client renders "Dana · December
+  26 · with Nick, Sam and Lee"; an entry with an empty `table` keeps the month form.
+- **B9(a) — fooled per caption.** `captions[].fooled` = the number of chips on that caption (every chip on a fake is another
+  player's: nobody bets on their own; a stolen chip still counts once), from the caption's reveal onward; `0` before the
+  reveal and always `0` on the real caption. The Scores "This round" list sorts by it.
+- **D12 — provisional verdicts.** `ending.verdicts[].provisional: true|false` (a player's first three games; the rating moved
+  twice as fast and the line came from the provisional pool).
+- **B32(b) — the winner's best fake.** `ending.standings[].best` = `{ "caption", "fooled", "cartoonId", "round" } | null`: that
+  player's fake that fooled the most chips this game (`fooled` = chips on it; a tie goes to the later round; `null` when none
+  of their fakes drew a chip — a fake with 0 chips is recorded only if they never did better, so `best.fooled` can be 0 when
+  they wrote and nobody bit; the client shows the line only when `fooled > 0`). The standings step shows the winner's under
+  "Lee wins." with the credit "fooled four".
+- **Server lines removed:** "The Closed Caption was the real one." (B1). No other line changes.
+
 Added after review round 4 (Dec 26 2026):
 - **Host away in the ending (REVIEW4_ENG S1).** In `ending` steps 0–2 the host's Next is the button the table waits on, so
   `dealerAway` / `moverId` cover the host there exactly as they cover the dealer in read/steal/stolen/flip/reveal/scores: once
@@ -164,7 +232,7 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
   the host's, or when the host *is* the away dealer or is off, the first seated phone that is on), `ending.verdicts[].extra`
   (an optional second line: new title / upset / favorite lost), `ending.verdicts[].lineKeys` (append to `cc.career.seenLines`).
 - **`step` in `reveal`** is the index into `captions[]` of the caption being shown (`revealed:true` on it and the earlier
-  ones). Reveal order: the fakes in list order, the real one last. `next.from` is `"reveal:<step>"`.
+  ones). Reveal order: the fakes by chips ascending (panel build B3; was list order), the real one last. `next.from` is `"reveal:<step>"`.
 - **`captions[].points[].why`** ∈ `blind` (+2), `blind_fd` (+5), `late` (+1), `writer` (+2 per chip), `returned` (+1),
   `revenge` (+4) (renamed after review round 1; see below). Points are filled at the caption's reveal step; totals in
   `players[].score` update at the same moment.
@@ -241,7 +309,7 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
   store holds. Merge into `cc.gallery` (dedupe by cartoonId + normalized caption).
 - **`message` lines (R13)**, COPY.md wording: "The table skipped that one." · "One more to skip." · "Dana has joined, level with
   last place." · "Sam’s phone has gone quiet." (the moment `dealerAway` turns true) · "The table moved on without Sam." ·
-  "Nobody found it. Nick takes four." (the real caption's reveal step) · "The Closed Caption was the real one." (the flip) ·
+  "Nobody found it. Nick takes four." (the real caption's reveal step) · ~~"The Closed Caption was the real one." (the flip)~~ (removed, panel build B1) ·
   "Nothing to take. The deal moves on." · "No captions this round. New cartoon." · "Sam has left the table." · "You’ve seen most
   of the deck. Some cartoons may return." (once a game, the first deal of a cartoon every phone here has seen) · "Nick takes Sam’s
   chip." · "Framed. It hangs in the Gallery." · "Sam is hosting now.". One slot: a newer line replaces an older one.

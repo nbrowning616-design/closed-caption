@@ -169,7 +169,68 @@ the clock right-aligned, 20 px, tabular (`.vote-line`); e2e checks all four. **L
 muted, on the by-line's right (a column-wide blank cost the 360×640 list its fourth row). **L2** `text-wrap: balance` on the
 reveal caption, the vote-list captions and the framed card. L3–L5 not taken.
 
+## Panel build (Dec 26) — client side
+Built per qa/BALLOT.md and the variants in qa/PANEL_RESULT.md; the view fields are PROTOCOL.md "Panel build (Dec 26)".
+- **B1** `momentLine` has no flip special case; an old server's flip line is suppressed. On the real caption's reveal step with
+  `wasFaceDown` the strip says "The Closed Caption was the real one." (6 s) and the who line reads THE REAL CAPTION · "The
+  Closed Caption." (`RevealBlock`).
+- **B2** `Stolen`: the held button (2.5 s `appear`) is "Flip the Closed Caption" and sends `next { from: "stolen" }`; the
+  unflipped `Flip` screen remains for the no-steal path.
+- **B6** `Steal` (dealer): every stealable chip is a 44 px `button.chip-tap` (no overlap: 44 px apart in a run); a tap stages
+  it in `S.stealStage` (per room:round; the chip renders as the dealer's ghost ring with the ring in the dealer's color), the
+  line reads "Take Sam’s chip?", the primary "Take Sam’s chip" sends `steal`; a second tap on the staged chip clears it, another
+  chip restages. Unstaged: "Any chip but your own." (B35 c) and a disabled "Take the chip". `fitPlay`: on the dealer's steal
+  the list gets the screen (`full-list`, "See the cartoon") whenever it would scroll, at any row count. D16: `.caps.steal li
+  { overflow: clip }`.
+- **B9(a)** `Scores`: fakes by `captions[].fooled` desc (chips as the stand-in), ties framed → bravos → list order; by-line
+  "Lee wrote it · fooled 3" (omitted at 0). **B19** no figure is mounted on Scores (`.no-print`; the empty `.figure` stays in
+  the DOM for the How to play's selector); the keepsake leads the column, "deals next" + the button sit at the foot. **B20**
+  `.round-list li` is one column; Bravo! (or your own muted count) is on the by-line's right with a 44 px target by negative
+  vertical margins.
+- **B11** lobby "Nick deals first." under the seats; dealer's Read gets "Read them aloud. Then open the betting." above the button.
+  **B18** `.read-dealer`: captions 20 px / 1.3, letters 14 px, figure `max-height: 40dvh` (the C3 measured rules still decide a
+  short phone's long list — at 360×640 six captions go `full-list`).
+- **B14** `lengthEstimate` shows `estimateMin`; the ballot's formula stands in only when the view has none (fixtures).
+  **B15(b)** host lobby: QR + link + "Send the link" (`navigator.share`, text "Join my table at Closed Caption:" + the /g/
+  link) or "Copy link"; guest lobby: code, one "Invite" control, seats. **B16** `lastGameLine` from `lastGame`. **D4** the lobby
+  is `height: 100dvh`; `.lobby-body` scrolls, `.lobby-foot` (Start / the waiting line) stays at the foot. **D13** "Three to
+  play. Eight at most."
+- **B22** `inHand(g)`: the strip's right slot shows the held chip(s) + IN HAND from Placed (bets, placed) through drop, steal,
+  stolen and flip (`.strip-right` holds it beside "See the cartoon"). Late hint "Last chip. It pays one." / "Last chips. One each."
+- **B23** `.cap-meta.chips { flex-basis: 100% }` — dropped chips always start their own line.
+- **B24** typo prompt keeps the caption in view (`.sent-caption.asking`, doubted words `.typo` underlined in accent) and the
+  prompt beneath. **D9** `tidyDraft` (spaces, first capital, closing period, curly apostrophe, the chosen fixes) for the sent
+  line; an `ack` that carries `text` for the caption's cid replaces it (the server does not send one today).
+- **B25** `fmtClock(s, mss)`: the writing clock (`data-fmt="mss"`) is m:ss always; tray and vote clocks stay bare.
+- **Ending (B33, B30a, B31, B32b, B27, B28, B35a, D10, D12)** `endingKind(g)` maps the server's four steps to three screens:
+  steps 0–1 → "The verdicts" (winner line, `“best fake”` + "fooled four" when `ending.best[pid]` / `standings[].best` exists —
+  the engine does not send it yet, so the line is absent in play; rows in standings order with "30 points · 12 fooled" under
+  the name, rating · title|provisional ± delta, the line; own row `li.you`), step 2 → the framed step (one framed card, or
+  the vote while `voteOpen`), else the last screen. `autoAdvance` (state handler): the host's phone (or the `moverId` phone
+  with `move_on`) sends `next` by itself at step 1 and at step 2 once `voteOpen === false`, once per room:game:step, so the
+  closed tally is never a screen; the fade keys on the kind. Last screen: "Caption of the Night" card with by-line "Dana · 3 of
+  4 votes" (votes cast; no tally for a single frame), shared → "Dana and Sam · 2 each", none → "Nick took it." (+ the no-votes
+  line); Share control on the by-line (`shareFramed`, `prewarmShare` on render); foot Play again / "Nick has the deck." + Done +
+  "Share the night · The Gallery" (`nightText`: four lines, only fakes quoted).
+- **B34(a)** Home rating line is a link to `/rules.html#rating`; "provisional" from `career.games < 3`. **B17** Home shows
+  `coverCard()` from room.js (≤ 34vh, 26vh under 700 px, tap → zoom). **B12(b)** `Join` with `roomFromPage()`: heading "Nick’s
+  table.", the code static (`#code` is a `<p data-code>`), the name focused, the note; a `no_room` refusal brings the field back.
+- **D1** `adoptPrint` strips `.appear` before re-appending (and `animationend` removes it on the first screen). **D2** "Nick is
+  revealing." **D3** `.btn` no longer transitions background-color. **D8** the strip reads "The chips are down." during the
+  drop. **B35(d)** "That didn’t take. Try again." **B35(f)** a framed fake with no chips keeps its framed line alone.
+- **net.js** `mergeGallery` keeps `table` and `at` (and back-fills `table` on an entry seen before).
+- Fixtures (67): new `lobby_six`, `lobby_again(_guest)`, `write_typo` (`typo=` param), `steal_staged` (`steal=` param),
+  `reveal_real_fd`, the ending set `ending_verdicts(_guest/_shared)`, `ending_vote_open/_last`, `ending_framed_one`,
+  `ending_vote_closed`, `ending_night(_guest/_shared/_single/_none/_novotes)`, `ending_host_away`.
+- Gates Dec 26: `npm test` 108 · `node qa/shots.mjs` 268 / no failures · e2e 360×640 and 390×844, four and eight players, green
+  (steal staging, the one-tap flip, B1 on the real step, B3 reveal order, B9/B20 list, B22 strip, B25 clock, the three-screen
+  ending with the auto-advance proven by a MutationObserver that never sees a vote count, Share controls, B16, B29 in cc.gallery).
+
 ## Not done, and why
+- **B32(b)** needs the engine to send the winner's best fake (`ending.best[pid]` or `standings[].best = { caption, fooled }`);
+  the client renders it when present.
+- **B30(a) / B33 engine halves**: the server still has four ending steps and no close → next; the client covers it (above).
+  If the engine folds the steps later, `endingKind` / `autoAdvance` are the two places to change.
 - REVIEW2_DESIGN 18 (every chip set on the meta line at ≤ 5 captions / ≥ 800 px): not cheap — the inline-or-wrap rule is what keeps
   six-caption lists on one screen; left as is.
 - REVIEW2_DESIGN 21 ("yours" in the letter column): not done on purpose — it would drop the letter from your own row, and the

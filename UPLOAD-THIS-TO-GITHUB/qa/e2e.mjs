@@ -237,6 +237,26 @@ async function shot(phase, who = phones) {
   return nn;
 }
 const settle = (ms = 500) => sleep(ms);
+// B6: the dealer stages a chip (a tap on the chip), then takes it with the button under the list
+async function steal(p, target) {
+  const chip = target || p.page.locator('.chipset.stealable .chip-tap').first();
+  await chip.click();
+  await p.page.locator('.chipset.stealable .chip-tap.staged').waitFor({ timeout: 3000 });
+  await p.page.locator('button.btn-primary:has-text("chip")').click();
+}
+// B2: the Stolen screen's held button is the flip itself; the phase goes stolen → flip (flipped) → late / reveal
+async function flipFromStolen(p) {
+  await p.tapText('Flip the Closed Caption', { timeout: 6000 });
+  await all((q) => q.until((g) => g.phase !== 'stolen', 'the flip follows the steal'));
+}
+// B3: the reveal walks the fakes by chips on them, fewest first, the real caption last
+function checkRevealOrder(order, caps, label) {
+  const chipsOn = (k) => (caps.find((c) => c.key === k).chips || []).length;
+  const fakes = order.filter((k) => !caps.find((c) => c.key === k).real);
+  const ascending = fakes.every((k, i) => i === 0 || chipsOn(fakes[i - 1]) <= chipsOn(k));
+  const realLast = caps.find((c) => c.key === order[order.length - 1]).real === true;
+  assert(order.length === caps.length && ascending && realLast, `${label}: the reveal runs fewest chips first and the real caption last (${order.map((k) => `${k}:${chipsOn(k)}${caps.find((c) => c.key === k).real ? 'R' : ''}`).join(' ')})`);
+}
 async function write(p, text) {
   await p.page.fill('#caption', text);
   await p.tapText('Send');
@@ -265,7 +285,7 @@ async function playEight() {
   for (let i = 1; i < 8; i++) {
     const p = phones[i];
     await p.open(`/g/${CODE}`);
-    await p.page.waitForSelector('#code');
+    await p.page.waitForSelector('#name');
     await p.page.fill('#name', names[i]);
     await p.tapText('Join');
     await p.until((g) => g.phase === 'lobby', 'lobby after join');
@@ -316,10 +336,10 @@ async function playEight() {
   await settle(300);
   await shot('steal8', phones);
   // The dealer takes the first stealable chip; the stolen chip changes color where it sits (C2)
-  const target = await host.page.locator('button.chipset.stealable').first();
+  const target = await host.page.locator('.chipset.stealable .chip-tap').first();
   const targetRow = await target.evaluate((el) => [...el.closest('.caps').children].indexOf(el.closest('li')));
   const before = await host.page.locator('.caps > li').nth(targetRow).locator('.chip').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).backgroundColor));
-  await target.click();
+  await steal(host, target);
   await all((p) => p.until((g) => g.phase === 'stolen', 'stolen'));
   await sleep(1500);
   const after = await host.page.locator('.caps > li').nth(targetRow).locator('.chip').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).backgroundColor));
@@ -327,20 +347,20 @@ async function playEight() {
   const changed = after.map((c, i) => c !== before[i]).filter(Boolean).length;
   assert(changed === 1 && after.includes(rgb(COLORS[0])), `exactly one chip changed color, to the dealer’s, where it sat (${JSON.stringify({ before, after })})`);
   await shot('stolen8', phones);
-  await host.tapText('Next', { timeout: 6000 });
-  await all((p) => p.until((g) => g.phase === 'flip', 'flip'));
-  await host.tapText('Flip the Closed Caption');
+  await flipFromStolen(host);
   await all((p) => p.until((g) => g.phase === 'late', 'late'));
   await settle(400);
-  // C7: the flip's line survives the beat as the message line on the late-chips screen
-  assert(await phones[4].textHas('The Closed Caption was the real one.', 1500) || !phones[4].g.captions.find((c) => c.faceDown).real, 'the flip line shows on the late-chips screen when the face-down one was real');
+  // B1: the flip is silent — no "The Closed Caption was the real one." on the late-chips screen
+  assert(!(await phones[4].textHas('The Closed Caption was the real one.', 300)), 'B1: the flip says nothing on the late-chips screen');
   await shot('late8', phones);
-  // Lee holds one chip: Last chip. (he passes)
-  assert((await phones[3].text('.tray .hint')).includes('Last chip.'), 'one chip in hand reads "Last chip."');
+  // Lee holds one chip: "Last chip. It pays one." (he passes)
+  assert((await phones[3].text('.tray .hint')).includes('Last chip. It pays one.'), 'one chip in hand reads "Last chip. It pays one." (B22)');
   await phones[3].tapText('Pass');
   await all((p) => p.until((g) => g.phase === 'reveal', 'reveal', 30000));
+  const order8 = [];
   for (let guard = 0; guard < 12 && host.g.phase === 'reveal'; guard++) {
     const g = host.g;
+    order8.push(g.captions[g.step].key);
     await settle(250);
     if (guard === 0 || g.captions[g.step].real) await shot(`reveal8_${guard}`, [host, phones[5]]);
     const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
@@ -348,8 +368,10 @@ async function playEight() {
     await all((p) => p.until((gg) => gg.phase !== 'reveal' || gg.step !== g.step, 'reveal advances'));
   }
   await all((p) => p.until((g) => g.phase === 'scores', 'scores'));
+  checkRevealOrder(order8, host.g.captions, 'eight players');
   await settle(400);
   assert((await host.page.locator('.round-list li:not(.more-cue)').count()) === 8, 'the scores list eight fakes');
+  assert(!(await host.page.locator('.figure .print').count()), 'B19: no print on the scores');
   if (H <= 700) {
     assert(!(await host.page.locator('.table th:has-text("Round")').count()), 'no Round column at eight seated under 700 px');
     assert((await host.page.locator('.table .rp').count()) === 8, 'round points follow the names');
@@ -381,8 +403,11 @@ try {
   for (const [p, name] of [[sam, 'Sam'], [dana, 'Dana'], [lee, 'Lee']]) {
     await p.open(`/g/${CODE}`);
     await p.page.waitForSelector('#code');
-    assert((await p.page.inputValue('#code')) === CODE, `${p.name}: /g/${CODE} opens Join with the code filled`);
-    assert(await p.page.locator('header .wordmark').innerText() === 'Join a game', `${p.name}: /g/ link lands on the Join screen`);
+    // B12(b): the link arrival is greeted as "Nick’s table.", the code as static text, the name field focused
+    assert((await p.text('#code')).trim() === CODE, `${p.name}: /g/${CODE} opens Join with the code shown`);
+    assert(await p.page.locator('header .wordmark').innerText() === 'Nick’s table.', `${p.name}: /g/ link lands on "Nick’s table." (${await p.page.locator('header .wordmark').innerText()})`);
+    assert(await p.page.evaluate(() => document.activeElement && document.activeElement.id === 'name'), `${p.name}: the name field is focused`);
+    assert(await p.textHas('Your first name is all it needs.'), `${p.name}: the greeted Join carries its note`);
     if (p === sam) await shot('join', [sam]);
     await p.page.fill('#name', name);
     await p.tapText('Join');
@@ -397,6 +422,11 @@ try {
   const qrPath = await nick.page.locator('.invite .qr svg path').first().getAttribute('d').catch(() => null);
   assert(qrPath && qrPath.length > 200, 'the lobby renders the invite QR code');
   assert((await nick.text('.invite .link')).includes(`/g/${CODE}`), 'the invite shows the /g/<CODE> link');
+  // B15(b): the guest lobby has no QR, URL or Copy link — one Invite control; B11 / B14: the dealer line and the server's estimate
+  assert(!(await sam.has('.invite .qr')) && !(await sam.has('.invite .link')) && (await sam.has('button:has-text("Invite")')), 'B15: a guest lobby shows one Invite control and no QR or link');
+  assert((await nick.has('button:has-text("Copy link")')) || (await nick.has('button:has-text("Send the link")')), 'B15: the host has Send the link / Copy link');
+  assert(await nick.textHas('Nick deals first.'), 'B11: the lobby says who deals first');
+  assert(typeof nick.g.estimateMin === 'number' && (await nick.text('.seg-note')).includes(`About ${nick.g.estimateMin} minutes.`), `B14: the lobby shows the server’s estimate (${nick.g.estimateMin})`);
   // Cache-busting: every script, style and module import carries ?v=<build>, and the build is not the placeholder
   const cb = await nick.page.evaluate(() => ({
     build: window.CC_BUILD,
@@ -471,13 +501,19 @@ try {
   assert(await stillPrint(nick, LIVING_CARD), 'a re-render keeps the print still');
 
   await shot('write', phones);
-  // Nick: a typo → "Fix the spelling?" → Fix it
+  {
+    const clock = (await nick.text('.strip .clock')).trim();
+    assert(/^\d:\d\d$/.test(clock), `B25: the writing clock reads m:ss ("${clock}")`);
+  }
+  // Nick: a typo → "Fix the spelling?" → Fix it (B24: the caption stays in view, the word underlined)
   await nick.page.fill('#caption', 'He said teh proof would be short');
   await nick.tapText('Send');
   must(await nick.textHas('Fix the spelling?'), 'Nick sees "Fix the spelling?"');
+  assert((await nick.text('.sent-caption.asking')).includes('teh') && (await nick.page.locator('.sent-caption .typo').count()) === 1, 'B24: the caption is shown with the doubted word marked');
   await shot('write_typo', [nick]);
   await nick.tapText('Fix it');
   await nick.until((g) => g.players.find((p) => p.name === 'Nick').wrote, 'Nick wrote');
+  assert((await nick.text('.sent-caption')).trim() === 'He said the proof would be short.', `D9: the sent line shows the polished text ("${(await nick.text('.sent-caption')).trim()}")`);
   // Dana: over 100 characters is refused on the phone
   const long = 'This caption keeps going well past the limit of one hundred characters so that the phone must say no to it';
   must(long.length > 100, 'the long caption is over 100');
@@ -598,6 +634,7 @@ try {
   await dana.page.locator('button.btn-primary:has-text("Place")').click();
   await dana.until((g) => g.myBet.placed && g.myBet.chips.length === 1, 'Dana placed one');
   assert(await dana.textHas('Placed, one in hand.'), 'Dana (one chip held back) sees "Placed, one in hand."');
+  assert((await dana.page.locator('.strip .in-hand .chip').count()) === 1, 'B22: the held chip is in the strip');
   await shot('bets_placed', [dana, nick]);
   // Nick (dealer): one chip
   await nick.rowOf(nick.notMine(0).key).locator('.cap-tap').click();
@@ -606,23 +643,41 @@ try {
   /* ── Drop → Steal ── */
   await all((p) => p.until((g) => g.phase === 'drop', 'drop'));
   await sleep(200);
+  assert(await sam.textHas('The chips are down.', 800), 'D8: the drop shows "The chips are down."');
+  assert((await dana.page.locator('.strip .in-hand .chip').count()) === 1, 'B22: the held chip stays in the strip through the drop');
   await shot('drop', phones);
   await all((p) => p.until((g) => g.phase === 'steal', 'steal'));
   assert(await sam.textHas('Nick is choosing a chip.'), 'Sam sees "Nick is choosing a chip."');
   assert(await nick.textHas('Take a chip'), 'Nick sees "Take a chip"');
   await settle(300);
   await shot('steal', phones);
-  // Nick takes one of Sam's chips
+  // B6: Nick stages one of Sam's chips, restages Dana's, clears it, stages Sam's again and takes it with the button
+  assert(await nick.textHas('Any chip but your own.'), 'B35(c): the steal body line');
   const samChipRow = nick.g.captions.find((c) => c.chips.some((ch) => ch.ownerId === sam.pid));
-  const samSet = nick.rowOf(samChipRow.key).locator('button.chipset.stealable').filter({ hasText: 'Sam' });
-  must(await samSet.count() === 1, 'Nick: Sam’s chips are a steal target');
-  await samSet.click();
+  const samChip = nick.rowOf(samChipRow.key).locator('.chipset.stealable').filter({ hasText: 'Sam' }).locator('.chip-tap').first();
+  must(await samChip.count() === 1, 'Nick: Sam’s chip is a steal target');
+  const everyChip = await nick.page.locator('.chipset.stealable .chip-tap').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+  assert(everyChip.length >= 2 && everyChip.every(([w, h]) => w >= 44 && h >= 44), `B6: every stealable chip is its own 44 px target (${JSON.stringify(everyChip)})`);
+  assert(await nick.page.locator('button.btn-primary:has-text("Take the chip")').isDisabled(), 'B6: nothing staged, the button waits');
+  await samChip.click();
+  assert(await nick.textHas('Take Sam’s chip?'), 'B6: a staged chip asks "Take Sam’s chip?"');
+  assert(nick.g.phase === 'steal' && !nick.g.stolen, 'B6: staging sends nothing');
+  const danaChip = nick.page.locator('.chipset.stealable').filter({ hasText: 'Dana' }).locator('.chip-tap').first();
+  if (await danaChip.count()) {
+    await danaChip.click();
+    assert(await nick.textHas('Take Dana’s chip?'), 'B6: another chip restages');
+    await danaChip.click();
+    assert(await nick.textHas('Any chip but your own.'), 'B6: tapping the staged chip clears it');
+    await samChip.click();
+  }
+  await shot('steal_staged', [nick]);
+  await nick.tapText('Take Sam’s chip');
   await all((p) => p.until((g) => g.phase === 'stolen', 'stolen'));
   const st = nick.g.stolen;
   const tStolen = Date.now();
   assert(st && st.fromId === sam.pid, 'the stolen chip came from Sam');
-  const nextBtn = nick.page.locator('button:has-text("Next")');
-  if (Date.now() - tStolen < 2000) assert(!(await nextBtn.isVisible()), 'Next is held back for the 2.5 s beat');
+  const nextBtn = nick.page.locator('button:has-text("Flip the Closed Caption")');
+  if (Date.now() - tStolen < 2000) assert(!(await nextBtn.isVisible()), 'B2: the Flip is held back for the 2.5 s beat');
   await shot('stolen_glide', phones);
   await sleep(1400);
   for (const p of phones) {
@@ -634,18 +689,16 @@ try {
     assert(/Nick takes Sam[’']s chip\./.test(line), `${p.name}: shows "Nick takes Sam’s chip."`);
   }
   await shot('stolen', phones);
-  await nick.tapText('Next', { timeout: 6000 });
 
-  /* ── Flip → Late ── */
-  await all((p) => p.until((g) => g.phase === 'flip', 'flip'));
-  await settle(300);
-  await shot('flip', phones);
-  await nick.tapText('Flip the Closed Caption');
+  /* ── Flip (one tap, from the Stolen screen) → Late ── */
+  await flipFromStolen(nick);
   await all((p) => p.until((g) => g.phase === 'flip' && g.flipped, 'flipping'));
   await sleep(600);
   await shot('flip_turning', phones);
   await all((p) => p.until((g) => g.phase === 'late', 'late'));
   assert(dana.g.captions.find((c) => c.faceDown).text, 'after the flip the face-down text is there');
+  assert(!(await dana.textHas('The Closed Caption was the real one.', 300)), 'B1: no flip line on the late-chips screen');
+  assert((await dana.text('.tray .hint')).includes('Last chip. It pays one.'), 'B22: the late hint says what the chip pays');
   await settle(300);
   await shot('late', phones);
   // Nick passes; Dana places her last chip
@@ -659,9 +712,18 @@ try {
   /* ── Reveal, with a frame ── */
   let framedKey = null, framedAuthor = null;
   const revealBoxes = [];   // REVIEW5_DESIGN M1: the print's box on every reveal step, every phone
+  const order1 = [];
+  assert(await sam.textHas('Nick is revealing.'), 'D2: the others read "Nick is revealing."');
   for (let guard = 0; guard < 10 && nick.g.phase === 'reveal'; guard++) {
     const g = nick.g, c = g.captions[g.step];
+    order1.push(c.key);
     await settle(350);
+    if (c.real) {
+      const fd = !!c.wasFaceDown;
+      const said = await sam.textHas('The Closed Caption was the real one.', 300);
+      const who = await sam.text('.reveal .who');
+      assert(said === fd && who.includes('The Closed Caption.') === fd, `B1: the real caption's step says it was the Closed Caption exactly when it was (wasFaceDown ${fd}, line ${said}, who "${who.trim()}")`);
+    }
     await shot(`reveal_${guard}`, phones);
     for (const p of phones) revealBoxes.push({ who: p.name, step: guard, box: await p.page.evaluate(() => { const r = document.querySelector('.figure .print').getBoundingClientRect(); return [r.top, r.left, r.width, r.height].map(Math.round); }) });
     if (c.points && c.points.length && guard === 0) {
@@ -675,6 +737,7 @@ try {
       await all((p) => p.until((gg) => gg.captions[gg.step] && gg.captions[gg.step].framed, 'framed'));
       framedKey = c.key; framedAuthor = c.authorId;
       for (const p of phones) assert(await p.textHas('Framed.'), `${p.name}: "Framed." appears`);
+      if (!(c.chips || []).length) assert(!(await nick.textHas('Nobody fell for it.', 200)), 'B35(f): a framed fake with no chips keeps the framed line alone');
       await shot('reveal_framed', phones);
     }
     const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
@@ -683,6 +746,7 @@ try {
   }
   await all((p) => p.until((g) => g.phase === 'scores', 'scores'));
   must(!!framedKey, 'a caption was framed in round 1');
+  checkRevealOrder(order1, nick.g.captions, 'round 1');
   {
     const drift = phones.map((p) => { const b = revealBoxes.filter((x) => x.who === p.name).map((x) => x.box); return { who: p.name, n: b.length, d: Math.max(...b.map((x) => Math.max(...x.map((v, i) => Math.abs(v - b[0][i]))))) }; });
     assert(drift.every((d) => d.n >= 4 && d.d <= 1), `M1: the print holds its box across every reveal step (${drift.map((d) => `${d.who} ${d.n} steps ±${d.d}px`).join(', ')})`);
@@ -692,6 +756,15 @@ try {
   assert(await nick.textHas('Sam deals next.'), 'the scores say who deals next (R10)');
   assert((await nick.page.locator('.round-list li').count()) >= 3, 'the scores list this round’s fakes (R1, D3)');
   assert(await nick.textHas('Framed.'), 'the framed line shows inline on the scores list');
+  assert(!(await nick.page.locator('.figure .print').count()), 'B19: the scores have no print');
+  {
+    // B9(a): the list runs by chips fooled, most first, with the count on the by-line
+    const fooled = await nick.page.locator('.round-list .by-text').allInnerTexts();
+    const counts = fooled.map((t) => { const m = t.match(/fooled (\d+)/i); return m ? Number(m[1]) : 0; });
+    assert(counts.every((n, i) => i === 0 || counts[i - 1] >= n) && counts[0] > 0, `B9: This round runs by fooled, most first (${JSON.stringify(fooled)})`);
+    const bravoOnLine = await nick.page.evaluate(() => [...document.querySelectorAll('.round-list li')].every((li) => { const b = li.querySelector('.bravo'); const by = li.querySelector('.by'); if (!b) return true; const rb = b.getBoundingClientRect(), ry = by.getBoundingClientRect(); return rb.right >= ry.right - 2 && Math.abs((rb.top + rb.bottom) / 2 - (ry.top + ry.bottom) / 2) < 14; }));
+    assert(bravoOnLine, 'B20: Bravo! sits on the by-line, right-aligned');
+  }
   // M1 (REVIEW3_DESIGN): with every fake's text on screen the cue says nothing — at four players the list must not scroll
   for (const p of [nick, dana]) {
     const m1 = await p.page.evaluate(() => {
@@ -765,11 +838,9 @@ try {
     await p.tapText('Place both');
   }
   await all((p) => p.until((g) => g.phase === 'steal' && g.round === 2, 'steal 2 (after the blind clock)', 45000));
-  await sam.page.locator('button.chipset.stealable').first().click();
+  await steal(sam);
   await all((p) => p.until((g) => g.phase === 'stolen', 'stolen 2'));
-  await sam.tapText('Next', { timeout: 6000 });
-  await all((p) => p.until((g) => g.phase === 'flip', 'flip 2'));
-  await sam.tapText('Flip the Closed Caption');
+  await flipFromStolen(sam);
   await all((p) => p.until((g) => g.phase === 'late' && g.round === 2, 'late 2'));
   // Lee places two held chips late (R5)
   must(lee.g.players.find((p) => p.id === lee.pid).chipsLeft === 2, 'Lee holds two chips into the late phase');
@@ -794,7 +865,7 @@ try {
   must(!!fake2, 'a fake to frame from the scores screen');
   const bravoers = phones.filter((p) => p.pid !== fake2.authorId).slice(0, 2);
   for (const p of bravoers) {
-    const row = p.page.locator('.round-list li').nth(p.g.captions.filter((c) => !c.real && c.text).findIndex((c) => c.key === fake2.key));
+    const row = p.page.locator('.round-list li').filter({ hasText: fake2.text });   // B9: the list runs by fooled, not list order
     await row.locator('button.bravo').click();
   }
   await all((p) => p.until((g) => g.captions.find((c) => c.key === fake2.key).framed, 'framed from the scores screen'));
@@ -831,11 +902,9 @@ try {
     await p.tapText('Place both');
   }
   await all((p) => p.until((g) => g.phase === 'steal' && g.round === 3, 'steal 3'));
-  await dana.page.locator('button.chipset.stealable').first().click();
+  await steal(dana);
   await all((p) => p.until((g) => g.phase === 'stolen', 'stolen 3'));
-  await dana.tapText('Next', { timeout: 6000 });
-  await all((p) => p.until((g) => g.phase === 'flip', 'flip 3'));
-  await dana.tapText('Flip the Closed Caption');
+  await flipFromStolen(dana);
   await all((p) => p.until((g) => g.phase === 'reveal' && g.round === 3, 'reveal 3'));
   for (let guard = 0; guard < 10 && dana.g.phase === 'reveal'; guard++) {
     const g = dana.g;
@@ -887,11 +956,9 @@ try {
     await p.tapText('Place both');
   }
   await all((p) => p.until((g) => g.phase === 'steal' && g.round === 4, 'steal 4'));
-  await lee.page.locator('button.chipset.stealable').first().click();
+  await steal(lee);
   await all((p) => p.until((g) => g.phase === 'stolen', 'stolen 4'));
-  await lee.tapText('Next', { timeout: 6000 });
-  await all((p) => p.until((g) => g.phase === 'flip', 'flip 4'));
-  await lee.tapText('Flip the Closed Caption');
+  await flipFromStolen(lee);
   await all((p) => p.until((g) => g.phase === 'reveal' && g.round === 4, 'reveal 4'));
   let framed4 = false;
   for (let guard = 0; guard < 10 && lee.g.phase === 'reveal'; guard++) {
@@ -921,31 +988,31 @@ try {
   await shot('scores4', phones);
   await lee.tapText('See the results');
 
-  /* ── The ending ── */
+  /* ── The ending: three screens (B33 · the vote while open · the last screen, B30a) ── */
   await all((p) => p.until((g) => g.phase === 'ending' && g.step === 0, 'ending 0'));
   const e = nick.g.ending;
   assert(e.framed.length === 3, `three framed captions tonight (${e.framed.length})`);
   assert(e.standings.length === 4 && e.winnerIds.length >= 1, 'standings and a winner');
   await settle(300);
-  await shot('ending_standings', phones);
-  // Verdicts: ratings applied once to cc.career on each phone; titles only from rating.js
+  // B33: the first screen is "The verdicts" with the winner line and the standings folded into the rows (D10: own row marked)
+  assert((await nick.text('header .wordmark')).trim() === 'The verdicts', 'B33: the first ending screen is The verdicts');
+  assert(await nick.textHas(' wins.') || await nick.textHas(' share it.'), 'B33: the winner line is on the verdicts screen');
+  assert((await nick.page.locator('.verdicts li').count()) === 4 && (await nick.page.locator('.verdicts .tally').count()) === 4, 'B33: four verdict rows, each with its points and fooled');
+  assert((await nick.page.locator('.verdicts li.you').count()) === 1, 'D10: the reader’s own verdict row is marked');
   const TITLES = new Set(['Candidate', 'Master', 'Senior Master', 'Grandmaster']);
-  await nick.tapText('Next');
-  await all((p) => p.until((g) => g.phase === 'ending' && g.step === 1, 'ending 1'));
-  await settle(300);
   for (const p of phones) {
     const v = p.g.ending.verdicts.find((x) => x.pid === p.pid);
     const career = await p.store('cc.career');
     assert(career && career.rating === v.rating && career.games === 1, `${p.name}: cc.career has the new rating once (${JSON.stringify(career)})`);
     assert(v.title === null || TITLES.has(v.title), `${p.name}: the title is one rating.js produces (${v.title})`);
-    assert(v.title === null, `${p.name}: a first game is provisional, no title`);
+    assert(v.title === null && v.provisional === true, `${p.name}: a first game is provisional, no title`);
     const row = await p.page.locator('.verdicts .rating').first().innerText();
-    assert(/^[\d,]+\s+[+-−]?\d+$/.test(row.replace(/\s+/g, ' ').trim()), `${p.name}: the verdict row reads "1,234 +18" with no invented title ("${row}")`);
+    assert(/^[\d,]+ · provisional [+-−]?\d+$/.test(row.replace(/\s+/g, ' ').trim()), `${p.name}: the verdict row reads "1,234 · provisional +18" (D12) ("${row}")`);
   }
   await shot('ending_verdicts', phones);
   // A reload during the ending does not apply the rating twice
   await lee.reload();
-  await lee.until((g) => g.phase === 'ending' && g.step === 1, 'Lee back in the ending');
+  await lee.until((g) => g.phase === 'ending' && g.step === 0, 'Lee back in the ending');
   const careerAgain = await lee.store('cc.career');
   assert(careerAgain.games === 1, `Lee: a reload does not apply the verdict again (games ${careerAgain.games})`);
   // C13 (REVIEW2_ENG 1): the server goes silent to Lee's socket for 60 s (protocol pings still flow, so the socket reads OPEN);
@@ -961,8 +1028,8 @@ try {
   const reseatedAfter = Date.now() - tMute;
   assert(reseatedAfter < 70000 && wsOpens.length >= 1, `Lee reseated on a fresh socket ${Math.round(reseatedAfter / 1000)} s after the mute (${wsOpens.length} new socket)`);
   log('reseated after', Math.round(reseatedAfter / 1000), 's');
-  // REVIEW4_ENG S1: the host's phone dies at ending step 1. After DEALER_AWAY_MS the first seated connected non-host phone
-  // (Sam) gets "Move on without Nick" and the ending goes on; Nick comes back for the vote.
+  // REVIEW4_ENG S1: the host's phone dies on the first ending screen. After DEALER_AWAY_MS the first seated connected non-host
+  // phone (Sam) gets "Move on without Nick"; the server's verdicts step (1) is passed by itself (B33) and the vote opens.
   await nick.close();
   await sam.until((g) => g.dealerAway && g.moverId === sam.pid, 'host away in the ending', DEALER_AWAY_MS + 15000);
   must(await sam.textHas('Move on without Nick'), 'Sam sees "Move on without Nick" in the ending');
@@ -970,7 +1037,7 @@ try {
   assert(await dana.textHas('Waiting for Nick.'), 'Dana still sees "Waiting for Nick."');
   await shot('ending_host_away', [sam, dana]);
   await sam.tapText('Move on without Nick');
-  await Promise.all([sam, dana, lee].map((p) => p.until((g) => g.phase === 'ending' && g.step === 2, 'ending 2 without the host')));
+  await Promise.all([sam, dana, lee].map((p) => p.until((g) => g.phase === 'ending' && g.step === 2, 'ending 2 (the vote) without the host, past the server’s verdicts step by itself')));
   assert(sam.g.ending.voteOpen === true, 'the vote opens without the host');
   assert(await sam.page.locator('button:has-text("Move on without Nick")').isDisabled(), 'Sam’s Move on waits while the vote is open (it closes on its own clock)');
   await shot('ending_moved_on', [sam]);
@@ -982,7 +1049,7 @@ try {
   // Framed captions and the Caption of the Night
   await all((p) => p.until((g) => g.phase === 'ending' && g.step === 2, 'ending 2'));
   await settle(400);
-  assert((await sam.page.locator('.vote-list .print img').count()) === 3, 'step 2 shows each framed caption with its cartoon');
+  assert((await sam.page.locator('.vote-list .print img').count()) === 3, 'the vote shows each framed caption with its cartoon');
   // The vote is open: the host's Next waits, counts are hidden (R7)
   assert(sam.g.ending.voteOpen === true, 'the view says the vote is open');
   assert(await nick.page.locator('button.btn-primary:has-text("Next")').isDisabled(), 'the host’s Next is disabled while the vote is open');
@@ -1002,6 +1069,8 @@ try {
   const printW = await sam.page.locator('.vote-list .print').first().evaluate((el) => el.getBoundingClientRect().width / el.closest('button').getBoundingClientRect().width);
   assert(printW > 0.3 && printW < 0.42, `the small print is about 36% wide (${printW.toFixed(2)})`);
   await shot('ending_framed', phones);
+  // B30(a): the closed tally is never a screen — a watcher on Dana's phone records whether a vote count ever renders
+  await dana.page.evaluate(() => { window.__sawCounts = false; new MutationObserver(() => { if (document.querySelector('.vote-list .votes')) window.__sawCounts = true; }).observe(document.getElementById('app'), { childList: true, subtree: true }); });
   for (const p of phones) {
     if (p === phones[phones.length - 1]) {   // the last voter is told so (M2)
       await p.until((g) => (Array.isArray(g.ending.waitingOn) ? g.ending.waitingOn.length : g.players.filter((x) => x.voted === false).length) === 1, 'only one vote left');
@@ -1014,16 +1083,25 @@ try {
   }
   await all((p) => p.until((g) => g.ending.voteOpen === false, 'the vote closes once everyone has voted'));
   assert(nick.g.ending.framed.reduce((a, f) => a + (f.votes || 0), 0) === 4, 'four votes are counted once the vote is closed');
-  assert((await sam.page.locator('.vote-list .votes').count()) >= 1, 'counts show once the vote is closed');
-  assert(!(await nick.page.locator('button.btn-primary:has-text("Next")').isDisabled()), 'the host’s Next is enabled once the vote is closed');
-  await settle(300);
-  await shot('ending_voted', phones);
-  await nick.tapText('Next');
-  await all((p) => p.until((g) => g.phase === 'ending' && g.step === 3, 'ending 3'));
+  // B30(a): nobody taps — the host's phone moves the table to the last screen the moment the vote closes
+  await all((p) => p.until((g) => g.phase === 'ending' && g.step === 3, 'the last screen follows the closed vote by itself', 8000));
+  assert(!(await dana.page.evaluate(() => window.__sawCounts)), 'B30(a): no closed tally was ever rendered on the vote screen');
   const nw = nick.g.ending.nightWinners || (nick.g.ending.nightWinner ? [nick.g.ending.nightWinner] : []);
   assert(nw.length >= 1, 'a Caption of the Night was chosen');
   assert(await sam.textHas('Caption of the Night'), 'the winner is shown framed on the last screen');
   await settle(300);
+  {
+    // B30(a): the tally rides on the winner's by-line, winner only; B27 / B28: the Share controls and the Gallery link
+    const by = (await sam.text('.framed-card .by')).replace(/\s+/g, ' ').trim();
+    const cast = nick.g.ending.framed.reduce((a, f) => a + (f.votes || 0), 0);
+    if (nw.length === 1) assert(new RegExp(`^${nw[0].author} · \\d of ${cast} votes`).test(by), `B30(a): the by-line reads "Dana · 3 of 4 votes" ("${by}")`);
+    else assert(/each/.test(await sam.text('.body')), `B30(a): a shared night reads "… · 2 each" ("${by}")`);
+    assert((await sam.page.locator('.framed-card .btn-text.share').count()) >= 1, 'B27: a Share control under the framed card');
+    assert((await sam.has('button:has-text("Share the night")')) && (await sam.has('a:has-text("The Gallery")')), 'B28: "Share the night · The Gallery" on the last screen');
+    assert(await dana.textHas('Nick has the deck.'), 'B35(a): a guest’s last screen reads "Nick has the deck."');
+    const s360 = await sam.page.evaluate(() => { const d = document.querySelector('.ending .foot .btn-secondary'); const r = d.getBoundingClientRect(); return r.bottom <= window.innerHeight + 1; });
+    assert(s360, 'B27: Play again / Done stay in view on the last screen');
+  }
   await shot('ending_done', phones);
   // The Gallery holds all three frames on every phone
   for (const p of phones) {
@@ -1041,6 +1119,11 @@ try {
   await Promise.all(rest.map((p) => p.until((g) => g.phase === 'lobby', 'lobby again')));
   assert(nick.g.players.length === 3 && nick.g.settings.length === 'once' && nick.g.settings.timer === 60, 'Play again keeps the table and the settings');
   await settle(300);
+  {
+    const lg = nick.g.lastGame;
+    const line = await nick.text('.last-game');
+    assert(lg && lg.winnerNames && /^Last game: .+ (won|shared it)\./.test(line.trim()) && (!lg.nightWinner || line.includes('took Caption of the Night.')), `B16: the lobby remembers the last game ("${line.trim()}")`);
+  }
   await shot('lobby_again', rest);
   // A fresh phone joining the table gets the server's Gallery merged into its own (OWNER_FINDINGS 5)
   const fresh = new Phone('fresh');
@@ -1056,6 +1139,11 @@ try {
   await fresh.ctx.close();
   await dana.tap('.gallery, a:has-text("Gallery")');
   await dana.page.waitForSelector('.gallery-list');
+  assert((await dana.page.locator('.gallery-item button:has-text("Share")').count()) >= 1, 'B27: each Gallery item has a Share control');
+  {
+    const gal = await dana.store('cc.gallery');
+    assert(gal.some((f) => Array.isArray(f.table) && f.table.length >= 2 && typeof f.at === 'number'), `B29: cc.gallery carries the table and the time (${JSON.stringify(gal[0])})`);
+  }
   await shot('gallery', [dana]);
   // Everyone leaves
   await dana.tap('a:has-text("Back")');

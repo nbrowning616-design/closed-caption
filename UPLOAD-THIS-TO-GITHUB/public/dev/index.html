@@ -42,7 +42,7 @@
     const [w, hgt] = vp.value.split('x').map(Number);
     frame.width = w; frame.height = hgt;
     let extra = '';
-    for (const k of ['draft', 'staged', 'error']) if (q.get(k)) extra += `&${k}=${encodeURIComponent(q.get(k))}`;
+    for (const k of ['draft', 'staged', 'error', 'steal', 'typo']) if (q.get(k)) extra += `&${k}=${encodeURIComponent(q.get(k))}`;
     const src = `../index.html?fixture=${encodeURIComponent(fx.value)}${extra}`;
     frame.src = src;
     document.getElementById('open').href = src;

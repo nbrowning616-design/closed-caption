@@ -505,3 +505,54 @@ test('ws: a socket refused over the per-address cap cannot crash the server with
   w.close(); for (const x of socks) x.close();
   await new Promise(r => setTimeout(r, 100));
 });
+
+/* ── Panel build (Dec 26): B12(b) per-room Open Graph tags + window.CC_ROOM; D5 absolute og:image on / ── */
+test('B12(b)/D5: /g/<code> serves the room’s OG tags and window.CC_ROOM; / gets absolute og:image, og:url, twitter:card', async () => {
+  const base = url.replace('ws://', 'http://').replace('/ws', '');
+  const { code, phones } = await table(3);
+  const tag = (html, re) => { const m = html.match(re); return m ? m[1] : null; };
+  const ogTitle = (h) => tag(h, /<meta property="og:title" content="([^"]*)">/);
+  const ogDesc = (h) => tag(h, /<meta property="og:description" content="([^"]*)">/);
+  const ogImage = (h) => tag(h, /<meta property="og:image" content="([^"]*)">/);
+  const ogUrl = (h) => tag(h, /<meta property="og:url" content="([^"]*)">/);
+  const twCard = (h) => tag(h, /<meta name="twitter:card" content="([^"]*)">/);
+  // whatever form the page's script takes (an injected `window.CC_ROOM=…` or the page's own `__CC_ROOM__` expression), run it
+  const ccRoom = (h) => { const m = h.match(/<script>([^<]*window\.CC_ROOM[^<]*)<\/script>/); if (!m) return undefined; const window = {}; new Function('window', m[1])(window); return window.CC_ROOM; };
+  // the live room, as the proxy would present it
+  const r = await fetch(`${base}/g/${code.toLowerCase()}`, { headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'play.example.com', Host: 'play.example.com' } });
+  const html = await r.text();
+  assert.equal(ogTitle(html), 'Nick’s table · Closed Caption');
+  assert.equal(ogDesc(html), `Room ${code}. Everyone sees the same cartoon; everyone writes a fake caption. Three to eight phones.`);
+  assert.equal(ogImage(html), 'https://play.example.com/og-image.png');
+  assert.equal(ogUrl(html), `https://play.example.com/g/${code}`);
+  assert.equal(twCard(html), 'summary_large_image');
+  assert.deepEqual(ccRoom(html), { code, host: 'Nick' });
+  assert.ok(html.indexOf('window.CC_ROOM') < html.search(/<script type="module"/));
+  assert.equal((html.match(/property="og:title"/g) || []).length, 1);   // replaced, not duplicated
+  assert.equal((html.match(/property="og:url"/g) || []).length, 1);
+  assert.equal((html.match(/name="twitter:card"/g) || []).length, 1);
+  assert.ok(html.includes('window.CC_BUILD'));                           // the build injection still happens
+  assert.ok(!html.includes('__CC_ROOM__'));
+  if (/name="twitter:image"/.test(html)) assert.equal(tag(html, /<meta name="twitter:image" content="([^"]*)">/), 'https://play.example.com/og-image.png');
+  // a room that does not exist: generic title, CC_ROOM null
+  const gone = await (await fetch(`${base}/g/ZZZZ`)).text();
+  assert.equal(ogTitle(gone), 'Closed Caption · Room ZZZZ');
+  assert.equal(ccRoom(gone), null);
+  assert.match(ogImage(gone), /^http:\/\/localhost:\d+\/og-image\.png$/);
+  // the home page: its own title, absolute image, url, card, CC_ROOM null (D5)
+  const home = await (await fetch(base + '/')).text();
+  assert.equal(ogTitle(home), 'Closed Caption');
+  assert.match(ogImage(home), /^http:\/\/localhost:\d+\/og-image\.png$/);
+  assert.match(ogUrl(home), /^http:\/\/localhost:\d+\/$/);
+  assert.equal(twCard(home), 'summary_large_image');
+  assert.equal(ccRoom(home), null);
+  // a hostile host name cannot break out of the attribute or the script
+  const hostile = new Phone(url); await hostile.ready;
+  await hostile.ack(hostile.send({ type: 'hello', name: '"><script>x</script>', create: true, seen: [] }));
+  const h2 = await (await fetch(`${base}/g/${hostile.seat.code}`)).text();
+  assert.ok(!h2.includes('<script>x</script>'));
+  assert.ok(ogTitle(h2).startsWith('&quot;&gt;&lt;script&gt;'));
+  assert.equal(ccRoom(h2).host, '"><script>x</script>');
+  hostile.close();
+  phones.forEach(p => p.close());
+});

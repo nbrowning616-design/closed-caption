@@ -92,8 +92,54 @@ function indexHtml() {
   indexCache = { mtime: st.mtimeMs, html };
   return html;
 }
+// B12(b) / D5: the page is served with absolute Open Graph tags built from the request (proto + host), and `/g/<code>` with the
+// room's own title and description ("Nick’s table · Closed Caption"), plus `window.CC_ROOM = { code, host } | null` so the Join
+// screen can greet before the first `state`. PROTOCOL.md, Decisions, "Panel build (Dec 26)".
+const escAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const jsonForScript = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+function originOf(req) {
+  const fwd = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const proto = fwd === 'http' || fwd === 'https' ? fwd : (req.protocol === 'https' ? 'https' : 'http');
+  const fwdHost = String(req.get('x-forwarded-host') || '').split(',')[0].trim();   // trust proxy: the public host when a proxy rewrote Host
+  const host = String(fwdHost || req.get('host') || `localhost:${PORT}`).replace(/[^A-Za-z0-9.:\-\[\]]/g, '').slice(0, 253) || 'localhost';
+  return `${proto}://${host}`;
+}
+const OG_DESC_ROOM = (code) => `Room ${code}. Everyone sees the same cartoon; everyone writes a fake caption. Three to eight phones.`;
+function pageFor(req, code) {
+  const base = indexHtml();
+  if (!base) return null;
+  const origin = originOf(req);
+  const room = code ? rooms.get(code) : null;
+  const host = room && room.game.players.find(p => p.id === room.game.hostId);
+  const hostName = host ? (host.displayName || host.name) : null;
+  const ccRoom = room ? { code, host: hostName } : null;
+  const title = code ? (hostName ? `${hostName}’s table · Closed Caption` : `Closed Caption · Room ${code}`) : null;
+  const desc = code ? OG_DESC_ROOM(code) : null;
+  const pageUrl = origin + (code ? `/g/${code}` : '/');
+  let html = base;
+  if (title) html = html.replace(/<meta property="og:title" content="[^"]*">/, () => `<meta property="og:title" content="${escAttr(title)}">`);
+  if (desc) html = html.replace(/<meta property="og:description" content="[^"]*">/, () => `<meta property="og:description" content="${escAttr(desc)}">`);
+  html = html.replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${escAttr(origin + '/og-image.png')}">`);
+  html = html.replace(/<meta property="og:url" content="[^"]*">\n?/g, '').replace(/<meta name="twitter:card" content="[^"]*">\n?/g, '');
+  const extra = `<meta property="og:url" content="${escAttr(pageUrl)}">\n<meta name="twitter:card" content="summary_large_image">`;
+  if (/<meta property="og:image"/.test(html)) html = html.replace(/<meta property="og:image" content="[^"]*">/, (m) => `${m}\n${extra}`);
+  else html = html.replace(/<\/head>/i, `<meta property="og:image" content="${escAttr(origin + '/og-image.png')}">\n${extra}\n</head>`);
+  // twitter:* mirror the og:* when the page carries them
+  if (title) html = html.replace(/<meta name="twitter:title" content="[^"]*">/, () => `<meta name="twitter:title" content="${escAttr(title)}">`);
+  if (desc) html = html.replace(/<meta name="twitter:description" content="[^"]*">/, () => `<meta name="twitter:description" content="${escAttr(desc)}">`);
+  html = html.replace(/<meta name="twitter:image" content="[^"]*">/, () => `<meta name="twitter:image" content="${escAttr(origin + '/og-image.png')}">`);
+  const roomJson = jsonForScript(ccRoom);
+  if (html.includes('__CC_ROOM__')) html = html.split('__CC_ROOM__').join(roomJson);
+  else {
+    const tag = `<script>window.CC_ROOM=${roomJson};</script>`;
+    const i = html.search(/<script\b/i);
+    html = i >= 0 ? html.slice(0, i) + tag + '\n' + html.slice(i) : html.replace(/<\/head>/i, tag + '\n</head>');
+  }
+  return html;
+}
 function sendIndex(req, res) {
-  const html = indexHtml();
+  const code = req.params && req.params.code !== undefined ? cleanCode(req.params.code) : null;
+  const html = pageFor(req, code);
   if (!html) return res.status(503).type('text').send('The app is not built yet.');
   res.set('Cache-Control', 'no-cache').type('html').send(html);
 }
@@ -249,7 +295,7 @@ function syncFramed(room) {
   const list = room.game.framedTonight || [];
   for (; room.framedSynced < list.length; room.framedSynced++) {
     const f = list[room.framedSynced];
-    Store.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, at: f.at, sig: signFrame(f) });
+    Store.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table || [], at: f.at, sig: signFrame(f) });   // B29: the table travels
     log('room', room.code, 'framed', f.cartoonId);
   }
   if (room.framedSynced > list.length) room.framedSynced = list.length;   // a new game: the list started over
@@ -315,7 +361,7 @@ function seat(room, ws, pid, msg) {
   if (!room.keys[pid]) room.keys[pid] = crypto.randomBytes(16).toString('base64url');
   send(ws, { type: 'seat', code: room.code, pid, key: room.keys[pid], seat: { pid, key: room.keys[pid] } });
   if (msg.cid) { remember(room, pid + ':' + msg.cid); send(ws, { type: 'ack', cid: msg.cid }); }
-  send(ws, { type: 'gallery', entries: Store.recent(300).map(e => ({ cartoonId: e.cartoonId, image: e.image, caption: e.caption, author: e.author, month: e.month })) });   // E2: merge into cc.gallery
+  send(ws, { type: 'gallery', entries: Store.recent(300).map(e => ({ cartoonId: e.cartoonId, image: e.image, caption: e.caption, author: e.author, month: e.month, table: e.table || [], at: e.at })) });   // E2: merge into cc.gallery
   room.lastPhoneAt = now();
   syncFramed(room);
   broadcast(room, pid);
@@ -403,7 +449,7 @@ function restore(ws, msg) {
 function freshClocks(g) {
   const t = now();
   if (g.phase === 'write' && g.timerEnd) g.timerEnd = t + (g.settings.timer || 0) * 1000;
-  if (g.phase === 'bets' && g.clockEnd) g.clockEnd = t + E.BETS_MS;
+  if (g.phase === 'bets' && g.clockEnd) g.clockEnd = t + E.betsMsFor((g.captions || []).length);   // B7
   if (g.phase === 'late' && g.clockEnd) g.clockEnd = t + E.LATE_MS;
   if (g.phase === 'drop' || (g.phase === 'flip' && g.flipped) || (g.phase === 'ending' && g.step === 2)) g.phaseAt = t;
 }
@@ -559,4 +605,4 @@ function close() {
 }
 
 if (require.main === module) listen();
-module.exports = { app, server, wss, rooms, listen, close, seal, unseal, BOOT, BUILD, MAX_PAYLOAD, _forTest: { act, broadcast, schedule, sweepRooms, freshClocks, limits, CREATE_LIMIT, GUESS_LIMIT, MSG_RATE, HELLO_MS, ROOM_IDLE_MS, addressOf, addressWithHeader, indexHtml, sealPlain, sealIfFits, SEAL_CIDS, TEST_HOOKS } };
+module.exports = { app, server, wss, rooms, listen, close, seal, unseal, BOOT, BUILD, MAX_PAYLOAD, _forTest: { act, broadcast, schedule, sweepRooms, freshClocks, limits, CREATE_LIMIT, GUESS_LIMIT, MSG_RATE, HELLO_MS, ROOM_IDLE_MS, addressOf, addressWithHeader, indexHtml, pageFor, originOf, sealPlain, sealIfFits, SEAL_CIDS, TEST_HOOKS } };

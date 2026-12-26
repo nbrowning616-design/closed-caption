@@ -4,6 +4,8 @@ import * as net from './net.js';
 import { renderGallery } from './gallery.js';
 import { startHowto, stopHowto } from './howto.js';
 import { openZoom } from './zoom.js';
+import { shareFramed, shareNight, prewarmShare } from './share.js';
+import { roomFromPage, coverCard } from './room.js';
 
 const COLORS = ['#7A1E1E', '#1F3A5F', '#3F5A36', '#9A6B1E', '#5A2E5A', '#3B4A54', '#A24A1F', '#1F5F5A'];
 const ROOT = document.getElementById('app');
@@ -127,7 +129,7 @@ export function render() {
     case 'howto': screen = Howto(); break;
     default: screen = G() ? Game(oldPrint) : Home();
   }
-  const key = `${S.route}:${S.route === 'game' && G() ? G().phase + (G().phase === 'ending' ? ':' + G().step : '') : ''}`;
+  const key = `${S.route}:${S.route === 'game' && G() ? G().phase + (G().phase === 'ending' ? ':' + endingKind(G()) : '') : ''}`;
   if (key !== S.screenKey) { screen.classList.add('enter'); S.screenKey = key; }
   ROOT.replaceChildren(screen);
   document.body.dataset.route = S.route;
@@ -210,7 +212,10 @@ export function fitPlay(screen) {
     if (printTooSmall()) { rl.style.maxHeight = ''; fitLists(screen); }
   }
   if (printTooSmall()) dropPrint();
-  const squeezed = () => (rl && fakesN >= 3 && shownRows() < 3) || screen.scrollHeight > screen.clientHeight + 1;
+  // The column is the flex child that clips: a column taller than its box is an overflow the screen's own scrollHeight misses
+  const actEl = screen.querySelector('.action');
+  const overflows = () => screen.scrollHeight > screen.clientHeight + 1 || (actEl && actEl.scrollHeight > actEl.clientHeight + 1);
+  const squeezed = () => (rl && fakesN >= 3 && shownRows() < 3) || overflows();
   if (squeezed() && loose) { dropPrint(); if (printTooSmall()) dropPrint(); }
   if (squeezed() && keep) { keep.remove(); fitLists(screen); }
   if (squeezed() && rl && fakesN >= 3) {
@@ -227,7 +232,7 @@ export function fitPlay(screen) {
     if (short > 0 && short <= 24) {
       const was = rl.style.minHeight;
       rl.style.minHeight = need + 'px'; fitLists(screen);
-      if (screen.scrollHeight > screen.clientHeight + 1) { rl.style.minHeight = was; fitLists(screen); }   // no room: the honest cue stays
+      if (overflows()) { rl.style.minHeight = was; fitLists(screen); }   // no room: the honest cue stays
     }
   }
   const caps = screen.querySelector('.caps');
@@ -254,6 +259,16 @@ export function fitPlay(screen) {
   // S3: on Bets and Late the staged rings live in a fixed column of every row (CaptionRow, `.caps.stage`), so a tap never
   // changes a row's height; the figure is pinned below so nothing else can move the print either.
   const betting = phase === 'bets' || phase === 'late';
+  // B6: on the dealer's steal screen the whole board is in view — whenever the list would scroll, the print gives way
+  // (the C3 full-list rule, any row count) and "See the cartoon" is in the strip
+  if (caps && play && !howto && phase === 'steal' && g && g.dealerId === S.you && !screen.classList.contains('full-list')) {
+    const see = screen.querySelector('.strip .see'); const pr = screen.querySelector('.figure .print');
+    let cls = mem ? mem.cls : undefined;
+    if (cls === undefined) { settlePrint(pr); cls = caps.scrollHeight > caps.clientHeight + 1 ? 'full-list' : null; }
+    if (cls) { screen.classList.add(cls); if (see) see.hidden = false; }
+    if (mem) mem.cls = cls;
+    fitLists(screen);
+  }
   if (caps && rowsN >= (howto ? 4 : 5) && play && !screen.classList.contains('full-list')) {
     const see = screen.querySelector('.strip .see');
     const short = window.innerHeight <= 700;
@@ -312,7 +327,7 @@ function onTick() {
   ROOT.querySelectorAll('[data-clock]').forEach((el) => {
     const end = Number(el.dataset.clock);
     const left = Math.max(0, Math.ceil((end - t) / 1000));
-    el.textContent = fmtClock(left);
+    el.textContent = fmtClock(left, el.dataset.fmt === 'mss');
     el.classList.toggle('urgent', left <= 10 && left > 0);
   });
   ROOT.querySelectorAll('[data-enable-at]').forEach((el) => {
@@ -324,7 +339,8 @@ function onTick() {
   });
   if (rerender && S.route === 'game') render();
 }
-function fmtClock(s) { return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}`; }
+// B25: one clock shape on the writing clock (m:ss); the betting clocks are bare seconds
+function fmtClock(s, mss) { return s >= 60 || mss ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}`; }
 // The bottom of a row's text (the last caption line or credit), ignoring the row's bottom padding and rule
 function rowBottom(li) {
   const t = li.querySelector('.by, .credit') || li.querySelector('.cap-text, .cap-body') || li;
@@ -389,10 +405,16 @@ function Home() {
     rating = career.title ? `${n} · ${career.title}` : (career.games || 0) < 3 ? `${n} · provisional` : `Rating ${n}`;
   }
   const returning = !!S.returning;   // C10: while "Back to room WXYZ." shows, Host and Join are not live; Leave is
+  // B17: one still print between the tagline and the buttons — a cover card deck.js keeps out of play (room.js), rotating per visit
+  const cover = coverCard();
+  const coverEl = cover ? h('figure', { class: 'print poster cover', role: 'button', tabindex: '0', 'aria-label': 'Cartoon. Tap to enlarge.',
+    onclick: () => openZoom(imageUrl({ image: cover.image }), cover.title) },
+  h('img', { src: imageUrl({ image: cover.image }), alt: cover.title ? `Cartoon: ${cover.title}` : 'Cartoon', decoding: 'async' })) : null;
   return h('main', { class: 'screen home' + (returning ? ' returning' : '') },
     h('div', null,
       h('h1', { class: 'wordmark' }, 'Closed', h('br'), 'Caption'),
       h('p', { class: 'tag', style: 'margin-top:18px' }, 'Think you’re clever? Prove it.')),
+    coverEl,
     h('div', { class: 'stack' },
       Primary('Host a game', () => go('host'), returning ? { disabled: true } : {}),
       Secondary('Join a game', () => go('join'), returning ? { disabled: true } : {})),
@@ -404,12 +426,14 @@ function Home() {
       h('a', { href: '/rules.html' }, 'Rules')),
     returning
       ? h('p', { class: 'rating returning-line', style: 'display:flex;justify-content:center;align-items:center;gap:4px' }, `Back to room ${S.returning}.`, TextBtn('Leave', leaveNow))
-      : rating ? h('p', { class: 'rating num' }, rating) : h('p', { class: 'rating' }, ''));
+      : rating ? h('p', { class: 'rating num' }, h('a', { href: '/rules.html#rating', 'aria-label': `${rating}. What the rating means` }, rating)) : h('p', { class: 'rating' }, ''));   // B34(a): the number explains itself one tap away
 }
 function leaveNow() { S.returning = null; clearTimeout(S.returnTimer); net.leaveRoom(); S.view = null; S.error = null; go('home'); }
 
 // ---------- Join / Host ----------
 function Join(create) {
+  // B12(b): a phone that arrived by the invite link is greeted as "Nick’s table." — the code as static text, the name focused
+  const arrived = !create && !S.codeTyped ? roomFromPage() : null;
   const code = (S.codeDraft != null ? S.codeDraft : (net.codeFromUrl() || '')).toUpperCase().slice(0, 4);
   const name = S.nameDraft != null ? S.nameDraft : net.getName();
   const can = () => (S.nameDraft != null ? S.nameDraft : net.getName()).trim().length > 0 && (create || (S.codeDraft != null ? S.codeDraft : code).length === 4);
@@ -424,20 +448,24 @@ function Join(create) {
   };
   // Keystrokes update the one button in place; no re-render (REVIEW_DESIGN 17)
   const sync = () => { const b = document.getElementById('go'); if (b) b.disabled = !can() || S.busy; };
+  const nameField = h('input', { class: 'field', id: 'name', name: 'name', value: name, maxlength: '20', autocomplete: 'given-name', autocapitalize: 'words', placeholder: 'First name', required: true,
+    oninput: (e) => { S.nameDraft = e.target.value; S.busy = false; sync(); } });
+  if (arrived && !S.joinFocused) { S.joinFocused = true; setTimeout(() => { if (nameField.isConnected && !document.activeElement.id) nameField.focus({ preventScroll: true }); }, 50); }
   return h('main', { class: 'screen scrolls' },
-    Head(create ? 'Host a game' : 'Join a game'),
+    Head(create ? 'Host a game' : arrived ? arrived.heading : 'Join a game'),
     h('form', { onsubmit: submit, style: 'display:flex;flex-direction:column;gap:28px;margin-top:18px' },
-      h('div', null,
-        h('label', { class: 'field-label sc', for: 'name' }, 'Your name'),
-        h('input', { class: 'field', id: 'name', name: 'name', value: name, maxlength: '20', autocomplete: 'given-name', autocapitalize: 'words', placeholder: 'First name', required: true,
-          oninput: (e) => { S.nameDraft = e.target.value; S.busy = false; sync(); } })),
-      !create && h('div', null,
-        h('label', { class: 'field-label sc', for: 'code' }, 'Room code'),
-        h('input', { class: 'field code', id: 'code', name: 'code', value: code, maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCD', inputmode: 'text',
-          oninput: (e) => { S.codeDraft = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); e.target.value = S.codeDraft; S.busy = false; sync(); } })),
+      h('div', null, h('label', { class: 'field-label sc', for: 'name' }, 'Your name'), nameField),
+      !create && (arrived
+        ? h('div', null,
+          h('p', { class: 'field-label sc' }, 'Room code'),
+          h('p', { class: 'code-static num', id: 'code', 'data-code': arrived.code }, arrived.code))
+        : h('div', null,
+          h('label', { class: 'field-label sc', for: 'code' }, 'Room code'),
+          h('input', { class: 'field code', id: 'code', name: 'code', value: code, maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCD', inputmode: 'text',
+            oninput: (e) => { S.codeDraft = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); e.target.value = S.codeDraft; S.busy = false; sync(); } }))),
       S.error && h('p', { class: 'line', style: 'color:var(--accent);text-align:left' }, S.error),
       Primary(S.busy ? (create ? 'Opening the room' : 'Joining') : (create ? 'Open a room' : 'Join'), submit, { type: 'submit', id: 'go', disabled: !can() || S.busy })),
-    h('p', { class: 'note', style: 'margin-top:28px' }, create ? 'Three to eight phones at one table. Friends on a call work too.' : 'The code is on the host’s phone, four letters.'));
+    h('p', { class: 'note', style: 'margin-top:28px' }, create ? 'Three to eight phones at one table. Friends on a call work too.' : arrived ? arrived.note : 'The code is on the host’s phone, four letters.'));
 }
 
 // ---------- Gallery ----------
@@ -461,18 +489,19 @@ function Game(oldPrint) {
 }
 
 // The message of the moment: the server's plain line or this phone's refusal, for four seconds, never from an earlier step.
-const FLIP_LINE = 'The Closed Caption was the real one.';
+// B1: the flip itself is silent. "The Closed Caption was the real one." is said on the real caption's reveal step, when the
+// view marks it `wasFaceDown` (the strip's line for 6 s from that step's start; the who line mirrors it in the body).
+const FD_REAL_LINE = 'The Closed Caption was the real one.';
 function momentLine(g, demoOpts) {
   const msg = g.message && typeof g.message === 'object' ? g.message : g.message ? { text: g.message, at: g.messageAt || g.phaseAt } : null;
   const stale = msg && msg.at != null && msg.at < g.phaseAt - 50;
   // C7: one sentence per beat. The framed line is in the body on the reveal and the scores; the revenge line's sentence
-  // ("Nobody found it.") is the body of the real caption's step, so the strip stays quiet there.
-  const dup = msg && (g.phase === 'reveal' || g.phase === 'scores') && (/^Framed\./.test(msg.text || '') || (g.phase === 'reveal' && /^Nobody found it\./.test(msg.text || '')));
-  // C7: the flip's line must survive the 2.4 s turn-over: it is the message line on the late-chips screen (and on the
-  // reveal when there were no late chips) for 6 s from that screen's start.
-  if (msg && msg.text === FLIP_LINE && (g.phase === 'late' || (g.phase === 'reveal' && g.step === 0 && msg.at >= g.phaseAt - 3000)) && msg.at >= g.phaseAt - 60000) {
-    const from = Math.max(msg.at || 0, g.phaseAt);
-    if (now() - from < 6000) return { text: msg.text, at: from + 2000, error: false };   // data-hide-at = at + 4000 → 6 s
+  // ("Nobody found it.") is the body of the real caption's step, so the strip stays quiet there. An old server's flip line
+  // is never shown (B1).
+  const dup = msg && (msg.text === FD_REAL_LINE || ((g.phase === 'reveal' || g.phase === 'scores') && (/^Framed\./.test(msg.text || '') || (g.phase === 'reveal' && /^Nobody found it\./.test(msg.text || '')))));
+  if (g.phase === 'reveal') {
+    const c = shownCaption(g);
+    if (c && c.real && c.wasFaceDown && now() - g.phaseAt < 6000) return { text: FD_REAL_LINE, at: g.phaseAt + 2000, error: false };   // data-hide-at = at + 4000 → 6 s
   }
   if (msg && msg.text && !stale && !dup && g.phase !== 'stolen' && now() - (msg.at || g.phaseAt) < 4000) {
     return { text: msg.text, at: msg.at || g.phaseAt, error: false };
@@ -480,13 +509,26 @@ function momentLine(g, demoOpts) {
   if (!demoOpts && S.error && S.errorAt && now() - S.errorAt < 4000) return { text: S.error, at: S.errorAt, error: true };
   return null;
 }
+// B22: the chip(s) a player still holds, in the strip's right slot from "Placed" through the flip
+const HAND_PHASES = new Set(['bets', 'drop', 'steal', 'stolen', 'flip']);
+function inHand(g) {
+  const m = me();
+  if (!m || m.sittingOut || !HAND_PHASES.has(g.phase)) return null;
+  if (g.phase === 'bets' && !(g.myBet && g.myBet.placed)) return null;
+  const n = Math.min(2, m.chipsLeft == null ? 0 : m.chipsLeft);
+  if (n <= 0) return null;
+  return h('span', { class: 'in-hand' }, Array.from({ length: n }, () => Chip(S.you)), h('span', { class: 'sc' }, 'in hand'));
+}
 
 // renderPlay is shared with the How to play demo: pure function of (view, you).
 export function renderPlay(g, you, oldPrint, demoOpts) {
   const prevView = S.view, prevYou = S.you;
   S.view = g; S.you = you;
   try {
-    const screen = h('main', { class: 'screen play', 'data-phase': g.phase });
+    const dealerSteal = g.phase === 'steal' && isDealer();
+    const dealerRead = g.phase === 'read' && isDealer();
+    // B19: Scores has no print on any phone; the keepsake carries the round's wit. B18: the dealer's Read is set for reading aloud.
+    const screen = h('main', { class: 'screen play' + (g.phase === 'scores' ? ' no-print' : '') + (dealerRead ? ' read-dealer' : ''), 'data-phase': g.phase });
     const moment = momentLine(g, demoOpts);
     const stripMoment = moment && !(g.phase === 'write' && moment.error);
     S.stripText = stripMoment ? moment.text : null;
@@ -495,31 +537,38 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     const down = !S.demo && S.netDown && Date.now() - S.netDown > 2000;
     if (stripMoment) left = h('span', { class: 'message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text);
     else if (down) left = h('span', { class: 'net' }, 'Reconnecting…');
-    else if (g.phase === 'steal' && isDealer()) left = h('span', { class: 'headline' }, 'Take a chip.');
+    else if (dealerSteal) left = h('span', { class: 'headline' }, 'Take a chip.');
+    else if (g.phase === 'drop') left = h('span', { class: 'message' }, 'The chips are down.');   // D8: the drop's line, for the beat
     else if (g.phase === 'write' || g.phase === 'read' || g.phase === 'scores') left = h('span', { class: 'sc' }, `Round ${g.round}`);
     else left = h('span', { class: 'sc' }, `${dealerName()} deals`);
-    let right;
-    if (g.phase === 'write' && g.timerEnd) right = h('span', { class: 'clock num', 'data-clock': g.timerEnd }, '');
-    else if (g.phase === 'write') right = h('span', { class: 'clock off sc' }, g.timerPaused ? 'Paused' : 'No timer');
-    else if (g.cartoon && ((g.captions || []).length >= 5 || demoOpts) && g.phase !== 'reveal' && g.phase !== 'scores') {
-      // C3: when the figure gives way to a full list, the print is one tap away (fitPlay unhides this)
-      right = TextBtn('See the cartoon', () => openZoom(imageUrl(g.cartoon), g.cartoon.title), { class: 'btn-text see', hidden: true });
-    } else right = h('span', { class: 'clock' }, '');
+    const rightParts = [];
+    const hand = inHand(g);
+    if (hand) rightParts.push(hand);
+    // B25: the writing clock reads m:ss throughout (0:52, never a bare 52); the betting clocks in the tray stay bare numbers
+    if (g.phase === 'write' && g.timerEnd) rightParts.push(h('span', { class: 'clock num', 'data-clock': g.timerEnd, 'data-fmt': 'mss' }, ''));
+    else if (g.phase === 'write') rightParts.push(h('span', { class: 'clock off sc' }, g.timerPaused ? 'Paused' : 'No timer'));
+    else if (g.cartoon && ((g.captions || []).length >= 5 || demoOpts || dealerSteal) && g.phase !== 'reveal' && g.phase !== 'scores') {
+      // C3: when the figure gives way to a full list, the print is one tap away (fitPlay unhides this); B6: the dealer's
+      // steal list too, whenever it would scroll
+      rightParts.push(TextBtn('See the cartoon', () => openZoom(imageUrl(g.cartoon), g.cartoon.title), { class: 'btn-text see', hidden: true }));
+    }
+    const right = rightParts.length === 1 ? rightParts[0] : h('span', { class: 'strip-right' }, rightParts.length ? rightParts : h('span', { class: 'clock' }, ''));
     screen.appendChild(h('div', { class: 'strip' }, left, right));
 
-    // Figure: the print takes every pixel the action column does not need
-    const fig = h('div', { class: 'figure' + (g.phase === 'scores' ? ' loose' : '') });
+    // Figure: the print takes every pixel the action column does not need (none on Scores, B19)
+    const fig = h('div', { class: 'figure' });
     const box = h('div', { class: 'box' });
     fig.appendChild(box);
-    screen.appendChild(fig);
+    screen.appendChild(fig);   // on Scores it stays empty and hidden (`.no-print`); the How to play borrows it by selector
     let print = null;
-    if (g.cartoon) {
+    if (g.cartoon && g.phase !== 'scores') {
       if (oldPrint && Number(oldPrint.dataset.cartoon) === g.cartoon.id) {
         print = oldPrint; adoptPrint(box, oldPrint);
         if (g.phase !== 'write') freezeCartoon(oldPrint);
       } else {
         print = mountCartoon(box, g.cartoon, { still: g.phase !== 'write' && !(demoOpts && demoOpts.live) });
         if (print) print.addEventListener('click', () => openZoom(imageUrl(g.cartoon), g.cartoon.title));
+        if (print) print.addEventListener('animationend', () => print.classList.remove('appear'), { once: true });
       }
     }
     // Action
@@ -548,6 +597,9 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
 }
 
 function adoptPrint(box, print) {
+  // D1: the fade-in belongs to a cartoon's first sight only. The node is re-appended on every render, which restarts a
+  // running CSS animation, so the class comes off before the print is adopted (and on animationend, below, for the first screen).
+  print.classList.remove('appear');
   box.appendChild(print);
   if (print._ro) { print._ro.disconnect(); print._ro.observe(box); }
   if (print._refit) print._refit();
@@ -586,13 +638,30 @@ function QR(text) {
   });
   return holder;
 }
-// Rounds × (timer + 2.5 min), rounded to five minutes (R11)
+// B14: the honest estimate comes from the server (`estimateMin`); the same formula stands in only when a view has none
+// (the dev fixtures): rounds × (timer + 1.5 min + 20 s × players), rounded to five minutes.
 function lengthEstimate(g) {
-  const n = Math.max(3, seated(g).length);
-  const rounds = g.settings.length === 'twice' ? 2 * n : g.settings.length === 'to20' ? 6 : n;
-  const timer = g.settings.timer ? g.settings.timer / 60 : 2;
-  const mins = Math.max(5, Math.round((rounds * (timer + 2.5)) / 5) * 5);
+  let mins = g.estimateMin;
+  if (typeof mins !== 'number') {
+    const n = Math.max(3, seated(g).length);
+    const rounds = g.settings.length === 'twice' ? 2 * n : g.settings.length === 'to20' ? 6 : n;
+    const timer = g.settings.timer ? g.settings.timer / 60 : 2;
+    mins = Math.max(5, Math.round((rounds * (timer + 1.5 + n / 3)) / 5) * 5);
+  }
   return `About ${mins} minutes.`;
+}
+// B28 / B15: the phone's share sheet, with the clipboard as the fallback. Returns 'shared' | 'copied' | null.
+async function shareText(data) {
+  try { if (navigator.share) { await navigator.share(data); return 'shared'; } } catch (e) { return e && e.name === 'AbortError' ? 'shared' : null; }
+  try { await navigator.clipboard.writeText(data.url ? (data.text ? `${data.text} ${data.url}` : data.url) : data.text); return 'copied'; } catch (e) { return null; }
+}
+// B16: the lobby after Play again remembers the game just played
+function lastGameLine(g) {
+  const lg = g.lastGame;
+  if (!lg || !Array.isArray(lg.winnerNames) || !lg.winnerNames.length) return null;
+  const won = lg.winnerNames.length > 1 ? `${listNames(lg.winnerNames)} shared it.` : `${lg.winnerNames[0]} won.`;
+  const night = lg.nightWinner && lg.nightWinner.author ? ` ${lg.nightWinner.author} took Caption of the Night.` : '';
+  return `Last game: ${won}${night}`;
 }
 function Lobby() {
   const g = G();
@@ -605,14 +674,16 @@ function Lobby() {
       : h('span', { class: 'seg-static' }, (opts.find(([v]) => v === cur) || [])[1] || ''));
   const n = seated(g).length;
   const link = net.joinLink(g.code, 'link');
+  const flash = (text) => { S.flash = text; render(); clearTimeout(S.flashTimer); S.flashTimer = setTimeout(() => { S.flash = null; render(); }, 2000); };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); S.flash = 'Link copied.'; render(); setTimeout(() => { S.flash = null; render(); }, 2000); } catch (e) { /* ignore */ }
+    try { await navigator.clipboard.writeText(link); flash('Link copied.'); } catch (e) { /* ignore */ }
   };
+  // B15: the invite goes out through the phone's share sheet ("Send the link"); without one, the link is copied
   const invite = async () => {
-    const data = { title: 'Closed Caption', text: `Join my table. Room ${g.code}.`, url: link };
-    try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { return; }
-    copy();
+    const r = await shareText({ title: 'Closed Caption', text: 'Join my table at Closed Caption:', url: link });
+    if (r === 'copied') flash('Link copied.');
   };
+  const canShare = typeof navigator.share === 'function';
   const removeRow = (p) => {
     if (S.confirmRemove === p.id) {
       return h('span', { class: 'confirm' },
@@ -624,34 +695,41 @@ function Lobby() {
       clearTimeout(S.confirmTimer); S.confirmTimer = setTimeout(() => { if (S.confirmRemove === p.id) { S.confirmRemove = null; render(); } }, 4000);
     } }, '×');
   };
-  return h('main', { class: 'screen scrolls lobby' },
+  return h('main', { class: 'screen lobby' },
     h('header', { class: 'head' },
       TextBtn('Leave', () => { net.leaveRoom(); S.view = null; go('home'); }, { style: 'margin-left:-8px' }),
       h('span', { class: 'wordmark' }, 'Closed Caption'),
       h('a', { class: 'btn-text', href: '#/gallery', style: 'display:inline-flex;align-items:center', onclick: (e) => { e.preventDefault(); go('gallery'); } }, 'Gallery')),
-    h('section', { style: 'text-align:center;margin:0 0 16px' },
+    h('div', { class: 'lobby-body' },
+    // B15(b): the host's phone keeps the QR and the printed link under the code, with "Send the link" (the share sheet) or
+    // "Copy link"; a guest's lobby is the code, one Invite control and who is here.
+    h('section', { class: 'room' + (hostMe ? ' host' : ' guest') },
       h('p', { class: 'sc muted' }, 'Room code'),
-      h('p', { class: 'code-big num', style: 'margin:6px 0 12px' }, g.code),
-      h('div', { class: 'invite' },
-        QR(net.joinLink(g.code, 'qr')),
-        h('p', { class: 'link num' }, `${location.host}/g/${g.code}`),
-        h('div', { class: 'row' },
-          navigator.share ? TextBtn('Invite', invite) : null,
-          TextBtn(S.flash || 'Copy link', copy)))),
+      h('p', { class: 'code-big num' }, g.code),
+      hostMe
+        ? h('div', { class: 'invite' },
+          QR(net.joinLink(g.code, 'qr')),
+          h('p', { class: 'link num' }, `${location.host}/g/${g.code}`),
+          h('div', { class: 'row' }, TextBtn(S.flash || (canShare ? 'Send the link' : 'Copy link'), canShare ? invite : copy)))
+        : h('div', { class: 'invite' }, h('div', { class: 'row' }, TextBtn(S.flash || 'Invite', invite)))),
     h('ul', { class: 'seats', 'aria-label': 'Seats' }, seated(g).map((p) => h('li', null,
       Chip(p.id),
       h('span', { class: 'nm' }, shownName(p), p.id === S.you ? h('span', { class: 'you-tag' }, ' you') : null),
       p.id === g.hostId ? h('span', { class: 'tag sc' }, 'host') : null,
       !p.connected ? h('span', { class: 'tag sc' }, 'away') : null,
       hostMe && p.id !== S.you ? removeRow(p) : null))),
-    n < 3 ? h('p', { class: 'note', style: 'margin:8px 0 0' }, `${n} of 3 needed. Up to 8.`) : null,
-    // The settings follow the seats' last rule directly: one hairline, not two (REVIEW2_DESIGN 11)
-    h('section', { class: 'settings' + (n < 3 ? ' after-note' : '') },
+    // Under the seats, in the hint style: the dealer's job in one line (B11), the last game (B16), and "Three to play." (D13)
+    h('div', { class: 'seat-notes' },
+      h('p', { class: 'note' }, `${nameOf(g.hostId)} deals first.`),
+      lastGameLine(g) ? h('p', { class: 'note last-game' }, lastGameLine(g)) : null,
+      n < 3 ? h('p', { class: 'note' }, 'Three to play. Eight at most.') : null),
+    h('section', { class: 'settings after-note' },
       seg('Timer', [[60, '1 min'], [120, '2 min'], [180, '3 min'], [0, 'None']], g.settings.timer, 'timer'),
       seg('Length', [['once', 'Once around'], ['twice', 'Twice around'], ['to20', 'First to 20']], g.settings.length, 'length'),
       h('p', { class: 'seg-note num' }, lengthEstimate(g)),
-      seg('Cartoons', [['family', 'Family'], ['standard', 'Standard'], ['everything', 'Everything']], g.settings.deck, 'deck')),
-    h('div', { style: 'margin-top:auto' },
+      seg('Cartoons', [['family', 'Family'], ['standard', 'Standard'], ['everything', 'Everything']], g.settings.deck, 'deck'))),
+    // D4: the code, seats and settings scroll in their own box; Start stays at the foot, so it never sits below the fold at a full table
+    h('div', { class: 'lobby-foot' },
       hostMe ? Primary('Start', () => once('start', () => send({ type: 'start' })), { disabled: n < 3 })
         : Line(`Waiting for ${nameOf(g.hostId)} to start.`)));
 }
@@ -666,17 +744,36 @@ export function autosize(el) {
   const want = Math.min(92, Math.max(66, el.scrollHeight));
   el.style.height = want + 'px';
 }
+// D9: the sent line shows the caption as the table will see it. The server's own polish is the truth (an ack that carries
+// `text` replaces this); until then the same mechanical tidy: spaces, the first capital, the closing period, the curly apostrophe.
+function tidyDraft(text, typos = []) {
+  let t = String(text || '').replace(/\s+/g, ' ').trim();
+  for (const x of typos || []) if (x && x.from) t = t.split(x.from).join(x.to);
+  t = t.replace(/'/g, '’');
+  if (t && /\p{L}/u.test(t[0])) t = t[0].toUpperCase() + t.slice(1);
+  if (t && !/[.!?…"’”)\]]$/.test(t)) t += '.';
+  return t;
+}
 function Write(g, moment) {
   const m = me();
   const parts = [];
   const footMoment = moment && moment.error ? h('span', { class: 'message error', 'data-hide-at': moment.at + 4000 }, moment.text) : null;
   if (m && m.sittingOut) return [Line('You deal in from the next round.')];
   if (S.typo) {
+    // B24: the caption stays in view, each doubted word underlined in accent, and the prompt sits beneath it
     const t = S.typo;
+    const words = new Set((t.typos || []).map((x) => x.from));
+    const marked = S.draft.split(/(\s+)/).map((w) => {
+      const core = w.replace(/^[^\p{L}\p{N}’']+|[^\p{L}\p{N}’']+$/gu, '');
+      return core && words.has(core) ? h('span', { class: 'typo' }, w) : w;
+    });
+    parts.push(h('p', { class: 'sent-caption asking' }, marked));
     parts.push(h('p', { class: 'line ink' }, 'Fix the spelling? ', t.typos.map((x, i) => h('span', null, i ? ', ' : '', h('i', null, x.from), ' → ', h('i', null, x.to)))));
-    parts.push(h('div', { class: 'btn-row' },
-      Secondary('Keep it', () => { send({ type: 'caption', text: S.draft, keep: true }); S.typo = null; S.sentDraft = S.draft; render(); }),
-      Primary('Fix it', () => { send({ type: 'caption', text: S.draft, fix: true }); S.typo = null; S.sentDraft = S.draft; render(); })));
+    const answer = (fix) => {
+      S.captionCid = send({ type: 'caption', text: S.draft, [fix ? 'fix' : 'keep']: true });
+      S.typo = null; S.sentDraft = tidyDraft(S.draft, fix ? t.typos : []); render();
+    };
+    parts.push(h('div', { class: 'btn-row' }, Secondary('Keep it', () => answer(false)), Primary('Fix it', () => answer(true))));
     return parts;
   }
   const skipCtl = () => {
@@ -700,8 +797,8 @@ function Write(g, moment) {
     if (e) e.preventDefault();
     const text = S.draft.trim();
     if (!text || cpLen(S.draft) > 100) return;
-    send({ type: 'caption', text });
-    S.sentDraft = text;
+    S.captionCid = send({ type: 'caption', text });
+    S.sentDraft = tidyDraft(text);
     if (S.demo) return;
     m.wrote = true; render();   // optimistic: the waiting line until the state arrives
   };
@@ -774,10 +871,10 @@ function CaptionRow(g, c, opts) {
       if (last && last.owner === ch.ownerId) last.chips.push(ch);
       else groups.push({ owner: ch.ownerId, chips: [ch] });
     }
+    meta.classList.add('chips');   // B23: dropped chips always start a line of their own under the caption
     for (const gr of groups) {
       const canSteal = opts.stealable && gr.owner !== S.you;
-      const set = h(canSteal ? 'button' : 'span', { class: 'chipset' + (canSteal ? ' stealable' : ''), 'aria-label': canSteal ? `Take ${poss(nameOf(gr.owner))} chip` : null,
-        onclick: canSteal ? () => once('steal', () => opts.steal(gr.chips[0])) : null });
+      const set = h('span', { class: 'chipset' + (canSteal ? ' stealable' : '') });
       for (const ch of gr.chips) {
         const cls = (ch.blind ? '' : 'late ') + (opts.dropAt != null && now() - opts.dropAt < 1500 ? 'dropping ' : '');
         const extra = {};
@@ -787,8 +884,15 @@ function CaptionRow(g, c, opts) {
           extra.class = 'chip gliding ' + cls;
         } else extra.class = 'chip ' + cls;
         if (opts.dropAt != null) style += `;animation-delay:${-(now() - opts.dropAt)}ms`;
-        extra.style = style;
-        set.appendChild(h('i', extra));
+        // B6: on the dealer's steal list every chip is its own 44 px target; a tap stages it (the dealer's ghost ring where it
+        // sits), a second tap on the staged chip clears it; the button under the list commits.
+        if (canSteal) {
+          const stagedHere = opts.stagedChip === ch.id;
+          if (stagedHere) { style = `--c:${colorOf(S.you)}`; extra.class = 'chip ghost ' + cls; }
+          extra.style = style;
+          set.appendChild(h('button', { class: 'chip-tap' + (stagedHere ? ' staged' : ''), 'aria-pressed': String(stagedHere), 'aria-label': `${stagedHere ? 'Put back' : 'Take'} ${poss(nameOf(gr.owner))} chip`,
+            onclick: () => opts.steal(ch) }, h('i', extra)));   // staging is local: a second tap on the staged chip clears it
+        } else { extra.style = style; set.appendChild(h('i', extra)); }
       }
       set.appendChild(h('span', { class: 'who' }, nameOf(gr.owner)));
       meta.appendChild(set);
@@ -813,8 +917,10 @@ function Bravo(c) {
 
 // ---- Read ----
 function Read(g) {
-  return [CaptionList(g),
-    isDealer() ? StepBtn(g, 'Open the betting', () => once('next:read', () => send({ type: 'next', from: 'read' }))) : waitLine(`${dealerName()} is reading.`)];
+  if (!isDealer()) return [CaptionList(g), waitLine(`${dealerName()} is reading.`)];
+  // B11: the dealer's job in one line, in the hint style; B18: the list is set at reading size (`.read-dealer`, style.css)
+  return [CaptionList(g), h('p', { class: 'note dealer-hint' }, 'Read them aloud. Then open the betting.'),
+    StepBtn(g, 'Open the betting', () => once('next:read', () => send({ type: 'next', from: 'read' })))];
 }
 
 // ---- Bets ----
@@ -859,7 +965,7 @@ function BetUI(g) {
   const left = max - staged.length;
   const both = staged.length === 2 && staged[0] === staged[1];
   const hint = late
-    ? (staged.length === 0 ? (max === 1 ? 'Last chip.' : 'Last chips.') : 'Place, or pass.')
+    ? (staged.length === 0 ? (max === 1 ? 'Last chip. It pays one.' : 'Last chips. One each.') : 'Place, or pass.')
     : staged.length === 0 ? 'Tap a caption to bet.'
       : both ? (g.captions.find((c) => c.key === staged[0] && c.faceDown) ? 'Blind Double Down.' : 'Double Down.')
         : left ? 'One more, or place.' : 'Place when ready.';
@@ -888,20 +994,35 @@ function Drop(g) {
 }
 
 // ---- Steal ----
+// B6: the steal is staged, then taken. A tap on a chip stages it (`S.stealStage`, per round); the button commits.
+function stealStaged(g) {
+  const key = `${g.code}:${g.round}:steal`;
+  if (!S.stealStage || S.stealStage.key !== key) S.stealStage = { key, chipId: null };
+  return S.stealStage;
+}
 function Steal(g) {
   if (isDealer()) {
-    return [CaptionList(g, { showChips: true, stealable: true, steal: (ch) => send({ type: 'steal', chipId: ch.id }) }),
-      Line('Tap a chip that isn’t yours.')];
+    const st = stealStaged(g);
+    const chip = st.chipId ? g.captions.flatMap((c) => c.chips || []).find((ch) => ch.id === st.chipId) : null;
+    if (!chip) st.chipId = null;
+    const owner = chip ? poss(nameOf(chip.ownerId)) : null;
+    const stage = (ch) => { st.chipId = st.chipId === ch.id ? null : ch.id; refresh(); };
+    const take = () => once('steal', () => { if (st.chipId) send({ type: 'steal', chipId: st.chipId }); });
+    return [CaptionList(g, { showChips: true, stealable: true, stagedChip: st.chipId, steal: stage }),
+      Line(chip ? `Take ${owner} chip?` : 'Any chip but your own.', !!chip),
+      Primary(chip ? `Take ${owner} chip` : 'Take the chip', take, chip ? {} : { disabled: true })];
   }
   return [CaptionList(g, { showChips: true }), waitLine(`${dealerName()} is choosing a chip.`)];
 }
+// B2: one tap after the steal — the held button (after the 2.5 s glide) is the flip itself; the server turns the Closed
+// Caption over on `next { from: "stolen" }`.
 function Stolen(g) {
   const st = g.stolen;
   const line = st ? `${dealerName()} takes ${poss(nameOf(st.fromId))} chip.` : '';
   const parts = [CaptionList(g, { showChips: true, glide: st ? { chipId: st.chipId, fromId: st.fromId, at: g.phaseAt } : null }), Line(line, true)];
   if (isDealer()) {
     const ready = now() - g.phaseAt >= 2500;
-    parts.push(Primary('Next', () => once('next:stolen', () => send({ type: 'next', from: 'stolen' })), { class: 'btn btn-primary appear' + (ready ? ' shown' : ''), disabled: !ready, 'data-enable-at': ready ? null : g.phaseAt + 2500 }));
+    parts.push(Primary('Flip the Closed Caption', () => once('next:stolen', () => send({ type: 'next', from: 'stolen' })), { class: 'btn btn-primary appear' + (ready ? ' shown' : ''), disabled: !ready, 'data-enable-at': ready ? null : g.phaseAt + 2500 }));
   }
   return parts;
 }
@@ -936,6 +1057,8 @@ export function RevealBlock(g, c) {
   const who = c.real
     ? h('p', { class: 'who real' }, h('span', { class: 'sc' }, 'The real caption'), also ? h('span', { class: 'also' }, ` ${also === S.you ? 'You' : nameOf(also)} wrote it too.`) : null)
     : h('p', { class: 'who' }, c.authorId === S.you ? 'You wrote it.' : `${nameOf(c.authorId)} wrote it.`, c.faceDown ? ' The Closed Caption.' : '');
+  // B1: the real caption that was the Closed Caption says so where the fake would ("The real caption. The Closed Caption.")
+  if (c.real && c.wasFaceDown) who.appendChild(h('span', { class: 'also' }, 'The Closed Caption.'));
   // REVIEW5_DESIGN M1: every slot is rendered on every step (empty when unused, each with its min-height in CSS), the framed
   // line in a slot of its own, so the block's height does not depend on the step and the print above it never moves.
   const block = h('section', { class: 'reveal' },
@@ -944,7 +1067,7 @@ export function RevealBlock(g, c) {
     who);
   if (c.chips && c.chips.length) {
     block.appendChild(h('div', { class: 'chips-line' }, c.chips.map((ch) => h('span', { class: 'chipset' }, Chip(ch.ownerId, ch.blind ? '' : 'late'), h('span', { class: 'who' }, chipLabel(ch))))));
-  } else block.appendChild(h('div', { class: 'chips-line' }, h('span', { class: 'muted' }, c.real ? 'Nobody found it.' : 'Nobody fell for it.')));
+  } else block.appendChild(h('div', { class: 'chips-line' }, c.framed && !c.real ? null : h('span', { class: 'muted' }, c.real ? 'Nobody found it.' : 'Nobody fell for it.')));   // B35(f): a framed fake keeps its framed line alone
   block.appendChild(h('div', { class: 'pts num' }, (c.points || []).map((p) =>
     h('span', null, h('b', null, (p.pts > 0 ? '+' : '') + p.pts), ' ', p.pid === S.you ? 'you' : nameOf(p.pid), WHY[p.why] ? `, ${WHY[p.why]}` : ''))));
   block.appendChild(h('div', { class: 'framed' }, c.framed ? h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.') : null));
@@ -978,7 +1101,7 @@ function Reveal(g) {
   if (!c) return [Line('')];
   const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
   return [RevealBlock(g, c),
-    isDealer() ? StepBtn(g, last ? 'Scores' : 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` }))) : waitLine(`${dealerName()} is reading.`)];
+    isDealer() ? StepBtn(g, last ? 'Scores' : 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` }))) : waitLine(`${dealerName()} is revealing.`)];
 }
 
 // ---- Scores ----
@@ -994,17 +1117,19 @@ function Scores(g) {
       h('td', null, h('span', { class: 'name' }, Chip(p.id), shownName(p), inline ? h('span', { class: 'rp num' }, rp(p)) : null)),
       inline ? null : h('td', { class: 'r muted' }, rp(p)),
       h('td', { class: 'r' }, p.score)))));
-  const fakes = (g.captions || []).filter((c) => !c.real && c.text);
+  // B9(a): the fakes by chips fooled, most first (ties: framed first, then Bravo count, then list order); the count on the by-line
+  const fooledOf = (c) => (typeof c.fooled === 'number' ? c.fooled : (c.chips || []).length);
+  const fakes = (g.captions || []).filter((c) => !c.real && c.text)
+    .map((c, i) => ({ c, i })).sort((a, b) => fooledOf(b.c) - fooledOf(a.c) || (b.c.framed ? 1 : 0) - (a.c.framed ? 1 : 0) || (b.c.bravos || 0) - (a.c.bravos || 0) || a.i - b.i).map((x) => x.c);
   const list = fakes.length ? h('div', { class: 'round-list' + (fakes.length >= 6 ? ' many' : '') },
     h('p', { class: 'h sc' }, 'This round'),
-    // REVIEW5_DESIGN L1: your own row has no control; its count reads "Bravo! 2", muted, at the right of the by-line, so the
-    // caption keeps the full measure (a column-wide blank cost the 360×640 list its fourth row)
-    h('ul', null, fakes.map((c) => { const own = c.mine || c.authorId === S.you; return h('li', null,
+    // B20: one column — the caption spans the full measure and the Bravo! control (or your own row's muted count, L1) sits
+    // on the by-line, right-aligned on its baseline
+    h('ul', null, fakes.map((c) => { const own = c.mine || c.authorId === S.you; const n = fooledOf(c); return h('li', null,
       h('span', { class: 'cap' },
         h('span', { class: 'cap-text' }, c.text),
-        h('span', { class: 'by sc' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, c.framed ? h('span', { class: 'framed-line' }, 'Framed.') : null,
-          own && c.bravos > 0 ? h('span', { class: 'bravo plain', 'aria-hidden': 'true' }, h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos)) : null)),
-      own ? null : Bravo(c)); }),
+        h('span', { class: 'by sc' }, h('span', { class: 'by-text' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, n > 0 ? ` · fooled ${n}` : '', c.framed ? h('span', { class: 'framed-line' }, ' Framed.') : null),
+          own ? (c.bravos > 0 ? h('span', { class: 'bravo plain', 'aria-hidden': 'true' }, h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos)) : null) : Bravo(c)))); }),
     h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }))) : null;
   const last = lastRound(g);
   const nd = nextDealerId(g);
@@ -1024,6 +1149,57 @@ function framedFor(e, w) {
 }
 // Nobody voted at all: no Caption of the Night, but every frame still hangs (the Gallery took them when they were framed)
 const noVotesLine = (n) => `No votes. ${n === 2 ? 'Both' : 'All ' + (['', '', '', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] || n)} hang in the Gallery.`;
+// The ending's three screens (B33 / B30(a)): "The verdicts" (the winner, the standings folded into the verdict rows), the
+// framed step (one framed caption, or the Caption of the Night vote while it is open), and the last screen. The server still
+// counts four steps (0 standings · 1 verdicts · 2 framed/vote · 3 final): step 1 renders as step 0 and the host's phone moves
+// past it by itself, and once the vote closes at step 2 the phone shows the last screen and moves on by itself, so the
+// closed tally is never a screen (`autoAdvance`, below). The kind, not the step, keys the screen's fade.
+function endingKind(g) {
+  const e = g.ending || {}; const framed = e.framed || []; const step = g.step || 0;
+  if (step <= 1) return 'verdicts';
+  if (step === 2) return framed.length === 1 || (framed.length > 1 && e.voteOpen === true) ? 'framed' : 'final';
+  return 'final';
+}
+function autoAdvance(g) {
+  if (S.demo || !g || g.phase !== 'ending') return;
+  const step = g.step || 0; const e = g.ending || {}; const framed = e.framed || [];
+  const skip = step === 1 || (step === 2 && framed.length > 1 && e.voteOpen === false);
+  if (!skip) return;
+  const key = `${g.code}:${g.gameNo || 0}:${step}`;
+  if (S.autoKey === key) return;
+  const mover = g.dealerAway && g.moverId === S.you;
+  if (!(g.hostId === S.you || mover)) return;
+  S.autoKey = key;
+  send(mover ? { type: 'move_on' } : { type: 'next', from: `ending:${step}` });
+}
+// B28: four lines of plain text, house voice; only fakes are ever quoted
+function nightText(g) {
+  const e = g.ending || {};
+  const d = new Date(now());
+  const date = d.toLocaleString('en-US', { month: 'long', day: 'numeric' });
+  const standings = (e.standings || []).map((s) => `${nameOf(s.pid)} ${s.score}`).join(' · ');
+  const w = nightWinners(e)[0];
+  const lines = [`Closed Caption · ${date}`, standings];
+  if (w && w.caption) lines.push(`Caption of the Night: “${w.caption}” — ${w.author || 'Someone'}`);
+  lines.push(`${location.origin}/`);
+  return lines.join('\n');
+}
+// B27: share.js renders the print with its caption and credit to a PNG and opens the share sheet (copy-link fallback)
+async function shareFramedEntry(entry, opts, btn) {
+  let r = null;
+  try { r = await shareFramed(entry, opts); } catch (e) { r = null; }
+  if ((r === 'copied' || r === 'downloaded') && btn) { btn.textContent = r === 'copied' ? 'Link copied' : 'Saved'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
+}
+async function shareNightText(text, btn) {
+  let r = null;
+  try { r = await shareNight(text); } catch (e) { r = null; }
+  if (r === 'copied' && btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Share the night'; }, 2000); }
+}
+function ShareBtn(entry, opts) {
+  const b = TextBtn('Share', () => once('share:' + (entry.cartoonId || '') + entry.caption, () => shareFramedEntry(entry, opts, b)), { class: 'btn-text share' });
+  return b;
+}
+const fmtRating = (v) => v.rating.toLocaleString('en-US');
 function Ending(oldPrint) {
   const g = G(); const e = g.ending || {}; const step = g.step || 0;
   const hostMe = isHost();
@@ -1031,92 +1207,120 @@ function Ending(oldPrint) {
   const framed = e.framed || [];
   const voteOpen = framed.length > 1 && e.voteOpen === true;   // R7: the host's Next waits for the vote; counts show when it closes
   const winners = nightWinners(e);
-  const screen = h('main', { class: 'screen ending ' + (step === 3 ? 'fixed' : 'scrolls') });
-  const title = ['Final standings', 'The verdicts', framed.length > 1 ? 'Caption of the Night' : 'Framed tonight', 'Closed Caption'][step];
+  const kind = endingKind(g);
+  const last = kind === 'final';
+  // the picture is warm by the time the control is tapped (the share sheet needs the gesture)
+  for (const w of winners.slice(0, 2)) { try { prewarmShare(framedFor(e, w)); } catch (er) { /* a picture that will not warm still shares */ } }
+  const screen = h('main', { class: 'screen ending ' + (last ? 'fixed' : 'scrolls') });
+  const title = kind === 'verdicts' ? 'The verdicts' : kind === 'framed' ? (framed.length > 1 ? 'Caption of the Night' : 'Framed tonight') : 'Closed Caption';
   screen.appendChild(h('header', { class: 'head' }, h('span', { style: 'width:44px' }), h('span', { class: 'wordmark' }, title), h('span', { style: 'width:44px' })));
-  const body = h('div', { class: 'body' + (step === 0 || step === 3 ? ' centered' : '') });
+  const body = h('div', { class: 'body' + (last ? ' centered' : '') });
   screen.appendChild(body);
 
-  if (step === 0) {
+  if (kind === 'verdicts') {
+    // B33: the winner line, then one row per player — name with "30 points · 12 fooled" beneath, rating and delta on the right,
+    // the verdict line under — winner first, then by finish. B32(b): the winner's best fake, quoted, under the winner line.
     const w = (e.winnerIds || []).map(nameOf);
-    body.appendChild(h('div', { class: 'winner' },
+    const winnerBlock = h('div', { class: 'winner' },
       h('p', { class: 'nm' }, w.length > 1 ? `${listNames(w)} share it.` : `${w[0] || ''} wins.`),
-      h('p', { class: 'sub' }, g.round > 1 ? `${g.round} rounds.` : '')));
-    body.appendChild(h('table', { class: 'table num' },
-      h('thead', null, h('tr', null, h('th', null, ''), h('th', { class: 'r' }, 'Points'), h('th', { class: 'r' }, 'Fooled'))),
-      h('tbody', null, (e.standings || []).map((s) => h('tr', { class: (e.winnerIds || []).includes(s.pid) ? 'win' : '' },
-        h('td', null, h('span', { class: 'name' }, Chip(s.pid), nameOf(s.pid))),
-        h('td', { class: 'r' }, s.score), h('td', { class: 'r muted' }, s.fooled))))));
-  } else if (step === 1) {
-    body.appendChild(h('ul', { class: 'verdicts' }, (e.verdicts || []).map((v) => h('li', null,
-      h('div', { class: 'row' },
-        // The chip in its own cell, the name as text, so name and rating share a baseline (REVIEW2_DESIGN 22)
-        h('span', { class: 'name' }, h('span', { class: 'chipcell' }, Chip(v.pid)), nameOf(v.pid)),
-        h('span', { class: 'rating num' }, h('b', null, v.rating.toLocaleString('en-US')), v.title ? ` · ${v.title} ` : ' ', h('span', { class: 'delta' + (v.delta > 0 ? ' up' : '') }, v.delta > 0 ? `+${v.delta}` : String(v.delta)))),
-      h('p', { class: 'vline' }, v.line),
-      v.extra ? h('p', { class: 'note' }, v.extra) : null))));
-  } else if (step === 2) {
-    if (framed.length === 0) body.appendChild(h('p', { class: 'empty' }, 'Nothing beat the real one tonight.'));
-    else if (framed.length === 1) body.appendChild(FramedCard(framed[0], null));
+      h('p', { class: 'sub' }, g.round > 1 ? `${g.round} rounds.` : ''));
+    const best = bestFake(e, (e.winnerIds || [])[0]);
+    if (best && best.caption) winnerBlock.appendChild(h('p', { class: 'best' }, h('span', { class: 'caption' }, `“${best.caption}”`), h('span', { class: 'sc credit' }, `fooled ${numWord(best.fooled)}`)));
+    body.appendChild(winnerBlock);
+    const standings = e.standings || [];
+    const order = standings.length ? standings.map((s) => s.pid) : (e.verdicts || []).map((v) => v.pid);
+    const vOf = (pid) => (e.verdicts || []).find((v) => v.pid === pid);
+    const sOf = (pid) => standings.find((s) => s.pid === pid);
+    body.appendChild(h('ul', { class: 'verdicts' }, order.map((pid) => {
+      const v = vOf(pid); const st = sOf(pid);
+      const you = pid === S.you;   // D10: the reader's own row is marked, as on the scores
+      const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${st.fooled} fooled` : '';
+      return h('li', { class: you ? 'you' : '' },
+        h('div', { class: 'row' },
+          h('span', { class: 'name' }, h('span', { class: 'chipcell' }, Chip(pid)), nameOf(pid)),
+          v ? h('span', { class: 'rating num' }, h('b', null, fmtRating(v)), v.provisional ? ' · provisional ' : v.title ? ` · ${v.title} ` : ' ', h('span', { class: 'delta' + (v.delta > 0 ? ' up' : '') }, v.delta > 0 ? `+${v.delta}` : String(v.delta))) : null),
+        tally ? h('p', { class: 'tally num' }, tally) : null,
+        v ? h('p', { class: 'vline' }, v.line) : null,
+        v && v.extra ? h('p', { class: 'note' }, v.extra) : null);
+    })));
+  } else if (kind === 'framed') {
+    if (framed.length === 1) body.appendChild(FramedCard(framed[0], null, null, { share: true }));
     else {
-      const closed = !voteOpen;
-      const wonKeys = winners.map((w) => `${w.cartoonId}|${w.caption}`);
-      // C14: the server says who has voted (`players[].voted`, or `ending.waitingOn`); the line names who is left
-      // REVIEW5_DESIGN M2: the line never waits for the reader — the others are named; when only you are left, it says so
+      // The vote, while it is open (B30(a): it closes into the last screen; there is no closed tally)
       const pendingIds = Array.isArray(e.waitingOn) ? e.waitingOn
         : g.players.filter((p) => !p.gone && !p.sittingOut && p.connected !== false && p.voted === false).map((p) => p.id);
       const meLeft = pendingIds.includes(S.you);
       const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
-      // C15: the masthead already says Caption of the Night; the closed line is the name alone ("Lee." / "Shared.")
-      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' },
-        closed ? (winners.length > 1 ? 'Shared.' : winners.length ? `${winners[0].author || 'Someone'}.` : noVotesLine(framed.length)) : 'Pick one. Not your own.'));
+      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' }, 'Pick one. Not your own.'));
       body.appendChild(h('ul', { class: 'vote-list' }, framed.map((f) => {
         const own = f.authorId === S.you;
-        const won = closed && wonKeys.includes(`${f.cartoonId}|${f.caption}`);
         const src = imageUrl(f.image || `card_${f.cartoonId}.jpg`);
-        return h('li', { class: won ? 'won' : '' }, h('button', { class: own ? 'own' : null, 'aria-pressed': String(!!f.myVote && !closed), disabled: own || closed, 'aria-label': own ? 'Your caption' : `Vote for ${poss(f.author || 'Someone')} caption`,
+        return h('li', null, h('button', { class: own ? 'own' : null, 'aria-pressed': String(!!f.myVote), disabled: own, 'aria-label': own ? 'Your caption' : `Vote for ${poss(f.author || 'Someone')} caption`,
           onclick: () => once('vote', () => { framed.forEach((x) => { x.myVote = false; }); f.myVote = true; send({ type: 'finale_vote', cartoonId: f.cartoonId, caption: f.caption }); render(); }) },
         h('span', { class: 'print poster' }, h('img', { src, alt: 'Cartoon' })),
         h('span', { class: 'caption' }, f.caption),
-        h('span', { class: 'by' }, own ? 'yours' : (f.author || 'Someone'), closed && f.votes != null ? h('span', { class: 'votes num' }, ` · ${f.votes}`) : null)));
+        h('span', { class: 'by' }, own ? 'yours' : (f.author || 'Someone'))));
       })));
-      if (voteOpen) body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
+      body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
     }
   } else {
-    if (winners.length === 1) body.appendChild(FramedCard(framedFor(e, winners[0]), 'Caption of the Night'));
-    else if (winners.length > 1) {
-      body.appendChild(h('p', { class: 'sc accent', style: 'text-align:center;margin-bottom:10px' }, 'Caption of the Night · Shared'));
-      body.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden' }, winners.map((w) => FramedCard(framedFor(e, w), null, 'small'))));
+    const cast = framed.reduce((a, f) => a + (f.votes || 0), 0);
+    if (winners.length === 1) {
+      // B30(a): the tally rides on the by-line, winner only — "Dana · 3 of 4 votes"; a single frame (B31) was never voted on
+      const f = framedFor(e, winners[0]);
+      const by = framed.length > 1 && cast > 0 ? `${f.author || 'Someone'} · ${f.votes != null ? f.votes : cast} of ${cast} ${cast === 1 ? 'vote' : 'votes'}` : null;
+      body.appendChild(FramedCard(f, 'Caption of the Night', null, { share: true, by }));
+    } else if (winners.length > 1) {
+      const each = winners.map((w) => framedFor(e, w)); const n = each[0].votes;
+      body.appendChild(h('p', { class: 'sc accent', style: 'text-align:center;margin-bottom:4px' }, 'Caption of the Night · Shared'));
+      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:10px' }, `${listNames(each.map((f) => f.author || 'Someone'))}${n ? ` · ${n} each` : ''}`));
+      body.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden' }, each.map((f) => FramedCard(f, null, 'small', { share: true }))));
     } else {
       const w = (e.winnerIds || []).map(nameOf);
       body.appendChild(h('p', { class: 'headline', style: 'text-align:center' }, w.length > 1 ? `${listNames(w)} shared it.` : `${w[0] || 'Someone'} took it.`));
+      if (framed.length > 1) body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-top:10px' }, noVotesLine(framed.length)));
     }
   }
 
   const foot = h('div', { class: 'foot' });
-  if (step < 3) {
-    if (hostMe) foot.appendChild(StepBtn(g, 'Next', next, { disabled: step === 2 && voteOpen }));
+  if (!last) {
+    const waits = kind === 'framed' && voteOpen;
+    if (hostMe) foot.appendChild(StepBtn(g, 'Next', next, { disabled: waits }));
     else if (g.dealerAway && g.moverId === S.you) {
       // REVIEW4_ENG S1: the host's phone has been off DEALER_AWAY_MS in the ending; this phone may move the table on
-      // (step 2 still waits for the vote to close on its own clock, so the button waits with it)
-      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on' })), step === 2 && voteOpen ? { disabled: true } : {}));
-    } else if (!(step === 2 && voteOpen)) foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));   // M2: the vote line already says what the table waits on
+      // (the vote step still waits for the vote to close on its own clock, so the button waits with it)
+      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on' })), waits ? { disabled: true } : {}));
+    } else if (!waits) foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));   // M2: the vote line already says what the table waits on
   } else {
     if (hostMe) foot.appendChild(Primary('Play again', () => once('play_again', () => send({ type: 'play_again' }))));
-    else foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)} to deal again.`));
+    else foot.appendChild(Line(`${nameOf(g.hostId)} has the deck.`));   // B35(a)
     foot.appendChild(Secondary('Done', () => { net.leaveRoom(); S.view = null; go('home'); }));
+    // B28: the night, pasteable, and the Gallery (the framed line pointed to it with no way there)
+    const sn = TextBtn('Share the night', () => once('share:night', () => shareNightText(nightText(g), sn)));
+    foot.appendChild(h('div', { class: 'links sc text-row' }, sn, h('span', { class: 'sep' }, '·'),
+      h('a', { class: 'btn-text', href: '#/gallery', onclick: (ev) => { ev.preventDefault(); go('gallery'); } }, 'The Gallery')));
   }
   screen.appendChild(foot);
   return screen;
 }
-function FramedCard(f, label, size) {
+// B32(b): the winner's fake that collected the most chips tonight — from `ending.best[pid]` or `standings[].best`
+// (`{ caption, fooled }`) when the engine sends it; nothing when it does not.
+function bestFake(e, pid) {
+  if (!pid) return null;
+  if (e.best && e.best[pid]) return e.best[pid];
+  const s = (e.standings || []).find((x) => x.pid === pid);
+  return s && s.best && s.best.fooled > 0 ? s.best : null;
+}
+const numWord = (n) => ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
+function FramedCard(f, label, size, opts = {}) {
   const img = h('img', { src: imageUrl(f.image || `card_${f.cartoonId}.jpg`), alt: 'Cartoon' });
   const print = h('figure', { class: 'print poster accent', role: 'button', tabindex: '0', onclick: () => openZoom(imageUrl(f.image || `card_${f.cartoonId}.jpg`)) }, img);
   return h('div', { class: 'framed-card' + (size ? ' ' + size : '') },
     label ? h('p', { class: 'sc', style: 'color:var(--accent);margin-bottom:10px' }, label) : null,
     print,
     h('p', { class: 'caption' }, f.caption),
-    h('p', { class: 'by' }, f.author || 'Someone'));
+    // B27: the by-line carries the Share control, so Play again / Done stay in view on a short phone
+    h('p', { class: 'by' + (opts.share ? ' with-share' : '') }, h('span', null, opts.by || f.author || 'Someone'), opts.share ? ShareBtn(f, { label }) : null));
 }
 
 // ---------- network wiring ----------
@@ -1140,15 +1344,18 @@ function wire() {
       S.returning = null;
     }
     if (S.route !== 'gallery') S.route = 'game';
+    autoAdvance(m.game);
     render();
   });
   net.on('error', (m) => {
-    S.busy = false; S.error = m.message || 'Something went wrong.'; S.errorAt = now(); S.errorSticky = false;
+    S.busy = false; S.error = m.message || 'That didn’t take. Try again.'; S.errorAt = now(); S.errorSticky = false;
     if (S.view && S.serverView) S.view = JSON.parse(S.serverView);   // undo any optimistic tap the server refused
     if (S.returning) { S.returning = null; clearTimeout(S.returnTimer); net.disconnect(); }   // the room is gone: stay home, quietly
     else if (S.route === 'game' && !S.view) S.route = 'join';
+    if (S.route === 'join' && m.reason === 'no_room') S.codeTyped = true;   // the greeted table is gone: the code field comes back
     render();
   });
+  net.on('ack', (m) => { if (m && m.text && S.captionCid && m.cid === S.captionCid) { S.sentDraft = m.text; if (S.route === 'game') render(); } });
   net.on('kicked', () => { S.view = null; S.error = 'The host removed you from the table.'; go('join'); });
   net.on('caption_check', (m) => { S.typo = m; render(); });
   net.on('gallery', () => { if (S.route === 'gallery') render(); });
@@ -1187,6 +1394,8 @@ export function boot() {
       if (params.get('draft')) S.draft = params.get('draft');
       if (params.get('error')) { S.error = params.get('error'); S.errorAt = f.now; }
       if (params.get('staged')) { S.staged = params.get('staged').split(','); S.stagedKey = `${f.game.code}:${f.game.round}:${f.game.phase}`; }
+      if (params.get('steal')) S.stealStage = { key: `${f.game.code}:${f.game.round}:steal`, chipId: params.get('steal') };
+      if (params.get('typo')) S.typo = { typos: params.get('typo').split(',').map((t) => { const [from, to] = t.split(':'); return { from, to }; }) };
       render();
     });
     return;

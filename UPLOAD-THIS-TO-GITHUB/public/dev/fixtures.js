@@ -125,8 +125,24 @@ export const fixtures = {
     players: [player(P.nick), player(Object.assign({}, P.sam, { displayName: 'Sam B.' })), player(Object.assign({}, P.dana, { id: 'p_sam2', name: 'Sam', displayName: 'Sam 2' })), player(P.lee)],
   })),
   lobby_guest: youDana(base({
-    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick',
+    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', estimateMin: 30,
     players: [player(P.nick), player(P.sam)],
+  })),
+  // Six seats, the server's default moved to Once around (B14), the honest estimate; Start must be in view at 390×844 (D4)
+  lobby_six: youNick(base({
+    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', estimateMin: 30, settings: { timer: 120, length: 'once', deck: 'standard' },
+    players: [player(P.nick), player(P.sam), player(P.dana), player(P.lee), player(P.mia), player({ id: 'p_omar', name: 'Omar', color: 5 })],
+  })),
+  // After Play again (B16): the lobby remembers the game just played
+  lobby_again: youNick(base({
+    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', gameNo: 2, estimateMin: 20, settings: { timer: 60, length: 'once', deck: 'standard' },
+    lastGame: { winnerNames: ['Nick'], nightWinner: { author: 'Dana', caption: 'We lost the dog to a rival show.' } },
+    players: [player(P.nick), player(P.sam), player(P.dana)],
+  })),
+  lobby_again_guest: youSam(base({
+    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', gameNo: 2, estimateMin: 20, settings: { timer: 60, length: 'once', deck: 'standard' },
+    lastGame: { winnerNames: ['Nick', 'Dana'], nightWinner: null },
+    players: [player(P.nick), player(P.sam), player(P.dana)],
   })),
 
   // ---- write ----
@@ -142,6 +158,11 @@ export const fixtures = {
     phase: 'write', timerEnd: T0 + 71000,
     players: SEATS({ sam: { wrote: true } }),
   })), { params: 'draft=' + encodeURIComponent('He said the proof would be short') + '&error=' + encodeURIComponent('Someone already wrote that one. Try another.') }),
+  // B24: "Fix the spelling?" with the caption still in view, the doubted word underlined
+  write_typo: Object.assign(youNick(base({
+    phase: 'write', timerEnd: T0 + 61000,
+    players: SEATS({ sam: { wrote: true } }),
+  })), { params: 'draft=' + encodeURIComponent('He said teh proof would be short') + '&typo=' + encodeURIComponent('teh:the') }),
   write_sitting_out: youDana(base({
     phase: 'write', timerEnd: T0 + 71000,
     players: SEATS({ dana: { sittingOut: true } }),
@@ -198,12 +219,19 @@ export const fixtures = {
     phase: 'steal', captions: roundCaptions('drop').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
     myBet: { placed: true, chips: ['k1', 'k6'] },
   })),
-  steal_other: youNick(base({ phase: 'steal', captions: roundCaptions('drop'), myBet: { placed: true, chips: ['k4'] } })),
+  steal_other: youNick(base({ phase: 'steal', captions: roundCaptions('drop'), myBet: { placed: true, chips: ['k4'] },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }) })),
   stolen: youNick(base({
     phase: 'stolen', phaseAt: T0 - 200, captions: roundCaptions('stolen'),
     stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
     myBet: { placed: true, chips: ['k4'] },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }),
   })),
+  // B6: the dealer has staged Dana's chip on D; the button commits
+  steal_staged: Object.assign(youSam(base({
+    phase: 'steal', captions: roundCaptions('drop').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
+    myBet: { placed: true, chips: ['k1', 'k6'] },
+  })), { params: 'steal=ch_3' }),
   stolen_dealer: youSam(base({
     phase: 'stolen', phaseAt: T0 - 2600, captions: roundCaptions('stolen').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
     stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
@@ -217,6 +245,8 @@ export const fixtures = {
   flip: youNick(base({
     phase: 'flip', flipped: true, phaseAt: T0 - 100, captions: roundCaptions('flip'),
     stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
+    myBet: { placed: true, chips: ['k4'] },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }),
   })),
 
   // ---- late ----
@@ -279,6 +309,18 @@ export const fixtures = {
     })(),
   })),
 
+  // B1: the real caption was the Closed Caption — "The real caption. The Closed Caption." and the line in the strip
+  reveal_real_fd: youNick(base({
+    phase: 'reveal', step: 1, flipped: true, phaseAt: T0 - 500,
+    captions: (() => {
+      const l = roundCaptions('reveal');
+      for (const c of l) { c.revealed = true; c.real = false; }
+      l[0].authorId = 'p_dana'; l[2].authorId = 'p_nick'; l[3].authorId = 'p_sam'; l[4].authorId = 'p_mia'; l[5].authorId = 'p_lee';
+      Object.assign(l[1], { authorId: 'real', real: true, revealed: true, wasFaceDown: true,
+        points: [{ pid: 'p_lee', pts: 10, why: 'blind_fd' }] });
+      return l;
+    })(),
+  })),
   reveal_real_also: youNick(base({
     phase: 'reveal', step: 3, flipped: true,
     captions: (() => {
@@ -327,49 +369,56 @@ export const fixtures = {
     captions: scoresCaptions().filter((c) => ['k1', 'k2', 'k3', 'k4', 'k5'].includes(c.key)).map((c) => (c.key === 'k2' ? Object.assign({}, c, { authorId: 'p_lee' }) : c)),
   })),
 
-  // ---- ending ----
+  // ---- ending (three screens: the verdicts · the framed step / the vote · the last screen) ----
   ...(() => {
     const ending = {
       winnerIds: ['p_dana'],
       standings: [
-        { pid: 'p_dana', score: 31, fooled: 6 }, { pid: 'p_nick', score: 27, fooled: 5 },
-        { pid: 'p_sam', score: 24, fooled: 4 }, { pid: 'p_mia', score: 18, fooled: 2 }, { pid: 'p_lee', score: 12, fooled: 1 },
+        { pid: 'p_dana', score: 31, fooled: 6, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4 } }, { pid: 'p_nick', score: 27, fooled: 5, finish: 2 },
+        { pid: 'p_sam', score: 24, fooled: 4, finish: 3 }, { pid: 'p_mia', score: 18, fooled: 2, finish: 4 }, { pid: 'p_lee', score: 12, fooled: 1, finish: 5 },
       ],
       verdicts: [
-        { pid: 'p_dana', rating: 1412, delta: 24, title: 'Candidate', line: 'Dana is wasted on this table.' },
-        { pid: 'p_nick', rating: 1312, delta: 6, title: null, line: 'Nick? Meh.' },
-        { pid: 'p_sam', rating: 1288, delta: -4, title: null, line: 'Sam peaked in round two.' },
-        { pid: 'p_mia', rating: 1190, delta: -11, title: null, line: 'Mia bet with her heart.' },
-        { pid: 'p_lee', rating: 1104, delta: -15, title: null, line: 'Lee was there.' },
+        { pid: 'p_dana', rating: 1412, delta: 24, title: 'Candidate', line: 'Dana is wasted on this table.', provisional: false },
+        { pid: 'p_nick', rating: 1312, delta: 6, title: null, line: 'Nick? Meh.', provisional: false },
+        { pid: 'p_sam', rating: 1288, delta: -4, title: null, line: 'Sam peaked in round two.', provisional: false },
+        { pid: 'p_mia', rating: 1190, delta: -11, title: null, line: 'Mia bet with her heart.', provisional: false },
+        { pid: 'p_lee', rating: 1104, delta: -15, title: null, line: 'Lee was there.', provisional: true },
       ],
       framed: [
-        { cartoonId: 878, image: 'card_878.jpg', caption: 'Nobody told him the Nobel was a banquet.', authorId: 'p_sam', author: 'Sam', votes: 2, myVote: false },
-        { cartoonId: 565, image: 'card_565.jpg', caption: 'We lost the dog to a rival show.', authorId: 'p_dana', author: 'Dana', votes: 1, myVote: true },
+        { cartoonId: 878, image: 'card_878.jpg', caption: 'Nobody told him the Nobel was a banquet.', authorId: 'p_sam', author: 'Sam', votes: 2, myVote: false, table: ['Nick', 'Dana', 'Lee', 'Mia'], at: T0 - 1800000 },
+        { cartoonId: 565, image: 'card_565.jpg', caption: 'We lost the dog to a rival show.', authorId: 'p_dana', author: 'Dana', votes: 1, myVote: true, table: ['Nick', 'Sam', 'Lee', 'Mia'], at: T0 - 600000 },
       ],
-      nightWinner: null,
+      nightWinner: null, nightWinners: [],
     };
+    const one = [ending.framed[0]];
+    const win = (f) => ({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table, at: f.at });
     const g = (step, extra = {}) => youNick(base(Object.assign({
-      phase: 'ending', step, cartoon: null, round: 10, lap: 2, laps: 2,
+      phase: 'ending', step, cartoon: null, round: 10, lap: 2, laps: 2, gameNo: 1,
       players: SEATS({ nick: { score: 27, fooled: 5 }, sam: { score: 24, fooled: 4 }, dana: { score: 31, fooled: 6 }, lee: { score: 12, fooled: 1 }, mia: { score: 18, fooled: 2 } }),
       ending,
     }, extra)));
     return {
-      ending_0: g(0),
-      ending_1: g(1),
-      ending_2: g(2),
-      ending_2_one: g(2, { ending: Object.assign({}, ending, { framed: [ending.framed[0]] }) }),
-      ending_2_open: g(2, { ending: Object.assign({}, ending, { voteOpen: true, framed: ending.framed.map((f) => Object.assign({}, f, { votes: undefined })) }),
+      // Screen 1: the verdicts, with the standings folded in (B33) and the winner's best fake (B32b)
+      ending_verdicts: g(0),
+      ending_verdicts_guest: Object.assign({}, g(0), { you: 'p_lee' }),
+      ending_verdicts_shared: g(0, { ending: Object.assign({}, ending, { winnerIds: ['p_dana', 'p_nick'] }) }),
+      // Screen 2: the vote while it is open (B30a: there is no closed state) — or the one framed caption (B31)
+      ending_vote_open: g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 31000, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0 })) }),
         players: SEATS({ nick: { voted: true }, sam: { voted: false }, dana: { voted: false }, lee: { voted: true }, mia: { voted: true } }) }),
-      ending_2_closed: g(2, { ending: Object.assign({}, ending, { voteOpen: false, nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }] }) }),
-      ending_2_shared: g(2, { ending: Object.assign({}, ending, { voteOpen: false, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 2 })), nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }, { cartoonId: 565, caption: 'We lost the dog to a rival show.', author: 'Dana' }] }) }),
-      // nobody voted at all (REVIEW4): the line names both frames hanging in the Gallery
-      ending_2_novotes: g(2, { ending: Object.assign({}, ending, { voteOpen: false, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0, myVote: false })), nightWinners: [] }) }),
-      // the host's phone has been off DEALER_AWAY_MS at step 1 (REVIEW4_ENG S1): Sam's phone shows "Move on without Nick"
-      ending_1_host_away: Object.assign({}, g(1, { dealerAway: true, moverId: 'p_sam', message: { text: 'Nick’s phone has gone quiet.', at: T0 - 1000 } }), { you: 'p_sam' }),
-      ending_3: g(3, { ending: Object.assign({}, ending, { nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }] }) }),
-      ending_3_guest: Object.assign({}, g(3, { ending: Object.assign({}, ending, { nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }] }) }), { you: 'p_dana' }),
-      ending_3_shared: g(3, { ending: Object.assign({}, ending, { nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }, { cartoonId: 565, caption: 'We lost the dog to a rival show.', author: 'Dana' }] }) }),
-      ending_3_none: g(3, { ending: Object.assign({}, ending, { framed: [], nightWinners: [] }) }),
+      ending_vote_last: Object.assign({}, g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 9000, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0, myVote: false })) }),
+        players: SEATS({ nick: { voted: true }, sam: { voted: true }, dana: { voted: true }, lee: { voted: false }, mia: { voted: true } }) }), { you: 'p_lee' }),
+      ending_framed_one: g(2, { ending: Object.assign({}, ending, { framed: one, nightWinners: [win(one[0])], nightWinner: win(one[0]) }) }),
+      // The vote just closed at step 2: the phone already shows the last screen while the host's phone moves on (B30a)
+      ending_vote_closed: g(2, { ending: Object.assign({}, ending, { voteOpen: false, nightWinners: [win(ending.framed[0])], nightWinner: win(ending.framed[0]) }) }),
+      // Screen 3: the Caption of the Night with its tally, shared, a single frame (B31), none, and the no-votes case
+      ending_night: g(3, { ending: Object.assign({}, ending, { nightWinners: [win(ending.framed[0])], nightWinner: win(ending.framed[0]) }) }),
+      ending_night_guest: Object.assign({}, g(3, { ending: Object.assign({}, ending, { nightWinners: [win(ending.framed[0])], nightWinner: win(ending.framed[0]) }) }), { you: 'p_dana' }),
+      ending_night_shared: g(3, { ending: Object.assign({}, ending, { framed: ending.framed.map((f) => Object.assign({}, f, { votes: 2 })), nightWinners: ending.framed.map(win), nightWinner: win(ending.framed[0]) }) }),
+      ending_night_single: g(3, { ending: Object.assign({}, ending, { framed: one.map((f) => Object.assign({}, f, { votes: 0 })), nightWinners: [win(one[0])], nightWinner: win(one[0]) }) }),
+      ending_night_none: g(3, { ending: Object.assign({}, ending, { framed: [], nightWinners: [], nightWinner: null }) }),
+      ending_night_novotes: g(3, { ending: Object.assign({}, ending, { framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0, myVote: false })), nightWinners: [], nightWinner: null }) }),
+      // the host's phone has been off DEALER_AWAY_MS on the first screen (REVIEW4_ENG S1): Sam's phone shows "Move on without Nick"
+      ending_host_away: Object.assign({}, g(0, { dealerAway: true, moverId: 'p_sam', message: { text: 'Nick’s phone has gone quiet.', at: T0 - 1000 } }), { you: 'p_sam' }),
     };
   })(),
 

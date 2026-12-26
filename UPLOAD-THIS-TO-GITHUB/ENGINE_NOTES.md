@@ -5,7 +5,7 @@
   `public/index.html`; `/healthz`, `/ping` (204), `/build.json`, `/status`, `/stats?k=<STATS_KEY>`.
 - Env: `RESTORE_KEY` (seals the room copies; warns and uses `dev` if unset), `DATA_DIR` (store.js Gallery + stats.js),
   `STATS_KEY`, `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
-- Tests: `npm test` = `node --test test/` (95 tests, ~8 s). `test/sim.js` is the pretend table with a fake clock; use it
+- Tests: `npm test` = `node --test test/` (109 tests, ~7 s). `test/sim.js` is the pretend table with a fake clock; use it
   for new engine tests. `test/rulings.test.js` holds the review-round-1 rulings (R1–R15, message lines, hygiene);
   `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/server.test.js` the socket/HTTP side (incl. S1, S2, S7,
   the mute hook).
@@ -41,7 +41,8 @@
 - Writing/betting end early when everyone awaited is in; a phone that is off is waited on the grace above, not the whole clock.
 - R14: when the writing clock ends with nobody on, the clock pauses (`timerPaused`) instead of redealing; the first `connect`
   restarts a full writing clock. An abandoned room therefore makes no changes and is dropped 60 min after its last phone.
-- `stolen` has no timer: it holds until the dealer taps Next (`from:'stolen'`). The client does the 2.5 s hold itself.
+- `stolen` has no timer: it holds until the dealer taps Next (`from:'stolen'`), which is the flip itself (panel B2); the engine
+  refuses that tap inside the 2.5 s hold ("Not yet."), the client keeps its own hold so nobody sees it.
 - `flip` is one phase with two halves: `flipped:false` = waiting for the dealer's tap; `flipped:true` = the 2.4 s turn-over
   beat, then `late` (or straight to `reveal` if nobody holds a chip). `phaseAt` marks the start of each beat.
 - After a restore the clocks are fresh (`freshClocks`): a full writing/betting clock, beats and the vote restart.
@@ -82,6 +83,34 @@
   `nightWinners` empty, `framed` intact). `npm test`: 97 pass.
 - Note for the deck engineer: card 113 is `detail: 1` since Dec 26 and out of every deck; the e2e's forced plain card is now
   120 (`qa/e2e.mjs` `PLAIN_CARD`).
+
+## Panel build (Dec 26, qa/PANEL_RESULT.md + qa/BALLOT.md) — what the engine/server did
+- Contract: PROTOCOL.md Decisions, "Panel build (Dec 26)". Tests: `test/panel.test.js` (engine) and the B12(b)/D5 test at the
+  end of `test/server.test.js`. `npm test`: 109 pass.
+- B1 `flipIt` is silent; `captions[].wasFaceDown` (view-only, derived: `faceDown && revealed && real`).
+- B2 `dealerStep` case `stolen` → `flipIt` (refuses with "Not yet." inside `HOLD_STOLEN_MS` unless `auto`, i.e. `move_on`).
+  `test/sim.js` `next('stolen')` waits the hold out itself. The unflipped `flip` phase exists only after `afterDrop` with
+  nothing to steal.
+- B3 `startReveal` sorts fakes by chips ascending, ties by list index (the shuffle), real last.
+- B7 `betsMsFor(n)` (exported) = min(50 s, 30 s + 5 s × (n − 5)); `openBetting` and `freshClocks` use it; view `betsMs`.
+- B9(a) `captions[].fooled` (view-only, chips on a revealed fake).
+- B14 `defaultLength` runs in `settle` while in the lobby, at `start` and after `play_again`: ≥ 6 seated and untouched →
+  `once` (`lengthAuto`), back to `twice` under 6 only when the engine set it. `lengthChosen` is set by a host `settings
+  { length }` and by `createGame({ settings: { length } })` (so the sims keep their explicit lengths). `estimateMin` in the
+  view (lobby only), ballot formula, `to20` = 6 rounds as the client used.
+- B16 `game.lastGame` set in `playAgain` (settling an open vote first), cleared at `start`; view `lastGame` lobby-only.
+- B29 `framedTonight[].table` (other seated display names at framing time); on `ending.framed[]`, `nightWinners[]`,
+  `lastGame.nightWinner`; `store.js` keeps `table` (≤ 8 names) and the `gallery` message carries `table` + `at`.
+- B31 `resolveNight` treats one framed caption as the winner; called from `endGame` too, so `nightWinners` is set from
+  step 0. `voteOpen` still needs ≥ 2; `finale_vote` with one framed stays refused.
+- B12(b)/D5 `pageFor(req, code)` in server.js: absolute og:image/og:url/twitter:card from `originOf(req)`
+  (`X-Forwarded-Proto`, `X-Forwarded-Host` else `Host`, sanitised); per-room og:title/description on `/g/:code`;
+  `__CC_ROOM__` replaced (index.html's own script) or `window.CC_ROOM` injected before the first script. Host names are
+  attribute-escaped; the JSON escapes `<`.
+- D12 `verdicts[].provisional` from `rating.settle`'s rows.
+- B32(b) `game.best[pid]` = { caption, fooled, cartoonId, round } updated at each fake's reveal step (`>=` so a tie goes to the
+  later round), reset at `start`/`play_again`; `ending.standings[].best` (null when the player never had a fake revealed).
+- Not changed: cards.json, deck.js (no item needed a field).
 
 ## Open doubts
 1. Timer restart on a skip: the brief does not say; the clock restarts with the new cartoon (feels right, easy to change).

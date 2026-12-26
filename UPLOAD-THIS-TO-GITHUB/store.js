@@ -49,6 +49,7 @@ function createDeck(FILE = null, quiet = true) {
       image: str(e.image, 100),
       caption,
       author: str(e.author, 40),
+      table: Array.isArray(e.table) ? e.table.slice(0, 8).map(n => str(n, 40)).filter(Boolean) : [],   // B29: the other players at the table when it was framed (display names)
       flaggers: Array.isArray(e.flaggers) ? e.flaggers.slice(0, 8).map(n => str(n, 40)) : [],
       flags: Number.isInteger(Number(e.flags)) && Number(e.flags) >= 0 ? Number(e.flags) : 0,
       month: typeof e.month === 'string' && e.month ? e.month.slice(0, 40) : MONTH(at),
@@ -110,7 +111,7 @@ function createDeck(FILE = null, quiet = true) {
     return copy(e);
   }
 
-  const copy = (e) => ({ ...e, flaggers: [...e.flaggers] });
+  const copy = (e) => ({ ...e, flaggers: [...e.flaggers], table: [...(e.table || [])] });
   const all = () => entries.slice().reverse().map(copy);                                // newest first
   const recent = (n) => entries.slice(-n).reverse().map(copy);                          // the n newest
   const byCartoon = (cartoonId) => entries.filter(e => e.cartoonId === Number(cartoonId)).reverse().map(copy);

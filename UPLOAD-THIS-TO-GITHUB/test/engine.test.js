@@ -456,9 +456,8 @@ test('dealer away: after 120 s the mover sees the button; move_on makes the deal
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.phase, 'stolen');
   assert.ok(t.g.stolen && t.g.chips.find(c => c.id === t.g.stolen.chipId).ownerId === nick);
-  t.do({ type: 'move_on', pid: sam });
+  t.do({ type: 'move_on', pid: sam });          // B2: the step after the steal is the flip itself
   assert.equal(t.g.phase, 'flip');
-  t.do({ type: 'move_on', pid: sam });
   assert.ok(t.g.flipped);
   assert.equal(t.view(sam).dealerAway, false);  // the beat runs on its own
   t.beat();
@@ -612,7 +611,7 @@ test('settings: host only, lobby only, valid values', () => {
   t.do({ type: 'settings', pid: t.host, timer: 0 });
   t.do({ type: 'settings', pid: t.host, length: 'to20' });
   t.do({ type: 'settings', pid: t.host, deck: 'family' });
-  assert.deepEqual(t.view(t.host).settings, { timer: 0, length: 'to20', deck: 'family' });
+  assert.deepEqual(t.view(t.host).settings, { timer: 0, length: 'to20', deck: 'family', lengthChosen: true });
   t.start();
   t.do({ type: 'settings', pid: t.host, timer: 60 }, { expectError: true });
   assert.equal(t.view(t.host).laps, null);
@@ -629,9 +628,8 @@ test('nextDeadline: the beats and clocks', () => {
   assert.equal(E.nextDeadline(t.g, t.now), null);    // the steal has no clock
   t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id });
   assert.equal(E.nextDeadline(t.g, t.now), null);    // stolen holds for the dealer
-  t.next('stolen');
-  assert.equal(E.nextDeadline(t.g, t.now), null);
-  t.next('flip');
+  t.next('stolen');                                  // B2: the tap after the steal is the flip; the beat starts at once
+  assert.ok(t.g.flipped);
   assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.now + E.BEAT_FLIP_MS, action: { type: 'clock_end', which: 'beat' } });
   t.beat();
   assert.equal(t.g.phase, 'late');

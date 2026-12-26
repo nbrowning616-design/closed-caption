@@ -9,9 +9,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Closed Caption">
+<!-- The root page's card. On /g/CODE the server rewrites og:title, og:description, og:url and og:image per request
+     (B12) and sets window.CC_ROOM below; unfurlers need the absolute image URL (D5). -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Closed Caption">
 <meta property="og:title" content="Closed Caption">
-<meta property="og:description" content="Think you’re clever? Prove it.">
-<meta property="og:image" content="/og-image.png">
+<meta property="og:description" content="Think you’re clever? Prove it. Everyone sees the same cartoon; everyone writes a fake caption. Three to eight phones.">
+<meta property="og:url" content="https://closed-caption.onrender.com/">
+<meta property="og:image" content="https://closed-caption.onrender.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Closed Caption">
+<meta name="twitter:description" content="Think you’re clever? Prove it.">
+<meta name="twitter:image" content="https://closed-caption.onrender.com/og-image.png">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
@@ -21,6 +32,10 @@
 <!-- The server replaces __CC_BUILD__ with its build id on every response: scripts, styles and module imports are
      cache-busted together; /fonts, /images and /living are immutable. -->
 <script>window.CC_BUILD = window.CC_BUILD || '__CC_BUILD__';</script>
+<!-- The room a link arrived at (B12 b): the server replaces the CC_ROOM token (underscored, in the script below) on /g/CODE with
+     {"code":"TLTT","host":"Nick"} (host null when unknown) and with null everywhere else; untouched, the reference throws,
+     is caught, and room.js reads the code from the address instead. -->
+<script>try { window.CC_ROOM = __CC_ROOM__; } catch (e) { window.CC_ROOM = null; }</script>
 <script type="importmap">
 { "imports": {
   "/app.js": "/app.js?v=__CC_BUILD__",
@@ -29,6 +44,8 @@
   "/zoom.js": "/zoom.js?v=__CC_BUILD__",
   "/gallery.js": "/gallery.js?v=__CC_BUILD__",
   "/howto.js": "/howto.js?v=__CC_BUILD__",
+  "/share.js": "/share.js?v=__CC_BUILD__",
+  "/room.js": "/room.js?v=__CC_BUILD__",
   "/dev/fixtures.js": "/dev/fixtures.js?v=__CC_BUILD__"
 } }
 </script>

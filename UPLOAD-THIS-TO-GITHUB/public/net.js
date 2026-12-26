@@ -287,9 +287,15 @@ export function mergeGallery(entries) {
   let changed = false;
   for (const f of entries || []) {
     if (!f || f.cartoonId == null || !f.caption) continue;
-    if (gal.some((e) => e.cartoonId === f.cartoonId && norm(e.caption) === norm(f.caption))) continue;
+    const have = gal.find((e) => e.cartoonId === f.cartoonId && norm(e.caption) === norm(f.caption));
     const at = typeof f.at === 'number' ? f.at : serverNow();
-    gal.push({ cartoonId: f.cartoonId, image: f.image || `card_${f.cartoonId}.jpg`, caption: f.caption, author: f.author || 'Someone', month: f.month || monthName(new Date(at)), at });
+    const table = Array.isArray(f.table) ? f.table.filter((n) => typeof n === 'string' && n).slice(0, 8) : null;
+    if (have) {
+      // B29: an entry seen before gains the table (and the server's time) when they arrive later, from the server's store
+      if (table && table.length && !(Array.isArray(have.table) && have.table.length)) { have.table = table; if (typeof f.at === 'number') have.at = f.at; changed = true; }
+      continue;
+    }
+    gal.push({ cartoonId: f.cartoonId, image: f.image || `card_${f.cartoonId}.jpg`, caption: f.caption, author: f.author || 'Someone', month: f.month || monthName(new Date(at)), at, table: table || [] });
     changed = true;
   }
   if (changed) { gal.sort((a, b) => (b.at || 0) - (a.at || 0)); store.set('cc.gallery', gal.slice(0, 300)); }

@@ -199,7 +199,7 @@ test('R7: the vote closes after 45 s on its own (a tick, broadcast); a phone tha
   assert.equal(w.view(w.pid(0)).ending.voteOpen, false);
   w.next('ending:2', w.host);
   assert.equal(w.g.step, 3);
-  assert.deepEqual(w.g.ending.nightWinners, []);
+  assert.deepEqual(w.g.ending.nightWinners.map(x => x.caption), ['One.']);   // B31: the one framed caption is the Caption of the Night
 });
 
 /* ── R1: the Bravo window and the framing majority ── */
@@ -327,8 +327,19 @@ test('R13: the server lines fire at their moments, with COPY.md wording', () => 
   u.next('read');
   throughBets(u, (p) => [u.fakeKeyNotBy(p.id)]);
   if (u.g.phase === 'steal') { u.do({ type: 'steal', pid: u.dealer, chipId: u.g.chips.find(c => c.ownerId !== u.dealer).id }); u.next('stolen'); }
-  u.next('flip');
-  assert.equal(u.g.message.text, 'The Closed Caption was the real one.');
+  const lineBefore = u.g.message && u.g.message.text;
+  if (u.g.phase === 'flip') u.next('flip');
+  assert.ok(u.g.flipped);
+  assert.equal(u.g.message && u.g.message.text, lineBefore);          // B1: the flip is silent
+  u.beat();
+  if (u.g.phase === 'late') { for (const p of u.active()) if (E._.chipsLeft(u.g, p.id)) u.do({ type: 'pass', pid: p.id }); }
+  assert.equal(u.g.phase, 'reveal');
+  const realKey = u.realKey();
+  while (!u.captions().find(c => c.key === realKey).revealed) {
+    assert.equal(u.view(u.pid(0)).captions.find(c => c.key === realKey).wasFaceDown, false);
+    u.next(`reveal:${u.g.step}`);
+  }
+  assert.equal(u.view(u.pid(0)).captions.find(c => c.key === realKey).wasFaceDown, true);   // B1: the reveal names the Closed Caption as real
   // the deck recycling line, once
   const all = Deck.CARDS.map(c => c.id);
   const w = new Table({ n: 3, seed: 'recycle' });

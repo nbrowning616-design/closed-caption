@@ -56,7 +56,11 @@ class Table {
   keyOf(pred) { const c = this.game.captions.find(pred); assert.ok(c, 'no caption matches'); return c.key; }
   realKey() { return this.keyOf(c => c.authorId === 'real'); }
   fakeKeyNotBy(pid) { return this.keyOf(c => c.authorId !== 'real' && c.authorId !== pid); }
-  next(from, pid = this.dealer) { this.do({ type: 'next', pid, from }); }
+  // B2: the dealer's tap from `stolen` is refused inside the 2.5 s hold; the harness waits it out (the refusal has its own test)
+  next(from, pid = this.dealer) {
+    if (from === 'stolen' && this.game.phase === 'stolen' && this.now - this.game.phaseAt < E.HOLD_STOLEN_MS) this.now = this.game.phaseAt + E.HOLD_STOLEN_MS;
+    this.do({ type: 'next', pid, from });
+  }
   // dealer taps through the reveal into the scores phase
   revealAll() {
     while (this.game.phase === 'reveal') this.next(`reveal:${this.game.step}`);

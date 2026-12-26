@@ -21,6 +21,10 @@ const MIN_PLAYERS = 3, MAX_PLAYERS = 8, CHIPS = 2, CAPTION_MAX = 100, TARGET = 2
 const MAX_SEATS = MAX_PLAYERS * 2;                        // S8: seated + departed rows between round boundaries (gone seats are pruned at the next deal)
 const FACE_DOWN_REAL = 0.15;                             // the real caption is the Closed Caption in ~15% of rounds
 const BETS_MS = 30000, LATE_MS = 20000, MORE_MS = 20000;
+const BETS_MAX_MS = 50000, BETS_PER_CAPTION_MS = 5000, BETS_BASE_CAPTIONS = 5;   // B7: 30 s for up to five captions, +5 s each beyond, capped at 50 s
+const betsMsFor = (n) => Math.min(BETS_MAX_MS, BETS_MS + BETS_PER_CAPTION_MS * Math.max(0, (Number(n) || 0) - BETS_BASE_CAPTIONS));
+const BIG_TABLE = 6;                                     // B14: at six or more seated the lobby's default length is Once around
+const TO20_EST_ROUNDS = 6;                               // B14: the estimate's round count for First to 20 (what the client used)
 const BEAT_DROP_MS = 1500, BEAT_FLIP_MS = 2400, HOLD_STOLEN_MS = 2500;
 const AWAY_WAIT_MS = 12000;                              // a phone that's off is waited on this long in the betting, not a whole clock
 const AWAY_WAIT_WRITE_MS = 25000;                        // R14: longer during the writing (an iOS app switch is longer than 12 s)
@@ -118,6 +122,10 @@ function createGame(opts = {}) {
     revealOrder: [], revealPos: -1, roundScores: {},
     framedTonight: [], finaleVotes: {}, ending: null, ratingSnap: {},
     message: null, cids: [], recycleSaid: false,
+    lengthChosen: !!(opts.settings && opts.settings.length),    // B14: the host picked a length in this lobby (or the game was made with one); the six-or-more default never overrides it
+    lengthAuto: false,      // B14: the engine set Once around for a big table; it reverts if the table shrinks before Start
+    lastGame: null,         // B16: { winnerNames, nightWinner } after Play again, until Start
+    best: {},               // B32(b): pid → { caption, fooled, cartoonId, round }, each player's fake that fooled the most chips this game
     dealerAwayNow: false,   // kept on the game so the moment the dealer counts as away is a change (and is broadcast)
     error: null, changed: false,
   };
@@ -273,16 +281,18 @@ function changeSettings(game, a) {
   if (a.pid !== game.hostId) return fail(game, 'Only the host changes the settings.');
   if (game.phase !== 'lobby') return fail(game, 'Settings change in the lobby only.');
   if (a.timer !== undefined) { if (!TIMERS.includes(a.timer)) return fail(game, 'Not a timer setting.'); game.settings.timer = a.timer; }
-  if (a.length !== undefined) { if (typeof a.length !== 'string' || !Object.hasOwn(LENGTHS, a.length)) return fail(game, 'Not a length setting.'); game.settings.length = a.length; }
+  if (a.length !== undefined) { if (typeof a.length !== 'string' || !Object.hasOwn(LENGTHS, a.length)) return fail(game, 'Not a length setting.'); game.settings.length = a.length; game.lengthChosen = true; game.lengthAuto = false; }
   if (a.deck !== undefined) { if (!Deck.DECKS.includes(a.deck)) return fail(game, 'Not a deck setting.'); game.settings.deck = a.deck; }
 }
 function start(game, a, now) {
   if (a.pid !== game.hostId) return fail(game, 'Only the host starts the game.');
   if (game.phase !== 'lobby') return fail(game, 'The game has started.');
   if (game.players.filter(seated).length < MIN_PLAYERS) return fail(game, 'Closed Caption needs three players.');
+  defaultLength(game);
+  game.lastGame = null;
   game.gameNo++;
   game.round = 0; game.lap = 1; game.laps = LENGTHS[game.settings.length];
-  game.usedCardIds = []; game.cartoon = null; game.framedTonight = []; game.finaleVotes = {}; game.ending = null;
+  game.usedCardIds = []; game.cartoon = null; game.framedTonight = []; game.finaleVotes = {}; game.ending = null; game.best = {};
   for (const p of game.players) { p.score = 0; p.fooled = 0; p.fromRound = 0; }
   game.ratingSnap = Rating.snapshot(game.players.map(p => ({ id: p.id, name: p.name, ...(p.career || {}) })));
   game.dealerSeat = Math.max(0, game.players.findIndex(p => p.id === game.hostId));
@@ -297,6 +307,21 @@ function setPhase(game, phase, now, step = 0) {
 function plannedRounds(game) {
   const n = Math.max(MIN_PLAYERS, game.players.filter(seated).length);
   return game.laps ? game.laps * n : FULL_RATING_ROUNDS;
+}
+// B14: in the lobby, six or more seated → Once around by default; back to Twice under six. A host who chose is left alone.
+function defaultLength(game) {
+  if (game.phase !== 'lobby' || game.lengthChosen) return;
+  const n = game.players.filter(seated).length;
+  if (n >= BIG_TABLE && game.settings.length === 'twice') { game.settings.length = 'once'; game.lengthAuto = true; }
+  else if (n < BIG_TABLE && game.lengthAuto && game.settings.length === 'once') { game.settings.length = 'twice'; game.lengthAuto = false; }
+}
+// B14: the lobby's length estimate, in minutes: rounds × (timer + 1.5 min + 20 s × players), to the nearest 5, at least 5
+function estimateMin(game) {
+  const n = Math.max(MIN_PLAYERS, game.players.filter(seated).length);
+  const laps = LENGTHS[game.settings.length];
+  const rounds = laps ? laps * n : TO20_EST_ROUNDS;
+  const timer = game.settings.timer ? game.settings.timer / 60 : 2;
+  return Math.max(5, Math.round((rounds * (timer + 1.5 + n / 3)) / 5) * 5);
 }
 function deal(game, now, sameRound = false) {
   if (!sameRound) game.round++;
@@ -378,7 +403,7 @@ const ownCaption = (c, pid) => c.authorId === pid || (c.alsoBy || []).includes(p
 
 /* ── betting ── */
 function openBetting(game, now) {
-  game.clockEnd = now + BETS_MS; game.moreTimeUsed = false;
+  game.clockEnd = now + betsMsFor(game.captions.length); game.moreTimeUsed = false;   // B7
   setPhase(game, 'bets', now);
 }
 function bet(game, a, now) {
@@ -449,9 +474,7 @@ function takeChip(game, chipId, now) {
 /* ── the flip and the last chips ── */
 function flipIt(game, now) {
   game.flipped = true;
-  setPhase(game, 'flip', now);   // the turn-over beat; then the last chips
-  const down = game.captions.find(c => c.faceDown);
-  if (down && down.authorId === 'real') say(game, 'The Closed Caption was the real one.', now);
+  setPhase(game, 'flip', now);   // the turn-over beat; then the last chips. B1: silent — the reveal names the Closed Caption as real (`wasFaceDown`)
 }
 function afterFlip(game, now) {
   if (activePlayers(game).some(p => chipsLeft(game, p.id) > 0)) { game.clockEnd = now + LATE_MS; setPhase(game, 'late', now); }
@@ -462,7 +485,9 @@ function afterFlip(game, now) {
 function startReveal(game, now) {
   game.clockEnd = null;
   scoreRound(game);
-  const fakes = game.captions.filter(c => c.authorId !== 'real').map(c => c.key);
+  // B3: fakes by chips on them ascending (ties keep list order, the round's shuffle): the most-fooled fake lands right before the real one
+  const chipsOn = (c) => game.chips.filter(ch => ch.key === c.key).length;
+  const fakes = game.captions.map((c, i) => ({ c, i })).filter(x => x.c.authorId !== 'real').sort((a, b) => chipsOn(a.c) - chipsOn(b.c) || a.i - b.i).map(x => x.c.key);
   game.revealOrder = [...fakes, realCaption(game).key];
   game.revealPos = -1;
   revealNext(game, now);
@@ -497,7 +522,14 @@ function revealNext(game, now) {
   const c = captionByKey(game, game.revealOrder[game.revealPos]);
   c.revealed = true;
   for (const pt of c.points) { const p = player(game, pt.pid); if (p) { p.score += pt.pts; game.roundScores[pt.pid] = (game.roundScores[pt.pid] || 0) + pt.pts; } }
-  if (c.authorId !== 'real') { const w = player(game, c.authorId); if (w) w.fooled += game.chips.filter(ch => ch.key === c.key).length; }
+  if (c.authorId !== 'real') {
+    const w = player(game, c.authorId), n = game.chips.filter(ch => ch.key === c.key).length;
+    if (w) {
+      w.fooled += n;
+      const b = (game.best || (game.best = {}))[w.id];   // B32(b): the fake that fooled the most chips; a tie goes to the later round
+      if (!b || n >= b.fooled) game.best[w.id] = { caption: c.text, fooled: n, cartoonId: game.cartoon.id, round: game.round };
+    }
+  }
   else if (c.points.some(x => x.why === 'revenge')) say(game, `Nobody found it. ${firstName(player(game, game.dealerId))} takes four.`, now);
   checkFramed(game, c, now);
   setPhase(game, 'reveal', now, game.captions.indexOf(c));
@@ -530,7 +562,8 @@ function checkFramed(game, c, now) {
   if (!others.length || votes < majority(others.length)) return;
   c.framed = true;
   const w = player(game, c.authorId);
-  game.framedTonight.push({ cartoonId: game.cartoon.id, image: game.cartoon.image, caption: c.text, authorId: c.authorId, author: w ? firstName(w) : '', at: now, round: game.round });   // first names only: this goes to the Gallery
+  const table = game.players.filter(p => seated(p) && p.id !== c.authorId).map(firstName);   // B29: who was at the table (display names, seat order)
+  game.framedTonight.push({ cartoonId: game.cartoon.id, image: game.cartoon.image, caption: c.text, authorId: c.authorId, author: w ? firstName(w) : '', table, at: now, round: game.round });   // first names only: this goes to the Gallery
   say(game, 'Framed. It hangs in the Gallery.', now);
 }
 
@@ -552,7 +585,10 @@ function dealerStep(game, now, auto) {
       const pool = game.chips.filter(c => c.ownerId !== game.dealerId);
       return takeChip(game, pool[Math.floor(rand(game) * pool.length)].id, now);
     }
-    case 'stolen': return setPhase(game, 'flip', now);
+    case 'stolen': {   // B2: the button after the steal is the flip; the dealer's tap is refused inside the 2.5 s hold (the app's move-on is not)
+      if (!auto && now - game.phaseAt < HOLD_STOLEN_MS) return fail(game, 'Not yet.');
+      return flipIt(game, now);
+    }
     case 'flip': return game.flipped ? undefined : flipIt(game, now);
     case 'reveal': return game.revealPos + 1 < game.revealOrder.length ? revealNext(game, now) : endRound(game, now);
     case 'scores': return nextRoundOrEnd(game, now);
@@ -636,10 +672,11 @@ function endGame(game, now) {
   const settled = Rating.settle(game.ratingSnap, scores, seatsForRating, game.seed + '|' + game.gameNo, null, scale, finish);
   game.ending = {
     winnerIds: winners.map(p => p.id),
-    standings: sorted.map(p => ({ pid: p.id, score: p.score, fooled: p.fooled, finish: finish[p.id] })),
-    verdicts: settled.order.map(id => { const r = settled.rows[id]; return { pid: id, rating: r.after, delta: r.delta, title: r.title, line: r.line ? r.line.text : null, extra: r.extra ? r.extra.text : null, lineKeys: [r.line && r.line.key, r.extra && r.extra.key].filter(Boolean) }; }),
+    standings: sorted.map(p => ({ pid: p.id, score: p.score, fooled: p.fooled, finish: finish[p.id], best: (game.best || {})[p.id] ? { ...game.best[p.id] } : null })),   // B32(b)
+    verdicts: settled.order.map(id => { const r = settled.rows[id]; return { pid: id, rating: r.after, delta: r.delta, title: r.title, provisional: !!r.provisional, line: r.line ? r.line.text : null, extra: r.extra ? r.extra.text : null, lineKeys: [r.line && r.line.key, r.extra && r.extra.key].filter(Boolean) }; }),   // D12: provisional travels
     nightWinners: [], voteClosed: false,
   };
+  resolveNight(game);   // B31: one framed caption is the Caption of the Night from the start (no vote)
   game.finaleVotes = {};
   game.clockEnd = null; game.timerEnd = null;
   setPhase(game, 'ending', now, 0);
@@ -673,25 +710,34 @@ function finaleVote(game, a, now) {
 }
 // Caption of the Night: most votes; a tie is shared (R7)
 function resolveNight(game) {
+  const asWinner = (f) => ({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: (f.table || []).slice(), at: f.at });
   game.ending.nightWinners = [];
+  if (game.framedTonight.length === 1) { game.ending.nightWinners = [asWinner(game.framedTonight[0])]; return; }   // B31
   if (game.framedTonight.length < 2) return;
   const counts = game.framedTonight.map((f, i) => Object.values(game.finaleVotes).filter(v => v === i).length);
   const best = Math.max(...counts);
   if (!best) return;
-  game.ending.nightWinners = game.framedTonight.filter((f, i) => counts[i] === best).map(f => ({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author }));
+  game.ending.nightWinners = game.framedTonight.filter((f, i) => counts[i] === best).map(asWinner);
 }
 function playAgain(game, a, now) {
   if (a.pid !== game.hostId) return fail(game, 'Only the host starts a new game.');
   if (game.phase !== 'ending') return fail(game, 'The game is still going.');
+  if (!game.ending.voteClosed && voteOpen(game, now)) { game.ending.voteClosed = true; resolveNight(game); }   // a Play again mid-vote still settles the night
+  const nw = game.ending.nightWinners && game.ending.nightWinners[0];
+  game.lastGame = {   // B16: the next lobby remembers the game just played
+    winnerNames: game.ending.winnerIds.map(id => player(game, id)).filter(Boolean).map(firstName),
+    nightWinner: nw ? { author: nw.author, caption: nw.caption, cartoonId: nw.cartoonId, image: nw.image, table: (nw.table || []).slice(), at: nw.at } : null,
+  };
   game.players = game.players.filter(seated);
   for (const p of game.players) { p.score = 0; p.fooled = 0; p.fromRound = 0; }
   game.round = 0; game.lap = 0; game.cartoon = null; game.usedCardIds = []; game.recycleSaid = false;
   game.captions = []; game.chips = []; game.subs = {}; game.skips = []; game.stolen = null; game.flipped = false;
-  game.roundScores = {}; game.ending = null; game.finaleVotes = {}; game.message = null;
+  game.roundScores = {}; game.ending = null; game.finaleVotes = {}; game.message = null; game.best = {};
   game.timerEnd = null; game.timerPaused = false; game.clockEnd = null;
   setPhase(game, 'lobby', now);
   assignDisplayNames(game);
   recolorLobby(game);
+  defaultLength(game);
 }
 
 /* ── timers ── */
@@ -720,6 +766,7 @@ function settle(game, now) {
       const nh = game.players.find(p => seated(p) && p.connected) || game.players.find(seated);
       if (nh && nh.id !== game.hostId) { game.hostId = nh.id; if (game.phase !== 'lobby') say(game, `${firstName(nh)} is hosting now.`, now); again = true; }
     }
+    if (game.phase === 'lobby') defaultLength(game);   // B14
     if (game.phase === 'write' && writingIn(game, now)) { endWriting(game, now); again = true; }
     else if (game.phase === 'bets' && betsIn(game, now)) { drop(game, now); again = true; }
     else if (game.phase === 'late' && lateIn(game, now)) { startReveal(game, now); again = true; }
@@ -773,7 +820,9 @@ function viewFor(game, pid, now = Date.now()) {
     code: game.code,
     phase: game.phase, step: game.step, phaseAt: game.phaseAt,
     round: game.round, lap: game.lap, laps: game.laps, gameNo: game.gameNo,
-    settings: { ...game.settings },
+    settings: { ...game.settings, lengthChosen: !!game.lengthChosen },
+    estimateMin: game.phase === 'lobby' ? estimateMin(game) : null,   // B14
+    lastGame: game.phase === 'lobby' && game.lastGame ? { winnerNames: game.lastGame.winnerNames.slice(), nightWinner: game.lastGame.nightWinner ? { ...game.lastGame.nightWinner } : null } : null,   // B16
     hostId: game.hostId, dealerId: game.dealerId,
     nextDealerId: nextDealerId(game, now), lastRound: endsAfterThisRound(game, now),
     players: game.players.map(p => ({
@@ -790,6 +839,7 @@ function viewFor(game, pid, now = Date.now()) {
     timerEnd: game.phase === 'write' ? game.timerEnd : null,
     timerPaused: game.phase === 'write' && !!game.timerPaused,
     clockEnd: BETTING.has(game.phase) ? game.clockEnd : null,
+    betsMs: game.phase === 'bets' ? betsMsFor(game.captions.length) : null,   // B7
     moreTimeUsed: game.moreTimeUsed,
     skipVotes: game.skips.length, skipNeeded: IN_ROUND.has(game.phase) ? skipNeeded(game) : 0,
     captions: showCaptions ? game.captions.map(c => ({
@@ -797,6 +847,8 @@ function viewFor(game, pid, now = Date.now()) {
       text: c.faceDown && !game.flipped ? null : c.text,
       mine: ownCaption(c, pid),
       faceDown: c.faceDown,
+      wasFaceDown: !!(c.faceDown && c.revealed && c.authorId === 'real'),   // B1: the reveal says "The Closed Caption."
+      fooled: c.revealed && c.authorId !== 'real' ? game.chips.filter(ch => ch.key === c.key).length : 0,   // B9(a)
       authorId: c.revealed ? c.authorId : null,
       alsoBy: c.revealed && c.alsoBy && c.alsoBy.length ? c.alsoBy[0] : null,
       real: c.revealed ? c.authorId === 'real' : null,
@@ -813,11 +865,11 @@ function viewFor(game, pid, now = Date.now()) {
     dealerAway: dealerAway(game, now), moverId: moverId(game, now),
     ending: ending ? {
       winnerIds: ending.winnerIds.slice(),
-      standings: ending.standings.map(s => ({ ...s })),
-      verdicts: ending.verdicts.map(v => ({ pid: v.pid, rating: v.rating, delta: v.delta, title: v.title, line: v.line, extra: v.extra, lineKeys: v.lineKeys })),
-      framed: game.framedTonight.map((f, i) => ({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, authorId: f.authorId, author: f.author, votes: open ? 0 : Object.values(game.finaleVotes).filter(v => v === i).length, myVote: game.finaleVotes[pid] === i })),
+      standings: ending.standings.map(s => ({ ...s, best: s.best ? { ...s.best } : null })),
+      verdicts: ending.verdicts.map(v => ({ pid: v.pid, rating: v.rating, delta: v.delta, title: v.title, provisional: !!v.provisional, line: v.line, extra: v.extra, lineKeys: v.lineKeys })),
+      framed: game.framedTonight.map((f, i) => ({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, authorId: f.authorId, author: f.author, table: (f.table || []).slice(), at: f.at, votes: open ? 0 : Object.values(game.finaleVotes).filter(v => v === i).length, myVote: game.finaleVotes[pid] === i })),
       voteOpen: open, voteEnds: open ? game.phaseAt + VOTE_MS : null,
-      nightWinners: (ending.nightWinners || []).map(w => ({ ...w })),
+      nightWinners: (ending.nightWinners || []).map(w => ({ ...w, table: (w.table || []).slice() })),
       nightWinner: ending.nightWinners && ending.nightWinners.length ? { ...ending.nightWinners[0] } : null,
     } : null,
     message: game.message ? { ...game.message } : null,
@@ -828,7 +880,7 @@ module.exports = {
   createGame, apply, viewFor, nextDeadline, isOver,
   PHASES, TIMERS, LENGTHS, MIN_PLAYERS, MAX_PLAYERS, MAX_SEATS, CAPTION_MAX, NAME_MAX, cleanName, cleanText, cpLength,
   GONE_MS, DEALER_AWAY_MS, AWAY_WAIT_MS, AWAY_WAIT_WRITE_MS, VOTE_MS,
-  BEAT_DROP_MS, BEAT_FLIP_MS, HOLD_STOLEN_MS, BETS_MS, LATE_MS, MORE_MS, FACE_DOWN_REAL,
+  BEAT_DROP_MS, BEAT_FLIP_MS, HOLD_STOLEN_MS, BETS_MS, BETS_MAX_MS, betsMsFor, LATE_MS, MORE_MS, FACE_DOWN_REAL, BIG_TABLE,
   // for the tests and the server
-  _: { seated, active, dealerAway, moverId, chipsLeft, hashSeed, assignDisplayNames },
+  _: { seated, active, dealerAway, moverId, chipsLeft, hashSeed, assignDisplayNames, estimateMin },
 };
