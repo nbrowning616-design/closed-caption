@@ -75,18 +75,24 @@ const captionByKey = (game, key) => game.captions.find(c => c.key === key) || nu
 const fail = (game, msg) => { game.error = msg; return game; };
 // The steps that wait on the dealer's one button
 const DEALER_PHASES = new Set(['read', 'steal', 'stolen', 'flip', 'reveal', 'scores']);
+// The ending's steps 0–2 are the host's one button (REVIEW4_ENG S1): there the host is the "dealer" the table may wait on
+const endingWaitsOnHost = (game) => game.phase === 'ending' && game.step < 3;
+// Whose one button the table is waiting on right now: the dealer in the dealer's steps, the host in the ending; else null
+const waitedOnId = (game) => (endingWaitsOnHost(game) ? game.hostId : DEALER_PHASES.has(game.phase) && !(game.phase === 'flip' && game.flipped) ? game.dealerId : null);
 const dealerAway = (game, now) => {
-  if (!DEALER_PHASES.has(game.phase) || (game.phase === 'flip' && game.flipped)) return false;
-  const d = player(game, game.dealerId);
+  const id = waitedOnId(game);
+  if (!id) return false;
+  const d = player(game, id);
   return !d || d.gone || offFor(d, now) >= DEALER_AWAY_MS;
 };
-// Whose phone gets "Move on without <dealer>": the host's; when the host is that dealer (or off too), the first
-// seated phone that is on, in seat order
+// Whose phone gets "Move on without <dealer>": the host's; when the host is that dealer (or off too), or the host is the
+// one away in the ending, the first seated phone that is on, in seat order
 function moverId(game, now) {
   if (!dealerAway(game, now)) return null;
+  const away = waitedOnId(game);
   const host = player(game, game.hostId);
-  if (host && host.id !== game.dealerId && host.connected) return host.id;
-  const p = game.players.find(x => seated(x) && x.connected && x.id !== game.dealerId);
+  if (host && host.id !== away && host.connected) return host.id;
+  const p = game.players.find(x => seated(x) && x.connected && x.id !== away);
   return p ? p.id : null;
 }
 
@@ -556,8 +562,9 @@ function dealerStep(game, now, auto) {
 function moveOn(game, a, now) {
   if (!dealerAway(game, now)) return fail(game, 'The dealer is here.');
   if (a.pid !== moverId(game, now)) return fail(game, 'Only the host can move on.');
-  const d = player(game, game.dealerId);
-  dealerStep(game, now, true);
+  const d = player(game, waitedOnId(game));
+  if (game.phase === 'ending') endingNext(game, now);   // S1: the host's step (step 2 still waits for the vote to close)
+  else dealerStep(game, now, true);
   if (!game.error) say(game, `The table moved on without ${firstName(d)}.`, now);
 }
 
@@ -718,7 +725,7 @@ function settle(game, now) {
     else if (game.phase === 'late' && lateIn(game, now)) { startReveal(game, now); again = true; }
   }
   const away = dealerAway(game, now);
-  if (away && !game.dealerAwayNow) say(game, `${firstName(player(game, game.dealerId))}’s phone has gone quiet.`, now);   // R12
+  if (away && !game.dealerAwayNow) say(game, `${firstName(player(game, waitedOnId(game)))}’s phone has gone quiet.`, now);   // R12 (the host in the ending, S1)
   game.dealerAwayNow = away;
   // R7: the vote closes on its own when everyone has voted or the clock runs out (a change, so it is broadcast)
   if (voteOpen(game, now) && votesIn(game, now)) { game.ending.voteClosed = true; resolveNight(game); }
@@ -740,6 +747,7 @@ function nextDeadline(game, now = Date.now()) {
     const base = p.disconnectedAt;
     if (game.phase === 'write' || BETTING.has(game.phase)) tick(base + awayWait(game));   // the table moves on without an off phone
     if (p.id === game.dealerId && IN_ROUND.has(game.phase)) tick(base + DEALER_AWAY_MS);
+    if (p.id === game.hostId && endingWaitsOnHost(game)) tick(base + DEALER_AWAY_MS);   // S1: the moment the table may move on without the host
     tick(base + GONE_MS);
   }
   if (voteOpen(game, now)) tick(game.phaseAt + VOTE_MS);

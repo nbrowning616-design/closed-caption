@@ -4,7 +4,7 @@
 //   compact standings), then leave. Default: the four-phone game below.
 //
 // What it plays (BRIEF §2, PROTOCOL.md): Nick hosts; Sam, Dana and Lee join by the /g/<CODE> link; Once around, 1 min.
-// Round 1 (Nick deals, a living card): typo prompt, a >100-character caption refused, a copy refused, bets with a
+// Round 1 (Nick deals, a card with layer data: the print stays still): typo prompt, a >100-character caption refused, a copy refused, bets with a
 //   Double Down, a chip held back, a try at one's own caption, +20 s, the drop, the forced steal, the flip, late chips
 //   (one placed, one pass), the reveal with a framed caption, the scores.
 // Round 2 (Sam deals, a plain card): the table skips the cartoon; Lee reloads mid-round; Dana closes her page during the
@@ -33,13 +33,27 @@ const out = path.join(here, 'e2e', PLAYERS === 8 ? `${VP}-8p` : VP);
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
-const LIVING_CARD = 143, PLAIN_CARD = 113;          // a card with living data, and one without
+const LIVING_CARD = 143, PLAIN_CARD = 120;          // a card with layer data in the view (unused since Dec 26), and one without (113 is detail 1 since Dec 26: out of every deck)
 const CARDS = JSON.parse(fs.readFileSync(path.join(root, 'cards.json'), 'utf8'));
 const realCaptionOf = (id) => { const c = (Array.isArray(CARDS) ? CARDS : CARDS.cards || []).find((x) => x.id === id); return c && (c.correct || c.real || c.caption); };
 const DEALER_AWAY_MS = 8000;                          // shortened for the test (default 120 s)
 const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'reveal', 'scores']);
 const COLORS = ['#7A1E1E', '#1F3A5F', '#3F5A36', '#9A6B1E', '#5A2E5A', '#3B4A54', '#A24A1F', '#1F5F5A'];
 const rgb = (hex) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
+
+// The print is still: neither the figure nor its image carries a transform (owner's ruling, Dec 26)
+const stillAt = async (phone, id, at) => {
+  const wait = at - Date.now(); if (wait > 0) await sleep(wait);
+  return phone.page.evaluate((cid) => {
+    const pr = document.querySelector(`.print[data-cartoon="${cid}"]`); if (!pr) return { ok: false, missing: true };
+    const layers = [...pr.querySelectorAll('.layer')];
+    const tf = [pr, pr.querySelector('.stage'), ...layers].map((e) => getComputedStyle(e).transform);
+    const st = getComputedStyle(pr.querySelector('.stage'));
+    return { ok: tf.every((t) => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)'), tf, layers: layers.length,
+      mask: (st.maskImage || st.webkitMaskImage || 'none') === 'none' ? '' : st.maskImage, running: pr.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length };
+  }, id);
+};
+const stillPrint = async (phone, id) => (await stillAt(phone, id, 0)).ok;
 
 const failures = [];
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -83,7 +97,7 @@ let browser;
 try { browser = await chromium.launch(launchOpts); } catch (e) { browser = await chromium.launch({ headless: true }); }
 
 class Phone {
-  constructor(name) { this.name = name; this.ctx = null; this.page = null; this.last = null; this.states = []; this.errors = []; this.pid = null; this.msgs = []; this.sent = []; }
+  constructor(name) { this.name = name; this.ctx = null; this.page = null; this.last = null; this.states = []; this.errors = []; this.pid = null; this.msgs = []; this.sent = []; this.living = []; }
   async open(url) {
     if (!this.ctx) this.ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
     this.page = await this.ctx.newPage();
@@ -92,6 +106,7 @@ class Phone {
     return this.page;
   }
   wire(page) {
+    page.on('request', (r) => { if (/\/living\//.test(r.url())) this.living.push(r.url()); });
     page.on('pageerror', (e) => this.errors.push({ at: Date.now(), text: 'pageerror: ' + String(e.message || e) }));
     page.on('console', (m) => { if (m.type() === 'error') this.errors.push({ at: Date.now(), text: m.text(), down: serverDown }); });
     page.on('websocket', (ws) => {
@@ -431,88 +446,29 @@ try {
   await nick.until((g) => g.players.length === 4, 'the second Sam left');
   await sam2.ctx.close();
 
-  /* ── Round 1: Nick deals; the living cartoon ── */
+  /* ── Round 1: Nick deals; the still cartoon ── */
   await nick.tapText('Start');
   const t0 = Date.now();
   await nick.until((g) => g.phase === 'write', 'write');
   must(nick.g.cartoon && nick.g.cartoon.id === LIVING_CARD, `round 1 deals the forced living card (got ${nick.g.cartoon && nick.g.cartoon.id})`);
-  must(!!nick.g.cartoon.living, 'the view carries living data for the card');
+  must(!!nick.g.cartoon.living, 'the view may still carry layer data for the card (harmless; the client ignores it)');
   await nick.page.waitForSelector('.print[data-cartoon]');
   const tPrint = Date.now();
-  // The ink-in, proven: pause the WAAPI animations and step them to 400 / 1200 / 2500 / 7000 ms (OWNER_FINDINGS 2, D12; L1 timings)
-  const paused = await nick.page.evaluate(() => { const a = document.querySelector('.print').getAnimations({ subtree: true }); a.forEach((x) => x.pause()); return a.length; });
-  assert(paused >= 2, `the living card runs WAAPI animations (${paused})`);
-  const coverage = async () => {
-    const stage = nick.page.locator('.print .stage');
-    const box = await stage.boundingBox();
-    const png = await nick.page.screenshot({ clip: box });
-    return nick.page.evaluate(async (b64) => {
-      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height).data;
-      const paper = (i) => Math.abs(d[i] - 247) <= 3 && Math.abs(d[i + 1] - 244) <= 3 && Math.abs(d[i + 2] - 237) <= 3;
-      const q = { tl: [0, 0], br: [0, 0], all: [0, 0] };
-      for (let yy = 0; yy < c.height; yy += 2) for (let xx = 0; xx < c.width; xx += 2) {
-        const i = (yy * c.width + xx) * 4; const p = paper(i) ? 1 : 0;
-        q.all[0] += p; q.all[1]++;
-        if (xx < c.width / 2 && yy < c.height / 2) { q.tl[0] += p; q.tl[1]++; }
-        if (xx >= c.width / 2 && yy >= c.height / 2) { q.br[0] += p; q.br[1]++; }
-      }
-      return { tl: q.tl[0] / q.tl[1], br: q.br[0] / q.br[1], all: q.all[0] / q.all[1] };
-    }, png.toString('base64'));
-  };
-  const frames = {};
-  for (const ms of [400, 1200, 2500, 7000]) {
-    await nick.page.evaluate((t) => document.querySelector('.print').getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t; }), ms);
-    await sleep(120);
-    await nick.page.screenshot({ path: path.join(out, `living_paused_${ms}ms_nick.png`), clip: await nick.page.locator('.figure').boundingBox() });
-    frames[ms] = await coverage();
-    frames[ms].mask = await nick.page.evaluate(() => { const st = getComputedStyle(document.querySelector('.print .stage')); return st.maskPosition || st.webkitMaskPosition; });
-  }
-  log('ink-in coverage (paper fraction: top-left / bottom-right / all)', JSON.stringify(frames));
-  assert(frames[400].br > 0.9 && frames[400].tl < 0.6 && frames[400].all > 0.3 && frames[400].all < 0.9,
-    `400 ms: the top-left is inked in, the bottom-right is still paper (tl ${frames[400].tl.toFixed(2)}, br ${frames[400].br.toFixed(2)}, all ${frames[400].all.toFixed(2)})`);
-  assert(frames[1200].all < 0.05 && frames[2500].all < 0.05 && frames[7000].all < 0.05, `1200 / 2500 / 7000 ms: the drawing is fully inked (${frames[1200].all.toFixed(2)} / ${frames[2500].all.toFixed(2)} / ${frames[7000].all.toFixed(2)})`);
-  // The push (L1): the subject at 2.5 s is between its start and its hold, and the 7 s frame is tighter than the 2.5 s frame
-  const scaleAt = async (ms) => {
-    await nick.page.evaluate((t) => document.querySelector('.print').getAnimations({ subtree: true }).forEach((a) => { a.currentTime = t; }), ms);
-    return nick.page.evaluate(() => { const m = getComputedStyle(document.querySelector('.print .subject')).transform.match(/matrix\(([\d.]+)/); return m ? Number(m[1]) : 0; });
-  };
-  const s25 = await scaleAt(2500), s70 = await scaleAt(7000);
-  assert(s25 > 1.01 && s25 < 1.12 && s70 >= 1.149 && s70 <= 1.151, `living push: subject 2.5 s ${s25.toFixed(3)} (between 1.01 and 1.12), 7 s ${s70.toFixed(3)} (1.15)`);
-  // Let the animations run to their end; the hold is checked below
-  await nick.page.evaluate(() => document.querySelector('.print').getAnimations({ subtree: true }).forEach((a) => { a.play(); a.finish(); }));
-  await sleep(200);
-  const livingAt = async (ms, tag) => {
-    const wait = tPrint + ms - Date.now(); if (wait > 0) await sleep(wait);
-    const r = await nick.page.evaluate(() => {
-      const cam = document.querySelector('.print .cam'), sub = document.querySelector('.print .subject'), bg = document.querySelector('.print .bg'), stage = document.querySelector('.print .stage');
-      const anims = document.querySelector('.print').getAnimations({ subtree: true });
-      return { cam: getComputedStyle(cam).transform, sub: sub && getComputedStyle(sub).transform, bg: bg && getComputedStyle(bg).transform,
-        mask: getComputedStyle(stage).maskImage || getComputedStyle(stage).webkitMaskImage, running: anims.filter((a) => a.playState === 'running').length, n: anims.length };
-    });
-    r.at = Date.now() - tPrint;
-    await nick.page.screenshot({ path: path.join(out, `living_${tag}_nick.png`), clip: await nick.page.locator('.figure').boundingBox() });
-    return r;
-  };
-  const l55 = await livingAt(0, 'end');
-  assert(l55.mask === 'none' || !l55.mask, 'living, at the end: the ink-in is over, no mask left');
-  assert(l55.running === 0, `living, at the end: nothing is still running (${l55.running} of ${l55.n})`);
-  const sub55 = l55.sub, bg55 = l55.bg;
-  assert(/matrix\(1\.15/.test(sub55 || '') && /matrix\(1\.06/.test(bg55 || ''), `living, at the end: the hold is subject 1.15 / background 1.06 (${sub55} / ${bg55})`);
-  log('living card timings taken', Math.round(tPrint - t0), 'ms after Start');
+  // The cartoon is still (owner, Dec 26): no transform on the print or the image at 1 s and 8 s after the deal, nothing
+  // running but the 240 ms fade-in, and nothing asked of /living/ (the layered planes are gone from the client)
+  const s1 = await stillAt(nick, LIVING_CARD, tPrint + 1000), s8 = await stillAt(nick, LIVING_CARD, tPrint + 8000);
+  assert(s1.ok, `1 s after the deal the print has no transform (${JSON.stringify(s1)})`);
+  assert(s8.ok && s8.running === 0, `8 s after the deal the print has no transform and nothing runs (${JSON.stringify(s8)})`);
+  assert(s1.layers === 1 && !s1.mask, `one plain image, no mask (${s1.layers} layers, mask ${s1.mask})`);
+  assert(phones.every((p) => p.living.length === 0), `no phone requested /living/* (${phones.flatMap((p) => p.living).join(' ')})`);
+  await nick.page.screenshot({ path: path.join(out, 'still_8s_nick.png'), clip: await nick.page.locator('.figure').boundingBox() });
+  log('still-cartoon checks taken', Math.round(tPrint - t0), 'ms after Start');
   // Captions: Sam first (a re-render arrives on Nick's phone while the still holds)
   await sam.page.fill('#caption', 'The dog has the better side of the bed');
   await sam.tapText('Send');
   await nick.until((g) => g.players.find((p) => p.name === 'Sam').wrote, 'Sam wrote');
   await sleep(300);
-  const after = await nick.page.evaluate(() => {
-    const sub = document.querySelector('.print .subject'), anims = document.querySelector('.print').getAnimations({ subtree: true });
-    return { sub: getComputedStyle(sub).transform, running: anims.filter((a) => a.playState === 'running').length, mask: getComputedStyle(document.querySelector('.print .stage')).maskImage };
-  });
-  assert(after.sub === sub55 && after.running === 0 && (after.mask === 'none' || !after.mask), `a re-render does not restart the living cartoon (${JSON.stringify(after)})`);
-  await nick.page.screenshot({ path: path.join(out, 'living_after-rerender_nick.png'), clip: await nick.page.locator('.figure').boundingBox() });
+  assert(await stillPrint(nick, LIVING_CARD), 'a re-render keeps the print still');
 
   await shot('write', phones);
   // Nick: a typo → "Fix the spelling?" → Fix it
@@ -545,7 +501,7 @@ try {
   await dana.until((g) => g.players.find((p) => p.name === 'Dana').wrote, 'Dana wrote');
   await shot('write_sent', [dana]);
   assert((await nick.text()).includes('Waiting for Lee'), 'Nick sees "Waiting for Lee"');
-  await lee.page.fill('#caption', 'Bedtime is a negotiation, not an order');
+  await lee.page.fill('#caption', 'Bedtime is a negotiation, not an order, and tonight the monster is losing');   // two lines at every size (S3)
   await lee.tapText('Send');
   await all((p) => p.until((g) => g.phase === 'read', 'read'));
 
@@ -597,10 +553,42 @@ try {
   await shot('bets_staged', [lee]);
   await lee.tapText('Place both');
   await lee.until((g) => g.myBet.placed, 'Lee placed');
-  // Sam: Double Down
-  const samA = sam.notMine(0);
+  // Sam: Double Down on the widest caption he can bet on (the one whose rings wrap to a chip line of their own).
+  // REVIEW4_DESIGN S3: the page must not breathe on the tap — the print and every row keep their boxes (±1 px) through
+  // the first and the second tap; the rings land in the room the row reserved on the screen's first render.
+  const boxes = () => sam.page.evaluate(() => {
+    const r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)]; };
+    const pr = document.querySelector('.figure .print');
+    return { print: pr ? r(pr) : null, rows: [...document.querySelectorAll('.caps > li:not(.more-cue)')].map(r), tray: r(document.querySelector('.tray')) };
+  });
+  const widest = await sam.page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.caps > li:not(.more-cue)')];
+    let best = -1, w = -1;
+    rows.forEach((li, i) => { const t = li.querySelector('.cap-text'); if (li.classList.contains('mine') || li.classList.contains('facedown') || !t) return; const b = t.getBoundingClientRect(); const bw = b.width + (b.height > 30 ? 1000 : 0); if (bw > w) { w = bw; best = i; } });   // a two-line caption first
+    return best;
+  });
+  const samA = sam.captions()[widest];
+  must(samA && !samA.mine, 'Sam has a widest caption to bet on');
+  const b0 = await boxes();
+  // At 360x640 a five-row list whose rows need their chip lines can leave no room for a print: then the list has the screen
+  // and "See the cartoon" is in the strip (C3); on a taller phone the print stays, a touch smaller, and must not move.
+  const printH = b0.print ? b0.print[1] - b0.print[0] : 0;
+  const nineRule = b0.rows.length >= 7 && H <= 700;   // C3: seven or more rows on a short phone give the list the screen
+  if (nineRule) assert(await sam.page.locator('.strip .see').isVisible(), 'S3: no print beside a nine-row list → "See the cartoon" is in the strip');
+  else assert(printH >= 170, `S3: the cartoon is the star — the print beside the bets is ≥ 170 px at ${VP} with ${b0.rows.length} rows (${printH} px)`);
   await sam.rowOf(samA.key).locator('.cap-tap').click();
+  await sleep(150);
+  const b1 = await boxes();
   await sam.rowOf(samA.key).locator('.cap-tap').click();
+  await sleep(150);
+  const b2 = await boxes();
+  const same = (a, b) => (a == null || b == null) ? a === b : a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 1);
+  const still = (x, y, what) => assert(same(x.print, y.print) && same(x.tray, y.tray) && x.rows.length === y.rows.length && x.rows.every((r, i) => same(r, y.rows[i])),
+    `S3: nothing moves on ${what} (print ${JSON.stringify(x.print)} → ${JSON.stringify(y.print)}; rows ${JSON.stringify(x.rows.map((r) => r[0] + '-' + r[1]))} → ${JSON.stringify(y.rows.map((r) => r[0] + '-' + r[1]))})`);
+  still(b0, b1, 'the first tap'); still(b1, b2, 'the second tap');
+  const inColumn = await sam.rowOf(samA.key).evaluate((li) => { const t = li.querySelector('.cap-text'), c = li.querySelector('.cap-stage.staged'); return !!(t && c) && c.getBoundingClientRect().left >= t.getBoundingClientRect().right - 1 && c.querySelectorAll('.chip').length === 2; });
+  assert(inColumn, 'S3: the two rings sit in the fixed column at the right edge of the row');
+  log(`S3: two rings in the column on "${samA.text}"; print ${printH ? printH + ' px' : 'none (full list)'}, rows ${JSON.stringify(b0.rows.map((r) => r[0] + '-' + r[1]))}, still through both taps`);
   assert((await sam.text('.tray .hint')).includes('Double Down'), 'Sam sees "Double Down."');
   await shot('bets_double', [sam]);
   await sam.tapText('Place both');
@@ -670,10 +658,12 @@ try {
 
   /* ── Reveal, with a frame ── */
   let framedKey = null, framedAuthor = null;
+  const revealBoxes = [];   // REVIEW5_DESIGN M1: the print's box on every reveal step, every phone
   for (let guard = 0; guard < 10 && nick.g.phase === 'reveal'; guard++) {
     const g = nick.g, c = g.captions[g.step];
     await settle(350);
     await shot(`reveal_${guard}`, phones);
+    for (const p of phones) revealBoxes.push({ who: p.name, step: guard, box: await p.page.evaluate(() => { const r = document.querySelector('.figure .print').getBoundingClientRect(); return [r.top, r.left, r.width, r.height].map(Math.round); }) });
     if (c.points && c.points.length && guard === 0) {
       const pts = await nick.text('.reveal .pts');
       assert(/, (blind|late|writer|returned|revenge)/.test(pts), `points are labelled by reason on the reveal ("${pts}")`);
@@ -693,6 +683,11 @@ try {
   }
   await all((p) => p.until((g) => g.phase === 'scores', 'scores'));
   must(!!framedKey, 'a caption was framed in round 1');
+  {
+    const drift = phones.map((p) => { const b = revealBoxes.filter((x) => x.who === p.name).map((x) => x.box); return { who: p.name, n: b.length, d: Math.max(...b.map((x) => Math.max(...x.map((v, i) => Math.abs(v - b[0][i]))))) }; });
+    assert(drift.every((d) => d.n >= 4 && d.d <= 1), `M1: the print holds its box across every reveal step (${drift.map((d) => `${d.who} ${d.n} steps ±${d.d}px`).join(', ')})`);
+    log('reveal print boxes', JSON.stringify(revealBoxes.filter((x) => x.who === phones[0].name).map((x) => x.box)));
+  }
   await settle(300);
   assert(await nick.textHas('Sam deals next.'), 'the scores say who deals next (R10)');
   assert((await nick.page.locator('.round-list li').count()) >= 3, 'the scores list this round’s fakes (R1, D3)');
@@ -713,27 +708,12 @@ try {
   await shot('scores', phones);
   await nick.tapText('Next round');
 
-  /* ── Round 2: Sam deals; plain card push-in; skip; reload; close during bets ── */
+  /* ── Round 2: Sam deals; plain card, still; skip; reload; close during bets ── */
   await all((p) => p.until((g) => g.phase === 'write' && g.round === 2, 'round 2'));
   must(sam.g.dealerId === sam.pid, 'the deal passed left to Sam');
   must(sam.g.cartoon.id === PLAIN_CARD && !sam.g.cartoon.living, 'round 2 deals the forced plain card');
   await sam.page.waitForSelector(`.print[data-cartoon="${PLAIN_CARD}"]`);
-  const tP = Date.now();
-  const plainAt = async (ms, tag) => {
-    const wait = tP + ms - Date.now(); if (wait > 0) await sleep(wait);
-    const r = await sam.page.evaluate(() => {
-      const cam = document.querySelector('.print .cam'), stage = document.querySelector('.print .stage');
-      const anims = document.querySelector('.print').getAnimations({ subtree: true });
-      return { cam: getComputedStyle(cam).transform, mask: getComputedStyle(stage).maskImage, running: anims.filter((a) => a.playState === 'running').length };
-    });
-    r.at = Date.now() - tP;
-    await sam.page.screenshot({ path: path.join(out, `plain_${tag}_sam.png`), clip: await sam.page.locator('.figure').boundingBox() });
-    return r;
-  };
-  const p03 = await plainAt(300, '0.3s'), p1 = await plainAt(1000, '1s'), p3 = await plainAt(3000, '3s'), p55 = await plainAt(7500, '7.5s');
-  if (p03.at < 850) assert(p03.mask !== 'none', `plain 0.3 s: ink-in mask on (read at ${p03.at} ms)`);
-  assert(p1.cam !== p3.cam, 'plain: the camera pushes in between 1 s and 3 s');
-  assert(p55.running === 0 && /matrix\(1\.1,/.test(p55.cam), `plain 7.5 s: held at scale 1.10 (${p55.cam})`);
+  assert(await stillPrint(sam, PLAIN_CARD), 'round 2: the plain card is still too (no transform on the print or the image)');
   // Skip: Sam and Dana (2 of 4) → a new cartoon and the line
   await sam.tapText('Skip this cartoon');
   await all((p) => p.until((g) => g.skipVotes === 1, 'one skip vote'));
@@ -981,8 +961,25 @@ try {
   const reseatedAfter = Date.now() - tMute;
   assert(reseatedAfter < 70000 && wsOpens.length >= 1, `Lee reseated on a fresh socket ${Math.round(reseatedAfter / 1000)} s after the mute (${wsOpens.length} new socket)`);
   log('reseated after', Math.round(reseatedAfter / 1000), 's');
+  // REVIEW4_ENG S1: the host's phone dies at ending step 1. After DEALER_AWAY_MS the first seated connected non-host phone
+  // (Sam) gets "Move on without Nick" and the ending goes on; Nick comes back for the vote.
+  await nick.close();
+  await sam.until((g) => g.dealerAway && g.moverId === sam.pid, 'host away in the ending', DEALER_AWAY_MS + 15000);
+  must(await sam.textHas('Move on without Nick'), 'Sam sees "Move on without Nick" in the ending');
+  assert(!(await dana.has('button:has-text("Move on")')), 'Dana (not first in seat order) has no Move on button');
+  assert(await dana.textHas('Waiting for Nick.'), 'Dana still sees "Waiting for Nick."');
+  await shot('ending_host_away', [sam, dana]);
+  await sam.tapText('Move on without Nick');
+  await Promise.all([sam, dana, lee].map((p) => p.until((g) => g.phase === 'ending' && g.step === 2, 'ending 2 without the host')));
+  assert(sam.g.ending.voteOpen === true, 'the vote opens without the host');
+  assert(await sam.page.locator('button:has-text("Move on without Nick")').isDisabled(), 'Sam’s Move on waits while the vote is open (it closes on its own clock)');
+  await shot('ending_moved_on', [sam]);
+  await nick.open('/');
+  await nick.until((g) => g.phase === 'ending' && g.step === 2, 'Nick is back for the vote');
+  await nick.page.waitForSelector('main.ending', { timeout: 5000 });
+  assert(nick.g.hostId === nick.pid && !nick.g.dealerAway, 'Nick is the host again and nobody is away');
+  assert(!(await sam.has('button:has-text("Move on")')), 'Sam’s Move on is gone once Nick is back');
   // Framed captions and the Caption of the Night
-  await nick.tapText('Next');
   await all((p) => p.until((g) => g.phase === 'ending' && g.step === 2, 'ending 2'));
   await settle(400);
   assert((await sam.page.locator('.vote-list .print img').count()) === 3, 'step 2 shows each framed caption with its cartoon');
@@ -991,10 +988,27 @@ try {
   assert(await nick.page.locator('button.btn-primary:has-text("Next")').isDisabled(), 'the host’s Next is disabled while the vote is open');
   assert((await sam.page.locator('.vote-list .votes').count()) === 0, 'no vote counts while the vote is open');
   assert(await sam.textHas('to vote.'), 'a waiting line names the vote');
+  // REVIEW5_DESIGN M2: the line never names the reader, non-hosts get no second "Waiting for Nick." while the vote is open,
+  // the clock sits at the right of the line, tabular
+  for (const p of phones) {
+    const vl = await p.text('.vote-line');
+    assert(!new RegExp(`\\b${p.name}\\b`).test(vl), `${p.name}: the vote line does not wait for the reader ("${vl.trim()}")`);
+    if (p !== nick) assert(!(await p.textHas('Waiting for Nick.')), `${p.name}: no "Waiting for Nick." under the open vote`);
+  }
+  {
+    const vlb = await sam.page.evaluate(() => { const l = document.querySelector('.vote-line'), c = l && l.querySelector('.clock'); if (!l || !c) return null; const a = l.getBoundingClientRect(), b = c.getBoundingClientRect(); return { right: Math.abs(a.right - b.right), fs: getComputedStyle(c).fontSize, tab: getComputedStyle(c).fontVariantNumeric }; });
+    assert(vlb && vlb.right <= 1 && vlb.fs === '20px' && /tabular/.test(vlb.tab), `M2: the vote clock is right-aligned, 20 px, tabular (${JSON.stringify(vlb)})`);
+  }
   const printW = await sam.page.locator('.vote-list .print').first().evaluate((el) => el.getBoundingClientRect().width / el.closest('button').getBoundingClientRect().width);
   assert(printW > 0.3 && printW < 0.42, `the small print is about 36% wide (${printW.toFixed(2)})`);
   await shot('ending_framed', phones);
   for (const p of phones) {
+    if (p === phones[phones.length - 1]) {   // the last voter is told so (M2)
+      await p.until((g) => (Array.isArray(g.ending.waitingOn) ? g.ending.waitingOn.length : g.players.filter((x) => x.voted === false).length) === 1, 'only one vote left');
+      await settle(250);
+      assert(await p.textHas('Your vote closes it.'), `${p.name}: the last voter reads "Your vote closes it."`);
+      await shot('ending_last_vote', [p]);
+    }
     const notOwn = p.page.locator('.vote-list button:not([disabled])').first();
     await notOwn.click();
   }

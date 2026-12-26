@@ -83,12 +83,15 @@ test('S5: during the reveal a Bravo on a caption not yet shown is refused; the s
 });
 
 /* ── S5: deck tag adjacency and level drift ── */
-test('S5: the deck never deals two cartoons sharing a tag in a row, and drifts easy → medium → hard across a game', () => {
+test('S5: the deck never deals two cartoons sharing a tag in a row, deals the richest drawings first, and drifts easy → medium → hard across a game', () => {
   for (const [n, length, deck] of [[8, 'twice', 'standard'], [3, 'twice', 'family'], [8, 'once', 'everything']]) {
     const t = new Table({ n, seed: `deck-${n}-${length}-${deck}`, settings: { length, deck } });
     const rounds = playGame(t);
     const cards = t.g.usedCardIds.map(id => Deck.byId(id));
     assert.equal(cards.length, rounds);
+    // richness first: a whole game fits inside the detail-3 cards, so nothing sparser is ever dealt
+    for (const c of cards) assert.equal(c.detail, 3, `${deck}/${n}: ${c.id} is detail ${c.detail}`);
+    assert.ok(cards.every(c => !c.broken && c.detail >= Deck.MIN_DETAIL));
     for (let i = 1; i < cards.length; i++) {
       const shared = cards[i].tags.filter(tag => cards[i - 1].tags.includes(tag));
       assert.deepEqual(shared, [], `round ${i + 1}: ${cards[i].id} shares ${shared} with ${cards[i - 1].id}`);
@@ -109,7 +112,7 @@ test('S5: the deck never deals two cartoons sharing a tag in a row, and drifts e
   }
   // the adjacency rule yields only when nothing else is left: a tiny pool of one tag still deals
   const g = E.createGame({ code: 'TAGS', seed: 'tags' });
-  const sameTag = Deck.CARDS.filter(c => c.tags.includes('dog')).slice(0, 2);
+  const sameTag = Deck.allowed('everything').filter(c => c.tags.includes('dog')).slice(0, 2);
   g.usedCardIds = Deck.CARDS.filter(c => !sameTag.includes(c)).map(c => c.id);
   g.settings.deck = 'everything';
   g.cartoon = sameTag[0]; g.usedCardIds.push(sameTag[0].id);

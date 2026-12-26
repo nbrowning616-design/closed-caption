@@ -233,22 +233,35 @@ export function fitPlay(screen) {
   const caps = screen.querySelector('.caps');
   const rowsN = caps ? caps.querySelectorAll('li:not(.more-cue)').length : 0;
   const howto = screen.classList.contains('howto');
-  if (caps && rowsN >= (howto ? 4 : 5) && screen.classList.contains('play') && !screen.classList.contains('full-list')) {
+  const play = screen.classList.contains('play');
+  const phase = screen.dataset.phase;
+  // REVIEW5_DESIGN M1: on Reveal the block holds the tallest step's height for the whole sequence, so the print never moves on Next
+  const rv = phase === 'reveal' && play && !howto ? screen.querySelector('.action > .reveal') : null;
+  const gr = G();
+  if (rv && gr && gr.captions) {
+    rv.style.minHeight = revealHeight(screen, gr) + 'px';
+    const pr = screen.querySelector('.figure .print'); if (pr && pr._refit) pr._refit();
+  }
+  // The measured decisions below are made once per screen (room:round:phase at this viewport, row count) and reused by every
+  // later render of it (a tap, a tick, a state update), so nothing jumps under the finger (REVIEW3_DESIGN M2, REVIEW4_DESIGN S3):
+  // `cls` the full-list / whole-list class, `figH` the figure's pinned height.
+  const g = G();
+  const base = g ? `${g.code}:${g.round}:${g.phase}` : howto ? S.stagedKey : null;   // the demo keys by its own stagedKey
+  const key = caps && play && base ? `${base}:${window.innerWidth}x${window.innerHeight}:${rowsN}` : null;
+  const mem = key ? (S.listCls && S.listCls.key === key ? S.listCls : { key, cls: undefined, figH: null }) : null;
+  if (mem) S.listCls = mem;
+  if (caps && rowsN >= 7) screen.classList.add('many');
+  // S3: on Bets and Late the staged rings live in a fixed column of every row (CaptionRow, `.caps.stage`), so a tap never
+  // changes a row's height; the figure is pinned below so nothing else can move the print either.
+  const betting = phase === 'bets' || phase === 'late';
+  if (caps && rowsN >= (howto ? 4 : 5) && play && !screen.classList.contains('full-list')) {
     const see = screen.querySelector('.strip .see');
     const short = window.innerHeight <= 700;
-    if (rowsN >= 7) screen.classList.add('many');
     const apply = (cls) => { if (cls) screen.classList.add(cls); if (cls === 'full-list' && see) see.hidden = false; };
-    // The full-list / whole-list decision is made once per screen (room:round:phase at this viewport) and reused by every
-    // later render of it (a tap, a tick, a state update), so a list never jumps under the finger (REVIEW3_DESIGN M2).
-    const g = G();
-    const phase = screen.dataset.phase;
-    const base = g ? `${g.code}:${g.round}:${g.phase}` : howto ? S.stagedKey : null;   // the demo keys by its own stagedKey
-    const key = base ? `${base}:${window.innerWidth}x${window.innerHeight}:${rowsN}` : null;
-    const remembered = key && S.listCls && S.listCls.key === key;
-    let cls = remembered ? S.listCls.cls : undefined;
-    if (cls === undefined && howto && short && phase !== 'read') cls = 'full-list';   // the lesson: flat rule, no measuring
-    else if (cls === undefined && rowsN >= 7 && short) cls = 'full-list';                     // C3 at a full table, no stamp (S1)
+    let cls = mem ? mem.cls : undefined;
     const pr = screen.querySelector('.figure .print');
+    if (cls === undefined && howto && short && phase !== 'read') cls = 'full-list';   // the lesson: flat rule, no measuring (REVIEW4_DESIGN N4 measured and left: see CLIENT_NOTES)
+    else if (cls === undefined && rowsN >= 7 && short) cls = 'full-list';                     // C3 at a full table, no stamp (S1)
     if (cls !== 'full-list') settlePrint(pr);   // an adopted print carries its old size; the cue below is measured against the settled one
     if (cls === undefined) {
       const scrolls = caps.scrollHeight > caps.clientHeight + 1;
@@ -260,14 +273,26 @@ export function fitPlay(screen) {
         // The list shows whole and the print takes what is left; when that is no print at all (under 110 px) or the whole
         // list cannot fit, the figure goes and the list gets the screen (C3), with the print one tap away.
         screen.classList.add('whole-list'); cls = 'whole-list';
-        if (pr && pr._refit) pr._refit();
+        settlePrint(pr);   // zeroed first: a print still at its old size holds the box open and would be measured against itself
         const h2 = pr ? pr.getBoundingClientRect().height : 0;
         if (h2 < 110 || screen.scrollHeight > screen.clientHeight + 1) { screen.classList.remove('whole-list'); cls = 'full-list'; }
       }
     }
     apply(cls);
-    if (key) S.listCls = { key, cls };
+    if (mem) mem.cls = cls;
     fitLists(screen);   // the cue follows the new layout
+  }
+  // S3: while the list takes taps, the figure is pinned at the height the first render gave it, so a tap that changes the
+  // column (the tray's line, a late chip arriving) is absorbed by the list, never by the print.
+  // Once the bet is placed there is nothing left to tap: the figure is free again and takes the room the Place button leaves.
+  if (mem && betting && !screen.classList.contains('full-list') && caps.querySelector('button.cap-tap:not([disabled])')) {
+    const fig = screen.querySelector('.figure'); const pr = fig && fig.querySelector('.print');
+    if (fig && pr && pr.offsetHeight) {
+      if (mem.figH == null) { settlePrint(pr); mem.figH = Math.round(fig.getBoundingClientRect().height); }
+      fig.style.flex = `0 0 ${mem.figH}px`;
+      if (pr._refit) pr._refit();
+      fitLists(screen);
+    }
   }
 }
 
@@ -701,7 +726,7 @@ function Write(g, moment) {
 // opts: { tap(c), tappable(c), staged: [keys], lift(c), showChips, stealable, steal(ch), dropAt, glide: {chipId, fromId, at}, flipAt }
 function CaptionList(g, opts = {}) {
   const dense = g.captions.length >= 6;
-  const ul = h('ul', { class: 'caps' + (dense ? ' dense' : '') + (opts.stealable ? ' steal' : ''), 'aria-label': 'Captions' });
+  const ul = h('ul', { class: 'caps' + (dense ? ' dense' : '') + (opts.stealable ? ' steal' : '') + (opts.stage ? ' stage' : ''), 'aria-label': 'Captions' });
   for (const c of g.captions) ul.appendChild(CaptionRow(g, c, opts));
   // The honest cue at the list's foot when it scrolls ("2 more below", C3): sticky, so it stays until the end is reached
   ul.appendChild(h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
@@ -729,9 +754,14 @@ function CaptionRow(g, c, opts) {
   const meta = h('span', { class: 'cap-meta' });
   if (c.mine) meta.appendChild(h('span', { class: 'you-tag' }, 'yours'));
   const staged = (opts.staged || []).filter((k) => k === c.key).length;
-  if (staged) {
-    // Ghost rings while staged; filled once placed (the bet landed, REVIEW2_DESIGN 19). Still secret to the others.
-    const set = h('span', { class: 'chipset staged', onclick: opts.lift ? (e) => { e.stopPropagation(); opts.lift(c); } : null });
+  let stage = null;
+  if (opts.stage) {
+    // REVIEW4_DESIGN S3: on Bets and Late your rings (ghost while staged, filled once placed, REVIEW2_DESIGN 19) live in a
+    // fixed column at the right edge of every row, there from the first render, so no row ever changes height on a tap.
+    stage = h('span', { class: 'cap-stage chipset' + (staged ? ' staged' : ''), onclick: staged && opts.lift ? (e) => { e.stopPropagation(); opts.lift(c); } : null });
+    for (let i = 0; i < staged; i++) stage.appendChild(Chip(S.you, opts.placed ? '' : 'ghost'));
+  } else if (staged) {
+    const set = h('span', { class: 'chipset staged' });
     for (let i = 0; i < staged; i++) set.appendChild(Chip(S.you, opts.placed ? '' : 'ghost'));
     meta.appendChild(set);
   }
@@ -766,6 +796,7 @@ function CaptionRow(g, c, opts) {
   }
   if (meta.childNodes.length) body.appendChild(meta);
   row.appendChild(body);
+  if (stage) row.appendChild(stage);
   li.appendChild(row);
   return li;
 }
@@ -804,7 +835,7 @@ function BetUI(g) {
   const waiting = others.length ? `Waiting for ${listNames(others)}.` : 'Waiting.';
   if (m && m.sittingOut) {
     return [h('div', { class: 'tray' }, h('span', { class: 'hint' }, 'You deal in from the next round.'), clock),
-      CaptionList(g, { showChips: late })];
+      CaptionList(g, { showChips: late, stage: true })];
   }
   if (placed || (late && max === 0)) {
     const mineKeys = (g.myBet && g.myBet.chips) || [];
@@ -812,7 +843,7 @@ function BetUI(g) {
     const inHand = !late && placed && mineKeys.length === 1 && m && (m.chipsLeft == null || m.chipsLeft >= 1);
     return [
       h('div', { class: 'tray' }, h('span', { class: 'hint' }, placed && mineKeys.length ? `${inHand ? 'Placed, one in hand.' : 'Placed.'} ${waiting}` : waiting), clock, more),
-      CaptionList(g, { staged: mineKeys, placed: true, showChips: late }),
+      CaptionList(g, { staged: mineKeys, placed: true, showChips: late, stage: true }),
     ];
   }
   const staged = stagedFor(g, max);
@@ -840,7 +871,7 @@ function BetUI(g) {
       clock,
       h('span', { class: 'hint' }, hint),
       more),
-    CaptionList(g, { staged, tap, lift, tappable: (c) => !c.mine, showChips: late }),
+    CaptionList(g, { staged, tap, lift, tappable: (c) => !c.mine, showChips: late, stage: true }),
     late
       ? h('div', { class: 'btn-row' },
         Secondary('Pass', () => once('pass', () => { send({ type: 'pass' }); if (!S.demo) { g.myBet = { placed: true, chips: [] }; render(); } })),
@@ -905,6 +936,8 @@ export function RevealBlock(g, c) {
   const who = c.real
     ? h('p', { class: 'who real' }, h('span', { class: 'sc' }, 'The real caption'), also ? h('span', { class: 'also' }, ` ${also === S.you ? 'You' : nameOf(also)} wrote it too.`) : null)
     : h('p', { class: 'who' }, c.authorId === S.you ? 'You wrote it.' : `${nameOf(c.authorId)} wrote it.`, c.faceDown ? ' The Closed Caption.' : '');
+  // REVIEW5_DESIGN M1: every slot is rendered on every step (empty when unused, each with its min-height in CSS), the framed
+  // line in a slot of its own, so the block's height does not depend on the step and the print above it never moves.
   const block = h('section', { class: 'reveal' },
     h('p', { class: 'progress sc' }, `${shown} of ${total}`),
     h('p', { class: 'big' }, c.text),
@@ -914,11 +947,31 @@ export function RevealBlock(g, c) {
   } else block.appendChild(h('div', { class: 'chips-line' }, h('span', { class: 'muted' }, c.real ? 'Nobody found it.' : 'Nobody fell for it.')));
   block.appendChild(h('div', { class: 'pts num' }, (c.points || []).map((p) =>
     h('span', null, h('b', null, (p.pts > 0 ? '+' : '') + p.pts), ' ', p.pid === S.you ? 'you' : nameOf(p.pid), WHY[p.why] ? `, ${WHY[p.why]}` : ''))));
-  const foot = h('div', { class: 'foot' });
-  if (c.framed) foot.appendChild(h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.'));
-  if (!c.mine && !c.real && c.authorId !== S.you) foot.appendChild(Bravo(c));
-  block.appendChild(foot);
+  block.appendChild(h('div', { class: 'framed' }, c.framed ? h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.') : null));
+  block.appendChild(h('div', { class: 'foot' }, (!c.mine && !c.real && c.authorId !== S.you) ? Bravo(c) : null));
   return block;
+}
+// M1: the one thing the slots cannot reserve is wrapping (a three-line caption, a chips line or a points line that wraps on a
+// narrow phone). Once per reveal sequence the block is measured for every caption of the round (text and chips are known
+// from the bets; the points of an unrevealed caption are stood in for by one entry per chip plus the writer's, which is what
+// the engine awards at most) and the tallest becomes the block's min-height for the whole sequence.
+function revealHeight(screen, g) {
+  const key = `${g.code}:${g.round}:reveal:${window.innerWidth}x${window.innerHeight}`;
+  if (S.revealH && S.revealH.key === key) return S.revealH.h;
+  const act = screen.querySelector('.action');
+  const probe = h('div', { style: `position:absolute;left:0;top:0;width:${act ? act.clientWidth : screen.clientWidth}px;visibility:hidden;pointer-events:none` });
+  screen.appendChild(probe);
+  let max = 0;
+  for (const c of g.captions) {
+    const chips = c.chips || [];
+    const points = c.revealed ? c.points : [...chips.map((ch) => ({ pid: ch.ownerId, pts: 2, why: ch.blind ? 'blind' : 'late' })), { pid: c.authorId || S.you, pts: 1, why: 'writer' }];
+    const stand = Object.assign({}, c, { revealed: true, text: c.text || '', authorId: c.authorId || S.you, real: !!c.real, points, framed: true });
+    const b = RevealBlock(g, stand); probe.appendChild(b);
+    max = Math.max(max, b.getBoundingClientRect().height); b.remove();
+  }
+  probe.remove();
+  S.revealH = { key, h: Math.ceil(max) };
+  return S.revealH.h;
 }
 function Reveal(g) {
   const c = shownCaption(g);
@@ -944,11 +997,14 @@ function Scores(g) {
   const fakes = (g.captions || []).filter((c) => !c.real && c.text);
   const list = fakes.length ? h('div', { class: 'round-list' + (fakes.length >= 6 ? ' many' : '') },
     h('p', { class: 'h sc' }, 'This round'),
-    h('ul', null, fakes.map((c) => h('li', null,
+    // REVIEW5_DESIGN L1: your own row has no control; its count reads "Bravo! 2", muted, at the right of the by-line, so the
+    // caption keeps the full measure (a column-wide blank cost the 360×640 list its fourth row)
+    h('ul', null, fakes.map((c) => { const own = c.mine || c.authorId === S.you; return h('li', null,
       h('span', { class: 'cap' },
         h('span', { class: 'cap-text' }, c.text),
-        h('span', { class: 'by sc' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, c.framed ? h('span', { class: 'framed-line' }, 'Framed.') : null)),
-      (!c.mine && c.authorId !== S.you) ? Bravo(c) : h('span', { class: 'bravo plain', 'aria-hidden': 'true' }, c.bravos > 0 ? h('span', { class: 'n num' }, c.bravos) : null))),
+        h('span', { class: 'by sc' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, c.framed ? h('span', { class: 'framed-line' }, 'Framed.') : null,
+          own && c.bravos > 0 ? h('span', { class: 'bravo plain', 'aria-hidden': 'true' }, h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos)) : null)),
+      own ? null : Bravo(c)); }),
     h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }))) : null;
   const last = lastRound(g);
   const nd = nextDealerId(g);
@@ -966,6 +1022,8 @@ function nightWinners(e) {
 function framedFor(e, w) {
   return (e.framed || []).find((x) => x.caption === w.caption && (w.cartoonId == null || x.cartoonId === w.cartoonId)) || Object.assign({ image: `card_${w.cartoonId}.jpg` }, w);
 }
+// Nobody voted at all: no Caption of the Night, but every frame still hangs (the Gallery took them when they were framed)
+const noVotesLine = (n) => `No votes. ${n === 2 ? 'Both' : 'All ' + (['', '', '', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] || n)} hang in the Gallery.`;
 function Ending(oldPrint) {
   const g = G(); const e = g.ending || {}; const step = g.step || 0;
   const hostMe = isHost();
@@ -1004,11 +1062,14 @@ function Ending(oldPrint) {
       const closed = !voteOpen;
       const wonKeys = winners.map((w) => `${w.cartoonId}|${w.caption}`);
       // C14: the server says who has voted (`players[].voted`, or `ending.waitingOn`); the line names who is left
-      const pending = Array.isArray(e.waitingOn) ? e.waitingOn.map(nameOf)
-        : g.players.filter((p) => !p.gone && !p.sittingOut && p.connected !== false && p.voted === false).map(shownName);
+      // REVIEW5_DESIGN M2: the line never waits for the reader — the others are named; when only you are left, it says so
+      const pendingIds = Array.isArray(e.waitingOn) ? e.waitingOn
+        : g.players.filter((p) => !p.gone && !p.sittingOut && p.connected !== false && p.voted === false).map((p) => p.id);
+      const meLeft = pendingIds.includes(S.you);
+      const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
       // C15: the masthead already says Caption of the Night; the closed line is the name alone ("Lee." / "Shared.")
       body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' },
-        closed ? (winners.length > 1 ? 'Shared.' : winners.length ? `${winners[0].author || 'Someone'}.` : 'No votes.') : 'Pick one. Not your own.'));
+        closed ? (winners.length > 1 ? 'Shared.' : winners.length ? `${winners[0].author || 'Someone'}.` : noVotesLine(framed.length)) : 'Pick one. Not your own.'));
       body.appendChild(h('ul', { class: 'vote-list' }, framed.map((f) => {
         const own = f.authorId === S.you;
         const won = closed && wonKeys.includes(`${f.cartoonId}|${f.caption}`);
@@ -1019,7 +1080,7 @@ function Ending(oldPrint) {
         h('span', { class: 'caption' }, f.caption),
         h('span', { class: 'by' }, own ? 'yours' : (f.author || 'Someone'), closed && f.votes != null ? h('span', { class: 'votes num' }, ` · ${f.votes}`) : null)));
       })));
-      if (voteOpen) body.appendChild(h('p', { class: 'line' }, pending.length ? `Waiting for ${listNames(pending)} to vote.` : 'Waiting for the table to vote.', e.voteEnds ? [' ', h('span', { class: 'num', 'data-clock': e.voteEnds }, '')] : null));
+      if (voteOpen) body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
     }
   } else {
     if (winners.length === 1) body.appendChild(FramedCard(framedFor(e, winners[0]), 'Caption of the Night'));
@@ -1035,7 +1096,11 @@ function Ending(oldPrint) {
   const foot = h('div', { class: 'foot' });
   if (step < 3) {
     if (hostMe) foot.appendChild(StepBtn(g, 'Next', next, { disabled: step === 2 && voteOpen }));
-    else foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));
+    else if (g.dealerAway && g.moverId === S.you) {
+      // REVIEW4_ENG S1: the host's phone has been off DEALER_AWAY_MS in the ending; this phone may move the table on
+      // (step 2 still waits for the vote to close on its own clock, so the button waits with it)
+      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on' })), step === 2 && voteOpen ? { disabled: true } : {}));
+    } else if (!(step === 2 && voteOpen)) foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));   // M2: the vote line already says what the table waits on
   } else {
     if (hostMe) foot.appendChild(Primary('Play again', () => once('play_again', () => send({ type: 'play_again' }))));
     else foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)} to deal again.`));

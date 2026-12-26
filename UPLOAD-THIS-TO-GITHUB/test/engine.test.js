@@ -532,6 +532,79 @@ test('the ending: host taps through; framed vote; play again resets to the lobby
   assert.equal(u.g.step, u.g.framedTonight.length ? 2 : 3);
 });
 
+test('host away in the ending (REVIEW4_ENG S1): the first other seat moves on; the vote still closes on its clock', () => {
+  const t = new Table({ n: 4, seed: 'hostaway', settings: { length: 'once' } });
+  playGame(t);
+  const [nick, sam, dana, lee] = t.pids;
+  assert.equal(t.host, nick);
+  t.next('ending:0', nick);
+  assert.equal(t.g.step, 1);
+  t.g.framedTonight = [
+    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: nick, author: 'Nick', at: 1 },
+    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: sam, author: 'Sam', at: 2 },
+  ];
+  // the host's phone dies at step 1
+  t.do({ type: 'disconnect', pid: nick });
+  assert.equal(t.view(sam).dealerAway, false);
+  assert.equal(t.view(sam).moverId, null);
+  t.do({ type: 'move_on', pid: sam }, { expectError: true });
+  t.do({ type: 'next', pid: sam, from: 'ending:1' }, { expectError: true });
+  // the moment is a deadline (so the server broadcasts it)
+  assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.now + E.DEALER_AWAY_MS, action: { type: 'tick' } });
+  t.tick(E.DEALER_AWAY_MS - 1);
+  assert.equal(t.view(sam).dealerAway, false);
+  t.tick(2);
+  assert.equal(t.view(sam).dealerAway, true);
+  assert.equal(t.view(sam).moverId, sam);            // the first seated connected non-host phone
+  assert.equal(t.view(dana).moverId, sam);
+  assert.equal(t.g.message.text, 'Nick’s phone has gone quiet.');
+  t.do({ type: 'move_on', pid: dana }, { expectError: true });
+  t.do({ type: 'move_on', pid: sam });
+  assert.equal(t.g.step, 2);
+  assert.equal(t.g.message.text, 'The table moved on without Nick.');
+  // step 2: the vote is open; nobody can move on past it, host or not
+  assert.equal(t.view(sam).ending.voteOpen, true);
+  assert.equal(t.view(sam).dealerAway, true);
+  t.do({ type: 'move_on', pid: sam }, { expectError: true });
+  t.do({ type: 'finale_vote', pid: dana, cartoonId: 114, caption: 'Two.' });
+  // the vote closes on its 45 s clock regardless of the host (Sam and Lee never vote)
+  assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.g.phaseAt + E.VOTE_MS, action: { type: 'tick' } });
+  t.tick(E.VOTE_MS + 1);
+  assert.equal(t.view(sam).ending.voteOpen, false);
+  assert.deepEqual(t.g.ending.nightWinners.map(w => w.caption), ['Two.']);
+  t.do({ type: 'move_on', pid: sam });
+  assert.equal(t.g.step, 3);
+  assert.equal(t.view(sam).dealerAway, false);        // step 3 waits on nobody
+  assert.equal(t.view(sam).moverId, null);
+  // and the host coming back ends it: a fresh table, host off at step 0, back before anyone moves
+  const u = new Table({ n: 3, seed: 'hostback', settings: { length: 'once' } });
+  playGame(u);
+  u.do({ type: 'disconnect', pid: u.host });
+  u.tick(E.DEALER_AWAY_MS + 1);
+  assert.equal(u.view(u.pid(1)).moverId, u.pid(1));
+  u.do({ type: 'connect', pid: u.host });
+  assert.equal(u.view(u.pid(1)).dealerAway, false);
+  u.do({ type: 'move_on', pid: u.pid(1) }, { expectError: true });
+  u.next('ending:0', u.host);
+  assert.equal(u.g.step, 1);
+  // a table where nobody voted at all: no winners, step 3 reached by the host
+  const w = new Table({ n: 3, seed: 'novotes', settings: { length: 'once' } });
+  playGame(w);
+  w.next('ending:0', w.host);
+  w.g.framedTonight = [
+    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: w.pid(0), author: 'Nick', at: 1 },
+    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: w.pid(1), author: 'Sam', at: 2 },
+  ];
+  w.next('ending:1', w.host);
+  w.tick(E.VOTE_MS + 1);
+  assert.equal(w.view(w.host).ending.voteOpen, false);
+  assert.deepEqual(w.g.ending.nightWinners, []);
+  assert.equal(w.view(w.host).ending.framed.length, 2);   // both still in the ending's framed list (the Gallery keeps every frame)
+  w.next('ending:2', w.host);
+  assert.equal(w.g.step, 3);
+  assert.equal(w.view(w.host).ending.nightWinner, null);
+});
+
 test('settings: host only, lobby only, valid values', () => {
   const t = new Table({ n: 3, seed: 'set' });
   t.do({ type: 'settings', pid: t.pid(1), timer: 60 }, { expectError: true });

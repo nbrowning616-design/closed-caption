@@ -74,6 +74,15 @@
   (`no-cache` html/js/css/json; `immutable` 1 y fonts/images/living/icons); `/build.json`, `/ping`; `uuid` dropped;
   Node 22 pinned; `npm ci --omit=dev`; keep-awake workflow restored.
 
+## Review round 4 (Dec 26, qa/REVIEW4_ENG.md) — what the engine did
+- S1 host away in the ending: `waitedOnId(game)` names whose one button the table waits on (the dealer in `DEALER_PHASES`,
+  the host in `ending` steps 0–2); `dealerAway`, `moverId`, `moveOn` (→ `endingNext`, so step 2 still refuses while the vote
+  is open), the "phone has gone quiet" line and `nextDeadline` (a tick at `disconnectedAt + DEALER_AWAY_MS` for the host in
+  the ending) all run off it. Test `host away in the ending` in `test/engine.test.js` (also covers the no-votes close:
+  `nightWinners` empty, `framed` intact). `npm test`: 97 pass.
+- Note for the deck engineer: card 113 is `detail: 1` since Dec 26 and out of every deck; the e2e's forced plain card is now
+  120 (`qa/e2e.mjs` `PLAIN_CARD`).
+
 ## Open doubts
 1. Timer restart on a skip: the brief does not say; the clock restarts with the new cartoon (feels right, easy to change).
 2. "Once around" with a late joiner: the joiner deals when the deal reaches their seat in the current lap, so a lap can be

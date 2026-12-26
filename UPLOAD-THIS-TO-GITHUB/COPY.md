@@ -49,7 +49,7 @@ Scores: Dana +4 (writer, two chips on A), Sam +2 (writer, Nick's chip on the Clo
 
 | # | Beat | Lesson line | What the demo shows |
 |---|------|-------------|---------------------|
-| 1 | The deal | Everyone sees the same cartoon. Its real caption is hidden. | Card 878 inks in and pushes in on the Write screen. Timer at 2:00. |
+| 1 | The deal | Everyone sees the same cartoon. Its real caption is hidden. | Card 878 appears, still, on the Write screen. Timer at 2:00. |
 | 2 | Write | Everyone writes a fake. Make it sound like the real one. | Your field holds B. |
 | 3 | The Closed Caption | One caption is face-down: the Closed Caption. Usually a fake, sometimes the real one. | The list: A, the face-down slot, B (yours), C. |
 | 4 | Read | Nick, the dealer, reads them aloud. Then he opens the betting. | "Nick is reading." |

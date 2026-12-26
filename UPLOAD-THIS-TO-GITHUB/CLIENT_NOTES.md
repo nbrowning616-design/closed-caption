@@ -21,7 +21,9 @@
     goes (`full-list`), "See the cartoon" appears in the strip (opens the zoom) and, under 700 px with ≥ 7 captions (`many`),
     rows go compact (15 px italic, 40 px). Eight players at 360×640: nine rows, no scroll, no stamp (C3).
     The decision is made once per screen and kept (`S.listCls`, keyed room:round:phase + viewport + row count), so a tap, a tick
-    or a state update re-renders into the same layout and the list never jumps under the finger (REVIEW3_DESIGN M2). Two flat
+    or a state update re-renders into the same layout and the list never jumps under the finger (REVIEW3_DESIGN M2). The same
+    sticky record holds the two round-4 measurements (REVIEW4_DESIGN S3, below): `rows` (the chip line reserved per caption)
+    and `figH` (the figure's pinned height). Two flat
     rules skip the measuring: ≥ 7 rows under 700 px → `full-list` (S1: Read gets "See the cartoon" like Bets); in the how-to under
     700 px every list step but Read → `full-list` (Read keeps the print, reveal steps keep it, no blink).
   - The honest cue (M1): a row counts as cut only when its *text* is cut (`rowBottom`: the credit / caption body, not the padding
@@ -66,16 +68,11 @@
   `pageshow` (bfcache) and `online` reconnects, `/ping` every 5 min while in a room, `store` with an in-memory fallback when
   localStorage throws, seals older than 6 h pruned on boot, Gallery merge from the server's `gallery` message (dedupe by
   cartoonId + `norm(caption)`), career applied once per `code|gameNo|verdicts`.
-- `living.js` the living cartoon (§5, retuned under RULINGS_R3 L1): ink-in 0–1.2 s (WAAPI on `mask-position`; the gradient's
-  ink ends at 60 % and its feather at 66.7 % of a three-frame mask, travelling 100 % → 38 %, so the front draws across the page
-  for the whole 1.2 s with a 20 % feather and no dead time); camera 1.2 → 7.0 s ease-in-out — plain cards `translate(0, 2%)
-  scale(1.10)` (a 2 % drift toward the upper centre), masked cards subject `translate(0, −1.5%) scale(1.15)` with one breathe
-  of ±0.4 % and background `scale(1.06)`, both about the subject centroid (cx, cy); held after 7 s (`heldTransform`, the same
-  numbers the still mounts use). Nothing runs after 7 s (no rAF). The zoom shows the untransformed image.
-  Proof: `node qa/film.mjs [ids]` records a 390×844 phone and writes `qa/film/card_<id>.webm` + `card_<id>_sheet.png` — the
-  recorded frames at 0.4 / 1.0 / 2.5 / 5.0 / 7.5 s (timed by a film-only bar the script injects, 1 px = 10 ms) beside the
-  untransformed image. Checked by eye Dec 25: masked 1090, 1132, 1007; plain 878, 1106, 1116. The print dispatches a `fit` event whenever it is sized (Write's pin listens). Asset names come from
-  the view as sent (`cartoon.living.bg` / `.m` carry the hashed filenames from `living/index.json`; the client never builds them).
+- `living.js` the cartoon print (§5, still since Dec 26): frame + 12 px margin + the plain image, fitted to the box at the
+  image's aspect; `.print.appear` fades it in over 240 ms on a cartoon's first mount (the UI's ease; the reduced-motion block
+  cancels it); nothing transforms the print or the image, ever. `freezeCartoon` is a safe no-op. Video cards (for later) play once
+  muted and hold the last frame; seen again they show the poster. The print dispatches a `fit` event whenever it is sized (Write's
+  pin listens). `cartoon.living` may still arrive in the view; the client ignores it and never requests `/living/*`.
   `zoom.js`, `gallery.js`, `howto.js` (17 steps, every lesson line two lines at 360; your caption B is yours from the first list,
   revealed as "You wrote it." at 3 of 4, the real one at 4 of 4; the lists show whole; the first betting step waits for a tap on a
   caption, betting steps ≥ 10 s, left third of the screen = back, Back/Next in the foot, Back disabled on step 1, demo controls in
@@ -83,11 +80,11 @@
   that start when the step mounts (M3: 40 / 30 / 25 / 20 s on steps 5, 6, 7, 12 — never a dead "0", never the 10-s accent);
   the wrapper carries `data-phase` so `fitPlay` knows the step's phase.
 - `rules.html` (Bravo: "on the reveal and on the scores", C11), `privacy.html` ("Hosting"), `manifest.json`. `dev/fixtures.js`
-  (57 fixtures incl. `write_long`, `scores_four` and the eight-player set `read_eight` / `bets_eight` / `drop_eight` /
+  (59 fixtures incl. `write_long`, `scores_four`, `ending_2_novotes`, `ending_1_host_away` and the eight-player set `read_eight` / `bets_eight` / `drop_eight` /
   `late_eight` / `scores_eight`; `params` for draft/staged/error) + `dev/index.html` harness.
 
 ## Run
-- Harness (no server): `node qa/shots.mjs [filter]` → `qa/shots/<fixture>_<w>x<h>.png` (57 fixtures × 4 viewports) and a failure
+- Harness (no server): `node qa/shots.mjs [filter]` → `qa/shots/<fixture>_<w>x<h>.png` (59 fixtures × 4 viewports) and a failure
   table (overflow, overlapping interactive boxes, targets < 44 px, console errors, > 40 px of paper between a height-limited
   print and the list, column content cut at the bottom, and the list rules: a cut caption row must have the "n more below" cue
   with the right count, no cue with nothing hidden, no list scrolling beside a stamp-sized print, no print under 100 px,
@@ -101,8 +98,7 @@
   failures; `npm test`: 95 pass.
 
 ## What the e2e now covers beyond the first pass
-Paused WAAPI frames of the ink-in at 400/1200/2500/7000 ms with a pixel check (400 ms: top-left inked, bottom-right paper, ~53 %
-covered; the subject at 2.5 s between 1.01 and 1.12, 1.15 at 7 s; the plain card held at 1.10 at 7.5 s); the invite QR; cache-busted scripts, styles and module imports; two Sams told apart; a copy of another player's
+(The ink-in / push / tilt checks of earlier rounds are gone with the motion, Dec 26; the e2e now checks the print is still.) The invite QR; cache-busted scripts, styles and module imports; two Sams told apart; a copy of another player's
 caption refused with the new line; "n over." count; ghost staged chips; the 24 px tray clock; no Bravo in lists; points labelled
 by reason; Bravo on the reveal → framed; "Sam deals next."; the This-round list and framing from the scores screen; two held
 chips placed late (R5; the blind clock runs out once, ≤ 30 s); "Dana’s phone has gone quiet."; the merged real caption (Sam
@@ -121,6 +117,58 @@ the vote is closed). The e2e asserts the honest This-round cue at four players (
 must be empty) and the new living timings; the shots harness and the e2e count a cut row by its text, as the app does.
 Green Dec 25: `npm test` 96, `node qa/shots.mjs` 228 / no failures, e2e 360×640 and 390×844 at four and eight players.
 
+## Round 4 (Dec 26)
+- **S3, the page breathing on the first bet tap** — fixed structurally, Bets and Late only (`.caps.stage`):
+  1. *A rings column on every row.* Your rings (ghost while staged, filled once placed) no longer go in the meta line. Every
+     bettable row's grid has a third, fixed column at its right edge — 33 px, what two 14 px rings and their gap need, 41 px
+     with the column gap — there from the screen's first render and vertically centred (`CaptionRow`, `.cap-stage`), so
+     staging or lifting a chip changes no row's height, ever. The caption measure is 41 px narrower on these two screens
+     only; Read, Drop, Steal and the rest are untouched. Tapping the rings lifts the chip, as before.
+  2. *Pinned figure.* While the list takes taps (`button.cap-tap` enabled) the figure is pinned (`flex: 0 0 <figH>`) at the
+     height the first render gave it (`S.listCls.figH`, measured after `settlePrint`), so nothing else (the tray's line, a
+     late chip) can move the print either. Once the bet is placed the figure is free again and takes the Place button's room.
+  3. *The print at 360×640.* The narrower measure wrapped two more rows there and left the five-row round-1 print at 140 px.
+     On short phones (≤ 700 px) the two betting screens set their captions in the dense metric the six-caption list already
+     uses (16 px / 1.3; seven or more rows keep the compact 15 px): the round-1 print is 209 px at 360×640 (344 → 350 px at
+     390×844). Fixture `bets_five` (dev) is that list.
+  Proof in `qa/e2e.mjs`: Sam's Double Down goes on a two-line caption (Lee's round-1 caption is two lines at every size); the
+  print's, the tray's and every row's bounding box is read before, after the first and after the second tap and must be
+  identical (±1 px); the two rings must sit in the column to the right of the text; the print must be ≥ 170 px unless the
+  C3 nine-row rule applies. Logged as `S3: …`; green at 360×640 (print 209 px) and 390×844 (print 350 px), four and eight players.
+- **Tilt depth on layered cards**: built in Round 4, removed Dec 26 on the owner's ruling (see the Dec 26 section below).
+- **REVIEW4_ENG S1 on the phone**: in the ending (steps 0–2) a non-host phone with `g.dealerAway && g.moverId === S.you` shows
+  "Move on without Nick" (secondary button, `move_on`; disabled at step 2 while the vote is open, like the host's Next). E2e:
+  Nick's page is closed at step 1, Sam gets the button after DEALER_AWAY_MS, Dana still sees "Waiting for Nick.", Sam moves on,
+  the vote opens, Nick comes back by automatic return and is host again (`ending_host_away`, `ending_moved_on` screens).
+- **No votes**: the closed line at step 2 is "No votes. Both hang in the Gallery." (two framed) / "No votes. All three hang in
+  the Gallery." (three or more; `noVotesLine`). The Gallery never depended on the vote: `cc.gallery` takes `ending.framed`
+  whole at the ending (`net.js rememberFromView`) and the server's `gallery` message on hello; step 3 keeps "<winner> took it."
+- **N4 (how-to steps 8–11 void at 360)** measured and left as is: with the flat rule lifted for drop/steal/stolen/flip the
+  print would be 206 px on step 8 and 182 px on step 11, but only ~144 px on steps 9–10 (the 44 px steal targets and the
+  "Nick is choosing a chip." line take the room), so the print would come and go 8 → 9 → 11 — the blink M2 removed. Either all
+  of 5–12 or none, as the reviewer said; none for now.
+- Green Dec 26: `npm test` 97, `node qa/shots.mjs` 240 / no failures, e2e 360×640 and 390×844 at four and eight players.
+
+## Dec 26: motion removed
+Owner's ruling on the tilt-depth demo: "No tilt and no movement. Too distracting." The cartoon is still. `public/living.js` is
+now the plain print (image, fit, `fit` event, video-card support kept for later; `freezeCartoon` a no-op); the ink-in, the camera
+choreography, the layered bg/subject planes, the tilt code, `requestMotion` / `motionAllowed` and the `cc.motion` key are gone,
+with their calls in `app.js`. The only motion left is a 240 ms opacity fade on a cartoon's first mount (`.print.appear`), none
+under reduced motion. The server still sends `cartoon.living` in the view (harmless, untouched); the client never requests
+`/living/*` — the e2e logs every request and asserts none, and checks the print's transform is identity 1 s and 8 s after the
+deal and after a re-render. `qa/film_tilt.mjs` deleted; `qa/film.mjs` left as is (it films whatever the client shows).
+
+Same pass, REVIEW5_DESIGN: **M1** `RevealBlock` renders every slot on every step (progress, big, who, chips-line, pts, a `.framed`
+slot of its own, foot), each with its CSS min-height (`.reveal` min-height = the slot sum, 234 / 250 px); on top, once per
+reveal sequence `revealHeight` renders the block for every caption of the round off-screen (texts and chips are known; an
+unrevealed caption's points stood in for by one entry per chip plus the writer's) and the tallest becomes the block's
+min-height for the whole sequence, so wrapping cannot move the print either. E2e: the print's box is identical (±1 px) on all
+five reveal steps on every phone at 360×640 and 390×844. **M2** the vote line names the others only (`S.you` filtered before
+`nameOf`), "Your vote closes it." when only you are left, no "Waiting for Nick." foot for non-hosts while the vote is open,
+the clock right-aligned, 20 px, tabular (`.vote-line`); e2e checks all four. **L1** your own scores row shows "Bravo! 2"
+muted, on the by-line's right (a column-wide blank cost the 360×640 list its fourth row). **L2** `text-wrap: balance` on the
+reveal caption, the vote-list captions and the framed card. L3–L5 not taken.
+
 ## Not done, and why
 - REVIEW2_DESIGN 18 (every chip set on the meta line at ≤ 5 captions / ≥ 800 px): not cheap — the inline-or-wrap rule is what keeps
   six-caption lists on one screen; left as is.
@@ -130,5 +178,5 @@ Green Dec 25: `npm test` 96, `node qa/shots.mjs` 228 / no failures, e2e 360×640
   state), as REVIEW2_DESIGN 9 asked; the alternative was the same paper between the drawing and the field.
 
 ## Known gaps / for the server
-- og-image.png (REVIEW_DESIGN 31) not redrawn. Living masks and pinch zoom still unverified on a real iPhone.
+- og-image.png (REVIEW_DESIGN 31) not redrawn. Pinch zoom still unverified on a real iPhone.
 - Video cards wired, untested (no `.mp4` in the deck).

@@ -1,5 +1,6 @@
 node_modules/
 qa/shots/
 qa/e2e/
-qa/film/*.webm
+qa/film/
 qa/living/
+qa/richness/

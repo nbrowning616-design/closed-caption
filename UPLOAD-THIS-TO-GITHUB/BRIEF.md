@@ -34,7 +34,7 @@ the deal passes to the left (seat order = join order) after every round.
   - Family = cards with neither `adult` nor `spicy`. Standard = not `spicy`. Everything = all.
 
 **A round**
-1. **Write.** The cartoon on every phone, big, alive (see §5). Everyone, dealer included, writes one
+1. **Write.** The cartoon on every phone, big and still (see §5). Everyone, dealer included, writes one
    fake caption (≤ 100 characters). Captions are tidied by `polish.js` (capitals, punctuation, curly
    quotes, likely typos get one "Fix the spelling?" prompt) so style never gives the real one away.
    Timer per the lobby setting; when it ends, anyone who hasn't written is out of this round's writing
@@ -119,7 +119,7 @@ Small links: How to play · The Gallery · Rules. A tiny rating number if this p
 marked). Host: three button rows (Timer / Length / Cartoons) and **Start** (enabled at 3+ players).
 Others: "Waiting for Nick to start." Host can remove a player (long-press or small ×).
 
-**Write.** Cartoon (alive). Timer, small. Text field, Send. After sending: "Sent. Waiting for Sam and
+**Write.** Cartoon (still). Timer, small. Text field, Send. After sending: "Sent. Waiting for Sam and
 Dana" (first names, live). Skip-this-cartoon: a small text button; shows "2 of 5 want to skip".
 
 **Read.** Cartoon, smaller. The caption list (A, B, C…, face-down slot). Dealer: **Open the betting**.
@@ -173,36 +173,17 @@ while their phone is locked/backgrounded (15 min grace); a host who leaves passe
   caps when revealed. The face-down slot: the letters replaced by a thin solid ink bar the width of a
   caption line ("The Closed Caption" in small caps above it).
 - **Motion in the UI**: 180–240 ms ease-out for state changes; the drop/glide beats as specified;
-  nothing bounces, nothing wiggles, nothing loops except the living cartoon (§5). `prefers-reduced-
+  nothing bounces, nothing wiggles, nothing loops; the cartoon is still (§5). `prefers-reduced-
   motion`: everything static.
 - **Sound**: none. (Phones at a table with eight sound effects is noise.)
 - **Copy voice**: short declaratives. Names, not "Player 2". "Waiting for Sam." "Nick is reading."
   "Framed." No exclamation marks except the Bravo! control itself. No emoji anywhere.
 
-## 5. The living cartoon
+## 5. The cartoon (still)
 
-Every cartoon plays a 5-second "living drawing" when it is dealt, then holds still:
-1. **0–0.9 s, the ink-in.** The drawing appears as a soft diagonal wipe from top-left to bottom-right
-   (a CSS mask with a 12% feathered edge), as if the page were being inked.
-2. **0.9–5 s, the push-in.** The camera moves slowly in: scale 1.00 → 1.045, ease-in-out. Where a
-   depth mask exists for the card (see pipeline), the subject layer scales 1.00 → 1.07 and the
-   background 1.00 → 1.03, giving a few pixels of parallax; the subject also "breathes" (scale ±0.3%,
-   one slow cycle). Transform-origin: the subject's centroid from the mask, else center.
-3. **After 5 s, still.** Holds the final frame. Later screens (reading, betting) show the still.
-Re-dealing/returning to the screen does not replay it. `prefers-reduced-motion`: show the still.
-
-**Pipeline (tools/living.py):** for each card: `rembg` (u2net) → mask; accept only if coverage is
-4–45% of the frame, at most 2 components after opening/closing at 1% of width, and the mask is not
-touching 3+ frame edges; produce `public/living/card_<id>_bg.jpg` (OpenCV Telea inpaint of the subject
-region at full res, quality 82) and `public/living/card_<id>_m.png` (mask, 1/4 res, grayscale, feathered
-3 px). `living/index.json` lists accepted ids with centroid. Cards without a mask get the plain push-in.
-Every accepted mask is reviewed by eye on contact sheets (overlay tint); any wrong one is removed
-from the index. Wrong parallax is worse than none.
-
-**Video cards (first-class, for later):** a card may carry `video: "card_<id>.mp4"` (2:3, ≤ 5 s,
-muted, h264, ≤ 1.5 MB) with the still as poster. The client plays it once on deal and holds the last
-frame (pause at end). The deck loader accepts it today; `tools/VIDEO_PIPELINE.md` documents how to
-make them from the stills with an image-to-video model (prompts included).
+Owner's ruling, Dec 26: no tilt and no movement — "too distracting". The cartoon is a still print that simply appears
+(a 240 ms opacity fade on its first mount, none under `prefers-reduced-motion`); no ink-in, no push, no parallax, no breathe, no tilt.
+Video cards remain supported for later: a card may carry `video: "card_<id>.mp4"` with the still as poster; the client plays it once on deal, muted, and holds the last frame.
 
 ## 6. Architecture
 

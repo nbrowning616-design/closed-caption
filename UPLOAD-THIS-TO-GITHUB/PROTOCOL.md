@@ -102,6 +102,14 @@ advances twice. The server replies `state` to everyone after any change, and `ac
 
 ## Decisions
 
+Added after review round 4 (Dec 26 2026):
+- **Host away in the ending (REVIEW4_ENG S1).** In `ending` steps 0–2 the host's Next is the button the table waits on, so
+  `dealerAway` / `moverId` cover the host there exactly as they cover the dealer in read/steal/stolen/flip/reveal/scores: once
+  the host's socket has been closed `DEALER_AWAY_MS` (120 s), `dealerAway` is true, `moverId` is the first seated connected
+  non-host phone, the message is "Nick’s phone has gone quiet.", and that phone's `move_on` takes the host's step ("The table
+  moved on without Nick."). At step 2 `move_on` is refused while the vote is open, like Next; the vote still closes on its own
+  45 s clock (an off host is not a voter). Step 3 waits on nobody (`dealerAway` false). The host reconnecting ends it.
+
 Added after review round 2 (Dec 25 2026, qa/RULINGS_R2.md; the engine/server implements exactly these):
 - **Test hook (C13 / REVIEW2_ENG 1).** With the env `TEST_HOOKS=1` the server exposes `GET /__test/mute?pid=<pid>&ms=<ms>`:
   the server's JSON sends to that seated phone's *current* socket (`state`, `seal`, `ack`, `pong`, the JSON `ping`) are dropped

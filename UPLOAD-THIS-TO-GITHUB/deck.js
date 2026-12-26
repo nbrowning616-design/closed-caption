@@ -3,12 +3,17 @@
 // Deck rules (BRIEF §2): deal only cartoons this table's phones haven't seen, recycle only when necessary; drift
 // easy → medium → hard across a game; never two of the same tag in a row; no repeats within a game; honor the
 // deck flags (Family = neither adult nor spicy, Standard = not spicy, Everything = all).
+// Richness (owner, Dec 2026): sparse drawings test badly. Every card carries `detail` 1..3 (qa/richness.csv + eye
+// review); `broken` cards are never dealt, cards under MIN_DETAIL are out of the deck, and among the rest the
+// richest (detail 3) are dealt before detail 2 — richness first, then the level drift.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const LEVELS = ['easy', 'medium', 'hard'];
 const DECKS = ['family', 'standard', 'everything'];
+const MIN_DETAIL = 2;      // detail-1 (sparse / minimal) cartoons stay out of every deck
+const DETAILS = [1, 2, 3];
 
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8')); } catch (e) { return fallback; }
@@ -41,6 +46,8 @@ const CARDS = (readJson('cards.json', []) || []).filter(c => c && Number.isInteg
     correct: String(c.correct),
     adult: !!c.adult,
     spicy: !!c.spicy,
+    detail: DETAILS.includes(c.detail) ? c.detail : 2,
+    broken: !!c.broken,
     tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
     living: livingFor(c.id),
   };
@@ -49,9 +56,10 @@ const BY_ID = new Map(CARDS.map(c => [c.id, c]));
 
 function allowed(deckSetting) {
   const d = DECKS.includes(deckSetting) ? deckSetting : 'standard';
-  if (d === 'everything') return CARDS.slice();
-  if (d === 'standard') return CARDS.filter(c => !c.spicy);
-  return CARDS.filter(c => !c.adult && !c.spicy);
+  const dealable = CARDS.filter(c => !c.broken && c.detail >= MIN_DETAIL);
+  if (d === 'everything') return dealable;
+  if (d === 'standard') return dealable.filter(c => !c.spicy);
+  return dealable.filter(c => !c.adult && !c.spicy);
 }
 
 // Which level the game wants now: the first third easy, the middle medium, the last third hard
@@ -90,7 +98,9 @@ function pick(game, rng = Math.random) {
     if (fresh.length) pool = fresh;
   }
 
-  // The nearest level to the one the game wants now
+  // The richest drawings first (detail 3 before 2), then the nearest level to the one the game wants now
+  const richest = Math.max(...pool.map(c => c.detail));
+  pool = pool.filter(c => c.detail === richest);
   const want = wantedLevel(game.deckProgress);
   const nearest = Math.min(...pool.map(c => levelDistance(c.level, want)));
   pool = pool.filter(c => levelDistance(c.level, want) === nearest);
@@ -100,4 +110,4 @@ function pick(game, rng = Math.random) {
 
 const byId = (id) => BY_ID.get(Number(id)) || null;
 
-module.exports = { CARDS, LEVELS, DECKS, allowed, pick, byId, wantedLevel, livingFor };
+module.exports = { CARDS, LEVELS, DECKS, MIN_DETAIL, allowed, pick, byId, wantedLevel, livingFor };

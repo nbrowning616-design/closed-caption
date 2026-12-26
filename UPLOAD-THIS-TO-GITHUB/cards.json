@@ -4,35 +4,40 @@
 "level": "medium",
 "title": "The High Dive",
 "image": "card_113.jpg",
-"correct": "He's been up there since the merger."
+"correct": "He's been up there since the merger.",
+"detail": 1
 },
 {
 "id": 114,
 "level": "easy",
 "title": "Porch Talk",
 "image": "card_114.jpg",
-"correct": "Easy. Nobody has to melt."
+"correct": "Easy. Nobody has to melt.",
+"detail": 1
 },
 {
 "id": 115,
 "level": "medium",
 "title": "The Recital",
 "image": "card_115.jpg",
-"correct": "The rest of the quartet called in sick. He's covering."
+"correct": "The rest of the quartet called in sick. He's covering.",
+"detail": 2
 },
 {
 "id": 117,
 "level": "medium",
 "title": "Park Bench",
 "image": "card_117.jpg",
-"correct": "She buys local."
+"correct": "She buys local.",
+"detail": 1
 },
 {
 "id": 119,
 "level": "medium",
 "title": "The Stand",
 "image": "card_119_r2.jpg",
-"correct": "My client is prepared to go as high as a quarter."
+"correct": "My client is prepared to go as high as a quarter.",
+"detail": 2
 },
 {
 "id": 120,
@@ -40,14 +45,16 @@
 "level": "easy",
 "title": "Dawn",
 "image": "card_120.jpg",
-"correct": "Your mother says happy birthday."
+"correct": "Your mother says happy birthday.",
+"detail": 2
 },
 {
 "id": 122,
 "level": "medium",
 "title": "Crossing",
 "image": "card_122.jpg",
-"correct": "We don't talk about it. He's happy."
+"correct": "We don't talk about it. He's happy.",
+"detail": 1
 },
 {
 "id": 123,
@@ -55,14 +62,16 @@
 "level": "medium",
 "title": "Patience",
 "image": "card_123.jpg",
-"correct": "He usually stops at the cactus."
+"correct": "He usually stops at the cactus.",
+"detail": 1
 },
 {
 "id": 124,
 "level": "easy",
 "title": "Spin Cycle",
 "image": "card_124_r2.jpg",
-"correct": "He doesn't look. Last time it came back a pillowcase."
+"correct": "He doesn't look. Last time it came back a pillowcase.",
+"detail": 2
 },
 {
 "id": 125,
@@ -70,7 +79,8 @@
 "level": "medium",
 "title": "Self-Checkout",
 "image": "card_125.jpg",
-"correct": "He's been here since the Crusades."
+"correct": "He's been here since the Crusades.",
+"detail": 2
 },
 {
 "id": 127,
@@ -78,7 +88,8 @@
 "level": "medium",
 "title": "The Morning After",
 "image": "card_127.jpg",
-"correct": "Just tell me if I came in with both."
+"correct": "Just tell me if I came in with both.",
+"detail": 1
 },
 {
 "id": 128,
@@ -86,14 +97,16 @@
 "level": "easy",
 "title": "Guess Your Salary",
 "image": "card_128_r2.jpg",
-"correct": "You win. I was going to say more."
+"correct": "You win. I was going to say more.",
+"detail": 2
 },
 {
 "id": 129,
 "level": "medium",
 "title": "The Gift",
 "image": "card_129_r2.jpg",
-"correct": "At least it came in a box."
+"correct": "At least it came in a box.",
+"detail": 2
 },
 {
 "id": 130,
@@ -101,14 +114,16 @@
 "level": "hard",
 "title": "Drive-In",
 "image": "card_130.jpg",
-"correct": "Spoiler: he goes home."
+"correct": "Spoiler: he goes home.",
+"detail": 1
 },
 {
 "id": 132,
 "level": "easy",
 "title": "Beach Rental",
 "image": "card_132_r2.jpg",
-"correct": "Just the umbrella. I'm trying to cut back."
+"correct": "Just the umbrella. I'm trying to cut back.",
+"detail": 2
 },
 {
 "id": 134,
@@ -116,14 +131,16 @@
 "level": "hard",
 "title": "Self-Portrait",
 "image": "card_134_r2.jpg",
-"correct": "I'm working through some things."
+"correct": "I'm working through some things.",
+"detail": 2
 },
 {
 "id": 135,
 "level": "medium",
 "title": "Empty",
 "image": "card_135.jpg",
-"correct": "It was empty when I got here, Doris."
+"correct": "It was empty when I got here, Doris.",
+"detail": 1
 },
 {
 "id": 137,
@@ -131,7 +148,8 @@
 "level": "medium",
 "title": "Off Duty",
 "image": "card_137_r2.jpg",
-"correct": "On my day off I like to sit here and not warn anyone."
+"correct": "On my day off I like to sit here and not warn anyone.",
+"detail": 3
 },
 {
 "id": 138,
@@ -139,14 +157,16 @@
 "level": "medium",
 "title": "Performance Review",
 "image": "card_138_r2.jpg",
-"correct": "Your predecessor. Any questions?"
+"correct": "Your predecessor. Any questions?",
+"detail": 2
 },
 {
 "id": 139,
 "level": "easy",
 "title": "Tall Order",
 "image": "card_139_r2.jpg",
-"correct": "Nobody else gets the straw right."
+"correct": "Nobody else gets the straw right.",
+"detail": 2
 },
 {
 "id": 140,
@@ -154,7 +174,8 @@
 "level": "medium",
 "title": "The Ex",
 "image": "card_140.jpg",
-"correct": "I'm the wife. We're still working out who the hat is."
+"correct": "I'm the wife. We're still working out who the hat is.",
+"detail": 2
 },
 {
 "id": 142,
@@ -162,14 +183,16 @@
 "level": "medium",
 "title": "Exhibit",
 "image": "card_142.jpg",
-"correct": "It's on loan from a private collector."
+"correct": "It's on loan from a private collector.",
+"detail": 1
 },
 {
 "id": 143,
 "level": "easy",
 "title": "Bedtime",
 "image": "card_143.jpg",
-"correct": "Same time tomorrow. No peeking."
+"correct": "Same time tomorrow. No peeking.",
+"detail": 2
 },
 {
 "id": 144,
@@ -177,7 +200,8 @@
 "level": "easy",
 "title": "Neighborhood Watch",
 "image": "card_144.jpg",
-"correct": "Third night this week. Same car."
+"correct": "Third night this week. Same car.",
+"detail": 2
 },
 {
 "id": 145,
@@ -185,14 +209,16 @@
 "level": "hard",
 "title": "Vacancy",
 "image": "card_145_r2.jpg",
-"correct": "It's a starter home. You'll grow out of it."
+"correct": "It's a starter home. You'll grow out of it.",
+"detail": 2
 },
 {
 "id": 147,
 "level": "medium",
 "title": "Rehearsal",
 "image": "card_147.jpg",
-"correct": "He thinks it's the pose."
+"correct": "He thinks it's the pose.",
+"detail": 2
 },
 {
 "id": 148,
@@ -200,14 +226,16 @@
 "level": "medium",
 "title": "Couples Yoga",
 "image": "card_148_r2.jpg",
-"correct": "He's been in corpse pose since 2019."
+"correct": "He's been in corpse pose since 2019.",
+"detail": 2
 },
 {
 "id": 149,
 "level": "easy",
 "title": "Crossing Guard",
 "image": "card_149_r2.jpg",
-"correct": "Twenty minutes so far. He's halfway."
+"correct": "Twenty minutes so far. He's halfway.",
+"detail": 2
 },
 {
 "id": 150,
@@ -215,7 +243,8 @@
 "level": "medium",
 "title": "The Interview",
 "image": "card_150.jpg",
-"correct": "Says here you're a team player."
+"correct": "Says here you're a team player.",
+"detail": 1
 },
 {
 "id": 153,
@@ -223,7 +252,8 @@
 "level": "easy",
 "title": "No Vacancy",
 "image": "card_153_r2.jpg",
-"correct": "We have a lovely room with a ceiling."
+"correct": "We have a lovely room with a ceiling.",
+"detail": 2
 },
 {
 "id": 154,
@@ -231,14 +261,16 @@
 "level": "medium",
 "title": "Dinner Guest",
 "image": "card_154_r2.jpg",
-"correct": "She's been with the family longer than any of you."
+"correct": "She's been with the family longer than any of you.",
+"detail": 2
 },
 {
 "id": 155,
 "level": "hard",
 "title": "Lost and Found",
 "image": "card_155.jpg",
-"correct": "Describe the other one."
+"correct": "Describe the other one.",
+"detail": 1
 },
 {
 "id": 156,
@@ -246,7 +278,8 @@
 "level": "medium",
 "title": "Parallel Parking",
 "image": "card_156_r2.jpg",
-"correct": "I was here first."
+"correct": "I was here first.",
+"detail": 3
 },
 {
 "id": 158,
@@ -254,7 +287,8 @@
 "level": "medium",
 "title": "Exit Interview",
 "image": "card_158_r2.jpg",
-"correct": "We'll miss you. The cactus, less so."
+"correct": "We'll miss you. The cactus, less so.",
+"detail": 2
 },
 {
 "id": 159,
@@ -262,7 +296,8 @@
 "level": "medium",
 "title": "Plus One",
 "image": "card_159.jpg",
-"correct": "He's the only one who gets me."
+"correct": "He's the only one who gets me.",
+"detail": 1
 },
 {
 "id": 161,
@@ -270,7 +305,8 @@
 "level": "medium",
 "title": "The Grill",
 "image": "card_161.jpg",
-"correct": "Nobody touch it. Gary has a system."
+"correct": "Nobody touch it. Gary has a system.",
+"detail": 2
 },
 {
 "id": 162,
@@ -278,14 +314,16 @@
 "level": "easy",
 "title": "The Nap",
 "image": "card_162_r2.jpg",
-"correct": "Nobody move. He asked for 'surprise me.'"
+"correct": "Nobody move. He asked for 'surprise me.'",
+"detail": 2
 },
 {
 "id": 165,
 "level": "medium",
 "title": "The Bridge",
 "image": "card_165_r2.jpg",
-"correct": "Cash, card, or one of your brothers?"
+"correct": "Cash, card, or one of your brothers?",
+"detail": 3
 },
 {
 "id": 167,
@@ -293,14 +331,16 @@
 "level": "easy",
 "title": "The Upgrade",
 "image": "card_167_r2.jpg",
-"correct": "He used his miles."
+"correct": "He used his miles.",
+"detail": 2
 },
 {
 "id": 168,
 "level": "hard",
 "title": "Sandcastle",
 "image": "card_168_r2.jpg",
-"correct": "Lovely bones. The tide's a concern."
+"correct": "Lovely bones. The tide's a concern.",
+"detail": 2
 },
 {
 "id": 169,
@@ -308,14 +348,16 @@
 "level": "medium",
 "title": "The Cake",
 "image": "card_169.jpg",
-"correct": "HR said it was the cake or the severance. We voted."
+"correct": "HR said it was the cake or the severance. We voted.",
+"detail": 1
 },
 {
 "id": 171,
 "level": "easy",
 "title": "Bath Time",
 "image": "card_171_r2.jpg",
-"correct": "He asked for ten more minutes."
+"correct": "He asked for ten more minutes.",
+"detail": 2
 },
 {
 "id": 172,
@@ -323,14 +365,16 @@
 "level": "hard",
 "title": "Tax Season",
 "image": "card_172.jpg",
-"correct": "He says we can deduct the vet."
+"correct": "He says we can deduct the vet.",
+"detail": 1
 },
 {
 "id": 174,
 "level": "medium",
 "title": "Night Shift",
 "image": "card_174.jpg",
-"correct": "Anything good in sports?"
+"correct": "Anything good in sports?",
+"detail": 1
 },
 {
 "id": 176,
@@ -338,14 +382,16 @@
 "level": "hard",
 "title": "The Commute",
 "image": "card_176_r2.jpg",
-"correct": "Personal space is earned."
+"correct": "Personal space is earned.",
+"detail": 3
 },
 {
 "id": 177,
 "level": "medium",
 "title": "The Audition",
 "image": "card_177.jpg",
-"correct": "Lovely. Now do it again, but slower."
+"correct": "Lovely. Now do it again, but slower.",
+"detail": 1
 },
 {
 "id": 178,
@@ -353,7 +399,8 @@
 "level": "easy",
 "title": "Garage Sale",
 "image": "card_178.jpg",
-"correct": "Fifteen. The story's free."
+"correct": "Fifteen. The story's free.",
+"detail": 2
 },
 {
 "id": 179,
@@ -361,14 +408,16 @@
 "level": "medium",
 "title": "The Escape",
 "image": "card_179.jpg",
-"correct": "Don't make eye contact. He'll want the bread."
+"correct": "Don't make eye contact. He'll want the bread.",
+"detail": 1
 },
 {
 "id": 180,
 "level": "easy",
 "title": "Lifeguard",
 "image": "card_180_r2.jpg",
-"correct": "Thirty years. Not one incident."
+"correct": "Thirty years. Not one incident.",
+"detail": 1
 },
 {
 "id": 181,
@@ -376,7 +425,8 @@
 "level": "hard",
 "title": "Retirement",
 "image": "card_181.jpg",
-"correct": "They said I could take anything I wanted."
+"correct": "They said I could take anything I wanted.",
+"detail": 2
 },
 {
 "id": 182,
@@ -384,14 +434,16 @@
 "level": "medium",
 "title": "Assembly Required",
 "image": "card_182.jpg",
-"correct": "The elf is optional. The suffering isn't."
+"correct": "The elf is optional. The suffering isn't.",
+"detail": 2
 },
 {
 "id": 183,
 "level": "medium",
 "title": "Hide and Seek",
 "image": "card_183_r2.jpg",
-"correct": "He counts to a hundred. It's a kindness."
+"correct": "He counts to a hundred. It's a kindness.",
+"detail": 2
 },
 {
 "id": 184,
@@ -399,7 +451,8 @@
 "level": "medium",
 "title": "The Hangover",
 "image": "card_184.jpg",
-"correct": "Whatever you do, don't open the minibar."
+"correct": "Whatever you do, don't open the minibar.",
+"detail": 1
 },
 {
 "id": 185,
@@ -407,14 +460,16 @@
 "level": "hard",
 "title": "Dress Code",
 "image": "card_185_r2.jpg",
-"correct": "He's on the list."
+"correct": "He's on the list.",
+"detail": 2
 },
 {
 "id": 186,
 "level": "medium",
 "title": "Story Time",
 "image": "card_186_r2.jpg",
-"correct": "They never interrupt."
+"correct": "They never interrupt.",
+"detail": 3
 },
 {
 "id": 187,
@@ -422,7 +477,8 @@
 "level": "medium",
 "title": "The Proposal",
 "image": "card_187.jpg",
-"correct": "Let her finish the frame."
+"correct": "Let her finish the frame.",
+"detail": 2
 },
 {
 "id": 188,
@@ -430,14 +486,16 @@
 "level": "easy",
 "title": "Wrong Number",
 "image": "card_188.jpg",
-"correct": "One second. I'm on hold with my bank."
+"correct": "One second. I'm on hold with my bank.",
+"detail": 1
 },
 {
 "id": 189,
 "level": "medium",
 "title": "Graduation",
 "image": "card_189_r2.jpg",
-"correct": "He took the scenic route."
+"correct": "He took the scenic route.",
+"detail": 1
 },
 {
 "id": 190,
@@ -445,7 +503,8 @@
 "level": "easy",
 "title": "The Ex Files",
 "image": "card_190_r2.jpg",
-"correct": "She kept the other one."
+"correct": "She kept the other one.",
+"detail": 2
 },
 {
 "id": 191,
@@ -453,14 +512,16 @@
 "level": "medium",
 "title": "Saturday",
 "image": "card_191_r2.jpg",
-"correct": "Each one seemed reasonable at the time."
+"correct": "Each one seemed reasonable at the time.",
+"detail": 2
 },
 {
 "id": 192,
 "level": "medium",
 "title": "The Pitch",
 "image": "card_192_r2.jpg",
-"correct": "Q3 is the hook. Try not to look at it."
+"correct": "Q3 is the hook. Try not to look at it.",
+"detail": 2
 },
 {
 "id": 193,
@@ -468,7 +529,8 @@
 "level": "medium",
 "title": "Couples Massage",
 "image": "card_193.jpg",
-"correct": "He's not licensed, but he's very affordable."
+"correct": "He's not licensed, but he's very affordable.",
+"detail": 1
 },
 {
 "id": 194,
@@ -476,14 +538,16 @@
 "level": "hard",
 "title": "Overtime",
 "image": "card_194.jpg",
-"correct": "Nobody tells you about the follow-up."
+"correct": "Nobody tells you about the follow-up.",
+"detail": 1
 },
 {
 "id": 195,
 "level": "easy",
 "title": "Lemonade",
 "image": "card_195_r2.jpg",
-"correct": "Sorry. One cup per customer."
+"correct": "Sorry. One cup per customer.",
+"detail": 2
 },
 {
 "id": 196,
@@ -491,7 +555,8 @@
 "level": "hard",
 "title": "The Toast",
 "image": "card_196_r2.jpg",
-"correct": "To the happy couple, and to whoever can still hear me."
+"correct": "To the happy couple, and to whoever can still hear me.",
+"detail": 2
 },
 {
 "id": 199,
@@ -499,14 +564,16 @@
 "level": "medium",
 "title": "Separate Beds",
 "image": "card_199.jpg",
-"correct": "It's load-bearing."
+"correct": "It's load-bearing.",
+"detail": 1
 },
 {
 "id": 200,
 "level": "hard",
 "title": "The Keeper",
 "image": "card_200_r2.jpg",
-"correct": "Nobody's hit it yet."
+"correct": "Nobody's hit it yet.",
+"detail": 2
 },
 {
 "id": 202,
@@ -514,7 +581,8 @@
 "level": "easy",
 "title": "Last Call",
 "image": "card_202.jpg",
-"correct": "He's been trying to get my attention since nine."
+"correct": "He's been trying to get my attention since nine.",
+"detail": 1
 },
 {
 "id": 204,
@@ -522,7 +590,8 @@
 "level": "medium",
 "title": "The Board",
 "image": "card_204_r2.jpg",
-"correct": "Let's keep this short. I have a nap at two."
+"correct": "Let's keep this short. I have a nap at two.",
+"detail": 2
 },
 {
 "id": 205,
@@ -530,14 +599,16 @@
 "level": "medium",
 "title": "Test Drive",
 "image": "card_205_r2.jpg",
-"correct": "Take your time. The last fellow stayed the weekend."
+"correct": "Take your time. The last fellow stayed the weekend.",
+"detail": 2
 },
 {
 "id": 206,
 "level": "easy",
 "title": "The Toll",
 "image": "card_206_r2.jpg",
-"correct": "Exact change only."
+"correct": "Exact change only.",
+"detail": 2
 },
 {
 "id": 207,
@@ -545,7 +616,8 @@
 "level": "medium",
 "title": "Going Up",
 "image": "card_207.jpg",
-"correct": "He's new."
+"correct": "He's new.",
+"detail": 1
 },
 {
 "id": 208,
@@ -553,21 +625,24 @@
 "level": "hard",
 "title": "The Will",
 "image": "card_208.jpg",
-"correct": "And to Mr. Whiskers, everything else."
+"correct": "And to Mr. Whiskers, everything else.",
+"detail": 2
 },
 {
 "id": 209,
 "level": "medium",
 "title": "Ballooning",
 "image": "card_209_r2.jpg",
-"correct": "Neither of them is going to bring it up."
+"correct": "Neither of them is going to bring it up.",
+"detail": 2
 },
 {
 "id": 212,
 "level": "hard",
 "title": "Quiet, Please",
 "image": "card_212.jpg",
-"correct": "I don't make the rules, sir."
+"correct": "I don't make the rules, sir.",
+"detail": 2
 },
 {
 "id": 214,
@@ -575,14 +650,16 @@
 "level": "easy",
 "title": "Midnight Snack",
 "image": "card_214.jpg",
-"correct": "Your wife called ahead."
+"correct": "Your wife called ahead.",
+"detail": 2
 },
 {
 "id": 215,
 "level": "medium",
 "title": "The Summit",
 "image": "card_215.jpg",
-"correct": "Mustard's extra."
+"correct": "Mustard's extra.",
+"detail": 2
 },
 {
 "id": 216,
@@ -590,14 +667,16 @@
 "level": "hard",
 "title": "The Collection",
 "image": "card_216_r2.jpg",
-"correct": "It isn't finished until there's a fire."
+"correct": "It isn't finished until there's a fire.",
+"detail": 2
 },
 {
 "id": 217,
 "level": "easy",
 "title": "The Walk",
 "image": "card_217_r2.jpg",
-"correct": "The vet said twice a day."
+"correct": "The vet said twice a day.",
+"detail": 2
 },
 {
 "id": 218,
@@ -605,7 +684,8 @@
 "level": "medium",
 "title": "Cubicles",
 "image": "card_218_r2.jpg",
-"correct": "He's the one who keeps asking for a standing desk."
+"correct": "He's the one who keeps asking for a standing desk.",
+"detail": 2
 },
 {
 "id": 219,
@@ -613,14 +693,16 @@
 "level": "medium",
 "title": "Dawn",
 "image": "card_219.jpg",
-"correct": "You said you were working late. You don't work."
+"correct": "You said you were working late. You don't work.",
+"detail": 1
 },
 {
 "id": 220,
 "level": "hard",
 "title": "Table for One",
 "image": "card_220_r2.jpg",
-"correct": "She said she'd be here by eight."
+"correct": "She said she'd be here by eight.",
+"detail": 2
 },
 {
 "id": 221,
@@ -628,7 +710,8 @@
 "level": "medium",
 "title": "Yoga",
 "image": "card_221_r2.jpg",
-"correct": "Into cat. Linda, you're fine where you are."
+"correct": "Into cat. Linda, you're fine where you are.",
+"detail": 1
 },
 {
 "id": 222,
@@ -636,14 +719,16 @@
 "level": "easy",
 "title": "The Exit",
 "image": "card_222.jpg",
-"correct": "Did you at least say goodbye to the Hendersons?"
+"correct": "Did you at least say goodbye to the Hendersons?",
+"detail": 2
 },
 {
 "id": 223,
 "level": "easy",
 "title": "Special Delivery",
 "image": "card_223.jpg",
-"correct": "I ordered it on my fortieth birthday."
+"correct": "I ordered it on my fortieth birthday.",
+"detail": 1
 },
 {
 "id": 224,
@@ -651,14 +736,16 @@
 "level": "hard",
 "title": "The Witness",
 "image": "card_224.jpg",
-"correct": "The witness will stop repeating the question."
+"correct": "The witness will stop repeating the question.",
+"detail": 1
 },
 {
 "id": 226,
 "level": "easy",
 "title": "Competition",
 "image": "card_226_r2.jpg",
-"correct": "He's using live bait."
+"correct": "He's using live bait.",
+"detail": 2
 },
 {
 "id": 227,
@@ -666,7 +753,8 @@
 "level": "medium",
 "title": "Open House",
 "image": "card_227.jpg",
-"correct": "The previous owners couldn't get him out either."
+"correct": "The previous owners couldn't get him out either.",
+"detail": 2
 },
 {
 "id": 228,
@@ -674,14 +762,16 @@
 "level": "hard",
 "title": "Confession",
 "image": "card_228.jpg",
-"correct": "He's been saving up since Lent."
+"correct": "He's been saving up since Lent.",
+"detail": 1
 },
 {
 "id": 229,
 "level": "medium",
 "title": "Parking",
 "image": "card_229_r2.jpg",
-"correct": "Four minutes. I was gone four minutes."
+"correct": "Four minutes. I was gone four minutes.",
+"detail": 2
 },
 {
 "id": 230,
@@ -689,7 +779,8 @@
 "level": "medium",
 "title": "Presentation",
 "image": "card_230_r2.jpg",
-"correct": "Take your time. There's nothing after this."
+"correct": "Take your time. There's nothing after this.",
+"detail": 2
 },
 {
 "id": 231,
@@ -697,14 +788,16 @@
 "level": "medium",
 "title": "Breakfast",
 "image": "card_231.jpg",
-"correct": "He's been very good lately."
+"correct": "He's been very good lately.",
+"detail": 1
 },
 {
 "id": 232,
 "level": "easy",
 "title": "Picnic",
 "image": "card_232_r2.jpg",
-"correct": "He checked his app. They checked theirs."
+"correct": "He checked his app. They checked theirs.",
+"detail": 2
 },
 {
 "id": 233,
@@ -712,14 +805,16 @@
 "level": "medium",
 "title": "Take a Number",
 "image": "card_233_r2.jpg",
-"correct": "He can be anywhere in seconds. He's number forty-one."
+"correct": "He can be anywhere in seconds. He's number forty-one.",
+"detail": 2
 },
 {
 "id": 236,
 "level": "medium",
 "title": "Summer",
 "image": "card_236_r2.jpg",
-"correct": "Everything's a little soft today."
+"correct": "Everything's a little soft today.",
+"detail": 2
 },
 {
 "id": 239,
@@ -727,14 +822,16 @@
 "level": "medium",
 "title": "The Tasting",
 "image": "card_239.jpg",
-"correct": "He's a big-picture guy."
+"correct": "He's a big-picture guy.",
+"detail": 1
 },
 {
 "id": 243,
 "level": "medium",
 "title": "Night School",
 "image": "card_243.jpg",
-"correct": "Eyes up here, please."
+"correct": "Eyes up here, please.",
+"detail": 1
 },
 {
 "id": 244,
@@ -742,14 +839,16 @@
 "level": "hard",
 "title": "The Big One",
 "image": "card_244.jpg",
-"correct": "This is the one he'll tell about."
+"correct": "This is the one he'll tell about.",
+"detail": 2
 },
 {
 "id": 246,
 "level": "easy",
 "title": "Bird Watching",
 "image": "card_246_r2.jpg",
-"correct": "Nests in shrubs. Thinks it's invisible. Isn't."
+"correct": "Nests in shrubs. Thinks it's invisible. Isn't.",
+"detail": 2
 },
 {
 "id": 247,
@@ -757,7 +856,8 @@
 "level": "medium",
 "title": "Anniversary",
 "image": "card_247.jpg",
-"correct": "It was yesterday."
+"correct": "It was yesterday.",
+"detail": 1
 },
 {
 "id": 249,
@@ -765,7 +865,8 @@
 "level": "medium",
 "title": "Hot Tub",
 "image": "card_249.jpg",
-"correct": "Enjoy it. Dinner's at eight."
+"correct": "Enjoy it. Dinner's at eight.",
+"detail": 1
 },
 {
 "id": 250,
@@ -773,14 +874,16 @@
 "level": "easy",
 "title": "Office Party",
 "image": "card_250_r2.jpg",
-"correct": "That's his resignation letter."
+"correct": "That's his resignation letter.",
+"detail": 2
 },
 {
 "id": 251,
 "level": "hard",
 "title": "Going Up",
 "image": "card_251.jpg",
-"correct": "He figured he'd finish the obituaries on the way."
+"correct": "He figured he'd finish the obituaries on the way.",
+"detail": 1
 },
 {
 "id": 252,
@@ -788,7 +891,8 @@
 "level": "medium",
 "title": "Delivery",
 "image": "card_252_r2.jpg",
-"correct": "It's cold. You must have walked."
+"correct": "It's cold. You must have walked.",
+"detail": 2
 },
 {
 "id": 253,
@@ -796,14 +900,16 @@
 "level": "easy",
 "title": "The Visit",
 "image": "card_253_r2.jpg",
-"correct": "Mother, I'll call you when I land."
+"correct": "Mother, I'll call you when I land.",
+"detail": 2
 },
 {
 "id": 254,
 "level": "medium",
 "title": "Right of Way",
 "image": "card_254_r2.jpg",
-"correct": "After you."
+"correct": "After you.",
+"detail": 2
 },
 {
 "id": 256,
@@ -811,14 +917,16 @@
 "level": "medium",
 "title": "The Prize",
 "image": "card_256.jpg",
-"correct": "The judges were torn."
+"correct": "The judges were torn.",
+"detail": 2
 },
 {
 "id": 257,
 "level": "easy",
 "title": "Just a Trim",
 "image": "card_257_r2.jpg",
-"correct": "Something low-maintenance. I live alone."
+"correct": "Something low-maintenance. I live alone.",
+"detail": 2
 },
 {
 "id": 258,
@@ -826,7 +934,8 @@
 "level": "medium",
 "title": "Parallel Parking",
 "image": "card_258_r2.jpg",
-"correct": "I'll only be a minute."
+"correct": "I'll only be a minute.",
+"detail": 3
 },
 {
 "id": 259,
@@ -834,14 +943,16 @@
 "level": "medium",
 "title": "Last Call",
 "image": "card_259.jpg",
-"correct": "It's on the house. Don't make it into anything."
+"correct": "It's on the house. Don't make it into anything.",
+"detail": 1
 },
 {
 "id": 260,
 "level": "hard",
 "title": "Insomnia",
 "image": "card_260_r2.jpg",
-"correct": "He's still awake. Go again."
+"correct": "He's still awake. Go again.",
+"detail": 2
 },
 {
 "id": 261,
@@ -849,7 +960,8 @@
 "level": "medium",
 "title": "Cash Machine",
 "image": "card_261.jpg",
-"correct": "Fifties, if you have them. Take your time."
+"correct": "Fifties, if you have them. Take your time.",
+"detail": 1
 },
 {
 "id": 262,
@@ -857,21 +969,24 @@
 "level": "easy",
 "title": "All You Can Eat",
 "image": "card_262_r2.jpg",
-"correct": "Relax. I'm only going once."
+"correct": "Relax. I'm only going once.",
+"detail": 2
 },
 {
 "id": 263,
 "level": "medium",
 "title": "Life Drawing",
 "image": "card_263_r2.jpg",
-"correct": "Same pose as yesterday, please."
+"correct": "Same pose as yesterday, please.",
+"detail": 2
 },
 {
 "id": 266,
 "level": "hard",
 "title": "Mail",
 "image": "card_266_r2.jpg",
-"correct": "Probably just bills."
+"correct": "Probably just bills.",
+"detail": 2
 },
 {
 "id": 268,
@@ -879,21 +994,24 @@
 "level": "medium",
 "title": "The Heist",
 "image": "card_268.jpg",
-"correct": "I'll leave when he does."
+"correct": "I'll leave when he does.",
+"detail": 2
 },
 {
 "id": 269,
 "level": "medium",
 "title": "The Orchestra",
 "image": "card_269.jpg",
-"correct": "Budget cuts."
+"correct": "Budget cuts.",
+"detail": 2
 },
 {
 "id": 270,
 "level": "easy",
 "title": "Sighting",
 "image": "card_270_r2.jpg",
-"correct": "No one's going to believe this."
+"correct": "No one's going to believe this.",
+"detail": 3
 },
 {
 "id": 271,
@@ -901,14 +1019,16 @@
 "level": "easy",
 "title": "Bachelor Cooking",
 "image": "card_271_r2.jpg",
-"correct": "Medium-rare, light starch."
+"correct": "Medium-rare, light starch.",
+"detail": 2
 },
 {
 "id": 272,
 "level": "hard",
 "title": "Shadow",
 "image": "card_272.jpg",
-"correct": "We're taking some time."
+"correct": "We're taking some time.",
+"detail": 1
 },
 {
 "id": 273,
@@ -916,7 +1036,8 @@
 "level": "medium",
 "title": "Door to Door",
 "image": "card_273_r2.jpg",
-"correct": "No, thank you. I'm fond of the walls."
+"correct": "No, thank you. I'm fond of the walls.",
+"detail": 2
 },
 {
 "id": 276,
@@ -924,14 +1045,16 @@
 "level": "hard",
 "title": "The Reading",
 "image": "card_276_r2.jpg",
-"correct": "Business is slow."
+"correct": "Business is slow.",
+"detail": 3
 },
 {
 "id": 277,
 "level": "medium",
 "title": "On Duty",
 "image": "card_277_r2.jpg",
-"correct": "It's been a quiet summer."
+"correct": "It's been a quiet summer.",
+"detail": 2
 },
 {
 "id": 278,
@@ -939,7 +1062,8 @@
 "level": "medium",
 "title": "The Jury",
 "image": "card_278.jpg",
-"correct": "The prosecution will try to tell you my client is a dog person."
+"correct": "The prosecution will try to tell you my client is a dog person.",
+"detail": 1
 },
 {
 "id": 279,
@@ -947,7 +1071,8 @@
 "level": "hard",
 "title": "Race Day",
 "image": "card_279.jpg",
-"correct": "The rent's very reasonable."
+"correct": "The rent's very reasonable.",
+"detail": 2
 },
 {
 "id": 281,
@@ -955,7 +1080,8 @@
 "level": "easy",
 "title": "Pulled Over",
 "image": "card_281.jpg",
-"correct": "Sir, you've been doing four in a fifty-five."
+"correct": "Sir, you've been doing four in a fifty-five.",
+"detail": 2
 },
 {
 "id": 282,
@@ -963,7 +1089,8 @@
 "level": "medium",
 "title": "The Trick",
 "image": "card_282_r2.jpg",
-"correct": "It's chapter four. Can you go slower?"
+"correct": "It's chapter four. Can you go slower?",
+"detail": 2
 },
 {
 "id": 284,
@@ -971,7 +1098,8 @@
 "level": "easy",
 "title": "Body Wrap",
 "image": "card_284_r2.jpg",
-"correct": "Just a touch-up. I have a thing in a few centuries."
+"correct": "Just a touch-up. I have a thing in a few centuries.",
+"detail": 3
 },
 {
 "id": 286,
@@ -979,7 +1107,8 @@
 "level": "hard",
 "title": "Power Plant",
 "image": "card_286.jpg",
-"correct": "Shareholders don't need to know."
+"correct": "Shareholders don't need to know.",
+"detail": 2
 },
 {
 "id": 287,
@@ -987,14 +1116,16 @@
 "level": "medium",
 "title": "Blood Drive",
 "image": "card_287_r2.jpg",
-"correct": "Type O, and I'll take it to go."
+"correct": "Type O, and I'll take it to go.",
+"detail": 2
 },
 {
 "id": 288,
 "level": "easy",
 "title": "Rodeo",
 "image": "card_288_r2.jpg",
-"correct": "He's never once been thrown."
+"correct": "He's never once been thrown.",
+"detail": 3
 },
 {
 "id": 289,
@@ -1002,14 +1133,16 @@
 "level": "easy",
 "title": "Dinner Party",
 "image": "card_289_r2.jpg",
-"correct": "He said he'd just try it."
+"correct": "He said he'd just try it.",
+"detail": 3
 },
 {
 "id": 291,
 "level": "medium",
 "title": "The Commute",
 "image": "card_291_r2.jpg",
-"correct": "He had a car. It didn't work out."
+"correct": "He had a car. It didn't work out.",
+"detail": 3
 },
 {
 "id": 292,
@@ -1017,7 +1150,8 @@
 "level": "easy",
 "title": "Motivation",
 "image": "card_292.jpg",
-"correct": "She reels it in a little each week."
+"correct": "She reels it in a little each week.",
+"detail": 1
 },
 {
 "id": 293,
@@ -1025,14 +1159,16 @@
 "level": "easy",
 "title": "The Getaway",
 "image": "card_293_r2.jpg",
-"correct": "He said he needed some air."
+"correct": "He said he needed some air.",
+"detail": 3
 },
 {
 "id": 294,
 "level": "medium",
 "title": "Camouflage",
 "image": "card_294_r2.jpg",
-"correct": "Nobody's sure which side he's on."
+"correct": "Nobody's sure which side he's on.",
+"detail": 2
 },
 {
 "id": 295,
@@ -1040,7 +1176,8 @@
 "level": "medium",
 "title": "Flight Plan",
 "image": "card_295_r2.jpg",
-"correct": "Does anyone here know Ohio?"
+"correct": "Does anyone here know Ohio?",
+"detail": 3
 },
 {
 "id": 296,
@@ -1048,21 +1185,24 @@
 "level": "medium",
 "title": "Economy",
 "image": "card_296_r2.jpg",
-"correct": "It's the only way to get both armrests."
+"correct": "It's the only way to get both armrests.",
+"detail": 2
 },
 {
 "id": 297,
 "level": "easy",
 "title": "Fitting",
 "image": "card_297_r2.jpg",
-"correct": "We may have something in a canoe."
+"correct": "We may have something in a canoe.",
+"detail": 3
 },
 {
 "id": 298,
 "level": "medium",
 "title": "Maintenance",
 "image": "card_298_r2.jpg",
-"correct": "Forty years and you still squeak when you're nervous."
+"correct": "Forty years and you still squeak when you're nervous.",
+"detail": 3
 },
 {
 "id": 299,
@@ -1070,7 +1210,8 @@
 "level": "medium",
 "title": "References",
 "image": "card_299.jpg",
-"correct": "And what would you say is his greatest weakness?"
+"correct": "And what would you say is his greatest weakness?",
+"detail": 1
 },
 {
 "id": 304,
@@ -1078,14 +1219,16 @@
 "level": "hard",
 "title": "Killing Time",
 "image": "card_304.jpg",
-"correct": "I'm in no hurry."
+"correct": "I'm in no hurry.",
+"detail": 1
 },
 {
 "id": 306,
 "level": "easy",
 "title": "The Comb",
 "image": "card_306_r2.jpg",
-"correct": "It's the principle of the thing."
+"correct": "It's the principle of the thing.",
+"detail": 2
 },
 {
 "id": 307,
@@ -1093,7 +1236,8 @@
 "level": "medium",
 "title": "The Forecast",
 "image": "card_307_r2.jpg",
-"correct": "Let's go live to me."
+"correct": "Let's go live to me.",
+"detail": 3
 },
 {
 "id": 308,
@@ -1101,14 +1245,16 @@
 "level": "medium",
 "title": "The Act",
 "image": "card_308.jpg",
-"correct": "Technically it's his liver."
+"correct": "Technically it's his liver.",
+"detail": 1
 },
 {
 "id": 309,
 "level": "medium",
 "title": "Upgrade",
 "image": "card_309.jpg",
-"correct": "The bowl is for when he's being punished."
+"correct": "The bowl is for when he's being punished.",
+"detail": 2
 },
 {
 "id": 311,
@@ -1116,14 +1262,16 @@
 "level": "medium",
 "title": "Midlife",
 "image": "card_311.jpg",
-"correct": "I've always wanted one."
+"correct": "I've always wanted one.",
+"detail": 1
 },
 {
 "id": 312,
 "level": "hard",
 "title": "Hanging On",
 "image": "card_312_r2.jpg",
-"correct": "Not on my watch."
+"correct": "Not on my watch.",
+"detail": 2
 },
 {
 "id": 313,
@@ -1131,7 +1279,8 @@
 "level": "medium",
 "title": "Mondays",
 "image": "card_313_r2.jpg",
-"correct": "Decaf is for the living."
+"correct": "Decaf is for the living.",
+"detail": 2
 },
 {
 "id": 314,
@@ -1139,7 +1288,8 @@
 "level": "easy",
 "title": "Dutch",
 "image": "card_314_r2.jpg",
-"correct": "You had the bread."
+"correct": "You had the bread.",
+"detail": 2
 },
 {
 "id": 316,
@@ -1147,7 +1297,8 @@
 "level": "hard",
 "title": "The Viewing",
 "image": "card_316_r2.jpg",
-"correct": "I don't think they like me."
+"correct": "I don't think they like me.",
+"detail": 3
 },
 {
 "id": 318,
@@ -1155,7 +1306,8 @@
 "level": "medium",
 "title": "Dinner Show",
 "image": "card_318_r2.jpg",
-"correct": "He retired. He didn't stop."
+"correct": "He retired. He didn't stop.",
+"detail": 2
 },
 {
 "id": 319,
@@ -1163,28 +1315,32 @@
 "level": "medium",
 "title": "Off Season",
 "image": "card_319_r2.jpg",
-"correct": "The elves think I'm at a conference."
+"correct": "The elves think I'm at a conference.",
+"detail": 3
 },
 {
 "id": 338,
 "level": "medium",
 "title": "Dinner Table",
 "image": "card_338.jpg",
-"correct": "He said he'd fix the wobble."
+"correct": "He said he'd fix the wobble.",
+"detail": 2
 },
 {
 "id": 340,
 "level": "easy",
 "title": "Boarding Pass",
 "image": "card_340.jpg",
-"correct": "Nobody would know."
+"correct": "Nobody would know.",
+"detail": 2
 },
 {
 "id": 341,
 "level": "easy",
 "title": "Early Knock",
 "image": "card_341_r2.jpg",
-"correct": "We have a doorbell."
+"correct": "We have a doorbell.",
+"detail": 2
 },
 {
 "id": 342,
@@ -1192,14 +1348,16 @@
 "level": "medium",
 "title": "Floor Level",
 "image": "card_342_r2.jpg",
-"correct": "He read a different article."
+"correct": "He read a different article.",
+"detail": 2
 },
 {
 "id": 343,
 "level": "hard",
 "title": "Second Wheel",
 "image": "card_343_r2.jpg",
-"correct": "Same wheel. The hole's new."
+"correct": "Same wheel. The hole's new.",
+"detail": 2
 },
 {
 "id": 345,
@@ -1207,14 +1365,16 @@
 "level": "medium",
 "title": "Pantry Raid",
 "image": "card_345.jpg",
-"correct": "The kids are asleep. This is my book club."
+"correct": "The kids are asleep. This is my book club.",
+"detail": 2
 },
 {
 "id": 347,
 "level": "easy",
 "title": "Putting Green",
 "image": "card_347_r2.jpg",
-"correct": "I'd wait. That one's not finished."
+"correct": "I'd wait. That one's not finished.",
+"detail": 2
 },
 {
 "id": 348,
@@ -1222,14 +1382,16 @@
 "level": "hard",
 "title": "Lawn Inspection",
 "image": "card_348_r2.jpg",
-"correct": "An anonymous tip. From the Hendersons."
+"correct": "An anonymous tip. From the Hendersons.",
+"detail": 3
 },
 {
 "id": 350,
 "level": "easy",
 "title": "Picnic Exodus",
 "image": "card_350.jpg",
-"correct": "Tip them. They carried everything."
+"correct": "Tip them. They carried everything.",
+"detail": 2
 },
 {
 "id": 351,
@@ -1237,21 +1399,24 @@
 "level": "medium",
 "title": "Sent",
 "image": "card_351.jpg",
-"correct": "He replied all."
+"correct": "He replied all.",
+"detail": 2
 },
 {
 "id": 352,
 "level": "medium",
 "title": "Arena Dinner",
 "image": "card_352.jpg",
-"correct": "I'd skip the special. It's me."
+"correct": "I'd skip the special. It's me.",
+"detail": 2
 },
 {
 "id": 353,
 "level": "hard",
 "title": "Frog Kiss",
 "image": "card_353.jpg",
-"correct": "It's a start."
+"correct": "It's a start.",
+"detail": 2
 },
 {
 "id": 355,
@@ -1259,7 +1424,8 @@
 "level": "medium",
 "title": "Ferry Ride",
 "image": "card_355.jpg",
-"correct": "I was told there'd be a beach."
+"correct": "I was told there'd be a beach.",
+"detail": 2
 },
 {
 "id": 357,
@@ -1267,7 +1433,8 @@
 "level": "easy",
 "title": "Book Club",
 "image": "card_357.jpg",
-"correct": "Let's begin. Who's seen the movie?"
+"correct": "Let's begin. Who's seen the movie?",
+"detail": 2
 },
 {
 "id": 358,
@@ -1275,14 +1442,16 @@
 "level": "easy",
 "title": "Table for One",
 "image": "card_358.jpg",
-"correct": "She's a regular."
+"correct": "She's a regular.",
+"detail": 3
 },
 {
 "id": 359,
 "level": "easy",
 "title": "Lookout Duty",
 "image": "card_359_r2.jpg",
-"correct": "He's management."
+"correct": "He's management.",
+"detail": 2
 },
 {
 "id": 360,
@@ -1290,21 +1459,24 @@
 "level": "hard",
 "title": "Minibar Night",
 "image": "card_360.jpg",
-"correct": "I'll come back."
+"correct": "I'll come back.",
+"detail": 2
 },
 {
 "id": 361,
 "level": "medium",
 "title": "One More Bag",
 "image": "card_361.jpg",
-"correct": "While you're up there."
+"correct": "While you're up there.",
+"detail": 1
 },
 {
 "id": 363,
 "level": "easy",
 "title": "Sideline Dad",
 "image": "card_363.jpg",
-"correct": "He's drawing them in."
+"correct": "He's drawing them in.",
+"detail": 1
 },
 {
 "id": 364,
@@ -1312,14 +1484,16 @@
 "level": "hard",
 "title": "Dropped Shoe",
 "image": "card_364_r2.jpg",
-"correct": "Probably nothing."
+"correct": "Probably nothing.",
+"detail": 3
 },
 {
 "id": 365,
 "level": "easy",
 "title": "Back Row",
 "image": "card_365_r2.jpg",
-"correct": "He gets excited at the previews."
+"correct": "He gets excited at the previews.",
+"detail": 3
 },
 {
 "id": 366,
@@ -1327,7 +1501,8 @@
 "level": "hard",
 "title": "Hardware Aisle",
 "image": "card_366_r2.jpg",
-"correct": "Take your time. We close at nine."
+"correct": "Take your time. We close at nine.",
+"detail": 2
 },
 {
 "id": 367,
@@ -1335,14 +1510,16 @@
 "level": "medium",
 "title": "Empty Lot",
 "image": "card_367.jpg",
-"correct": "It's a good spot."
+"correct": "It's a good spot.",
+"detail": 1
 },
 {
 "id": 368,
 "level": "medium",
 "title": "Cave Portrait",
 "image": "card_368.jpg",
-"correct": "Try to look less extinct."
+"correct": "Try to look less extinct.",
+"detail": 2
 },
 {
 "id": 370,
@@ -1350,14 +1527,16 @@
 "level": "hard",
 "title": "Edge Fishing",
 "image": "card_370.jpg",
-"correct": "Throw the small ones back. They're still forming."
+"correct": "Throw the small ones back. They're still forming.",
+"detail": 2
 },
 {
 "id": 371,
 "level": "medium",
 "title": "Playing Dead",
 "image": "card_371.jpg",
-"correct": "Not again, Gerald."
+"correct": "Not again, Gerald.",
+"detail": 1
 },
 {
 "id": 372,
@@ -1365,7 +1544,8 @@
 "level": "easy",
 "title": "Back in Office",
 "image": "card_372.jpg",
-"correct": "I'm easing back in."
+"correct": "I'm easing back in.",
+"detail": 1
 },
 {
 "id": 373,
@@ -1373,7 +1553,8 @@
 "level": "easy",
 "title": "Card Game",
 "image": "card_373.jpg",
-"correct": "Double or nothing, Doris."
+"correct": "Double or nothing, Doris.",
+"detail": 2
 },
 {
 "id": 374,
@@ -1381,7 +1562,8 @@
 "level": "easy",
 "title": "Sauna Bench",
 "image": "card_374.jpg",
-"correct": "He says it's the eucalyptus."
+"correct": "He says it's the eucalyptus.",
+"detail": 2
 },
 {
 "id": 375,
@@ -1389,7 +1571,8 @@
 "level": "medium",
 "title": "Lunch Security",
 "image": "card_375.jpg",
-"correct": "Somebody took his yogurt in 2019."
+"correct": "Somebody took his yogurt in 2019.",
+"detail": 2
 },
 {
 "id": 377,
@@ -1397,7 +1580,8 @@
 "level": "medium",
 "title": "Sales Meeting",
 "image": "card_377_r2.jpg",
-"correct": "Henderson is processing the quarter."
+"correct": "Henderson is processing the quarter.",
+"detail": 2
 },
 {
 "id": 380,
@@ -1405,7 +1589,8 @@
 "level": "medium",
 "title": "Against Current",
 "image": "card_380.jpg",
-"correct": "He went last year. He says it's overrated."
+"correct": "He went last year. He says it's overrated.",
+"detail": 2
 },
 {
 "id": 381,
@@ -1413,7 +1598,8 @@
 "level": "hard",
 "title": "Next Table",
 "image": "card_381.jpg",
-"correct": "They'll learn."
+"correct": "They'll learn.",
+"detail": 2
 },
 {
 "id": 382,
@@ -1421,7 +1607,8 @@
 "level": "hard",
 "title": "Gold Watch",
 "image": "card_382.jpg",
-"correct": "Fifty years and not one sick day."
+"correct": "Fifty years and not one sick day.",
+"detail": 2
 },
 {
 "id": 383,
@@ -1429,7 +1616,8 @@
 "level": "easy",
 "title": "Open Mic",
 "image": "card_383.jpg",
-"correct": "He brings his own audience."
+"correct": "He brings his own audience.",
+"detail": 2
 },
 {
 "id": 384,
@@ -1437,14 +1625,16 @@
 "level": "medium",
 "title": "Leaf Blowers",
 "image": "card_384.jpg",
-"correct": "It's not a competition, Gary."
+"correct": "It's not a competition, Gary.",
+"detail": 2
 },
 {
 "id": 385,
 "level": "hard",
 "title": "Crooked Stone",
 "image": "card_385_r2.jpg",
-"correct": "Close enough. It'll be a mystery anyway."
+"correct": "Close enough. It'll be a mystery anyway.",
+"detail": 2
 },
 {
 "id": 386,
@@ -1452,14 +1642,16 @@
 "level": "hard",
 "title": "Hoard Search",
 "image": "card_386.jpg",
-"correct": "I think I dropped an earring."
+"correct": "I think I dropped an earring.",
+"detail": 2
 },
 {
 "id": 387,
 "level": "medium",
 "title": "Kids' Table",
 "image": "card_387.jpg",
-"correct": "One more Thanksgiving and he's in."
+"correct": "One more Thanksgiving and he's in.",
+"detail": 2
 },
 {
 "id": 388,
@@ -1467,7 +1659,8 @@
 "level": "medium",
 "title": "Airport Screening",
 "image": "card_388.jpg",
-"correct": "Are any of these over three ounces?"
+"correct": "Are any of these over three ounces?",
+"detail": 1
 },
 {
 "id": 392,
@@ -1475,7 +1668,8 @@
 "level": "hard",
 "title": "Mantis Dinner",
 "image": "card_392.jpg",
-"correct": "Let's split the check and call it a night."
+"correct": "Let's split the check and call it a night.",
+"detail": 1
 },
 {
 "id": 393,
@@ -1483,7 +1677,8 @@
 "level": "medium",
 "title": "By Weight",
 "image": "card_393_r2.jpg",
-"correct": "Denied. You're four ounces short."
+"correct": "Denied. You're four ounces short.",
+"detail": 2
 },
 {
 "id": 395,
@@ -1491,7 +1686,8 @@
 "level": "easy",
 "title": "Happy Hour",
 "image": "card_395_r2.jpg",
-"correct": "The dark part is what Gary owes."
+"correct": "The dark part is what Gary owes.",
+"detail": 3
 },
 {
 "id": 396,
@@ -1499,14 +1695,16 @@
 "level": "hard",
 "title": "Henhouse Poker",
 "image": "card_396.jpg",
-"correct": "Funny. He keeps winning."
+"correct": "Funny. He keeps winning.",
+"detail": 3
 },
 {
 "id": 397,
 "level": "hard",
 "title": "Bill Night",
 "image": "card_397_r2.jpg",
-"correct": "Pick an envelope. Any envelope."
+"correct": "Pick an envelope. Any envelope.",
+"detail": 2
 },
 {
 "id": 398,
@@ -1514,7 +1712,8 @@
 "level": "hard",
 "title": "Cliff Edge",
 "image": "card_398.jpg",
-"correct": "Business has never been better."
+"correct": "Business has never been better.",
+"detail": 2
 },
 {
 "id": 400,
@@ -1522,7 +1721,8 @@
 "level": "medium",
 "title": "Cuckoo Clock",
 "image": "card_400.jpg",
-"correct": "We've talked about this."
+"correct": "We've talked about this.",
+"detail": 1
 },
 {
 "id": 401,
@@ -1530,35 +1730,40 @@
 "level": "hard",
 "title": "Tiptoe",
 "image": "card_401_r2.jpg",
-"correct": "We're meeting her halfway."
+"correct": "We're meeting her halfway.",
+"detail": 2
 },
 {
 "id": 404,
 "level": "medium",
 "title": "Safety First",
 "image": "card_404.jpg",
-"correct": "He volunteered."
+"correct": "He volunteered.",
+"detail": 1
 },
 {
 "id": 405,
 "level": "medium",
 "title": "Early Bird",
 "image": "card_405.jpg",
-"correct": "That's cheating."
+"correct": "That's cheating.",
+"detail": 2
 },
 {
 "id": 406,
 "level": "medium",
 "title": "Road Crew",
 "image": "card_406.jpg",
-"correct": "Nobody said anything about going around."
+"correct": "Nobody said anything about going around.",
+"detail": 2
 },
 {
 "id": 408,
 "level": "hard",
 "title": "Bright Idea",
 "image": "card_408.jpg",
-"correct": "The rest are still thinking it over."
+"correct": "The rest are still thinking it over.",
+"detail": 2
 },
 {
 "id": 409,
@@ -1566,7 +1771,8 @@
 "level": "easy",
 "title": "Dinner Upstairs",
 "image": "card_409.jpg",
-"correct": "We've stopped asking."
+"correct": "We've stopped asking.",
+"detail": 2
 },
 {
 "id": 410,
@@ -1574,7 +1780,8 @@
 "level": "easy",
 "title": "Fill It Up",
 "image": "card_410.jpg",
-"correct": "Premium. He says it burns cleaner."
+"correct": "Premium. He says it burns cleaner.",
+"detail": 1
 },
 {
 "id": 413,
@@ -1582,7 +1789,8 @@
 "level": "medium",
 "title": "Steeping",
 "image": "card_413.jpg",
-"correct": "You said you'd be out by four."
+"correct": "You said you'd be out by four.",
+"detail": 2
 },
 {
 "id": 414,
@@ -1590,7 +1798,8 @@
 "level": "medium",
 "title": "Crosswalk Thief",
 "image": "card_414.jpg",
-"correct": "That's the third one this month."
+"correct": "That's the third one this month.",
+"detail": 1
 },
 {
 "id": 415,
@@ -1598,7 +1807,8 @@
 "level": "hard",
 "title": "The Bag",
 "image": "card_415.jpg",
-"correct": "I was going to tell you about Phoenix."
+"correct": "I was going to tell you about Phoenix.",
+"detail": 1
 },
 {
 "id": 416,
@@ -1606,7 +1816,8 @@
 "level": "medium",
 "title": "Cold Feet",
 "image": "card_416_r2.jpg",
-"correct": "I'm working up to it."
+"correct": "I'm working up to it.",
+"detail": 2
 },
 {
 "id": 418,
@@ -1614,7 +1825,8 @@
 "level": "easy",
 "title": "In His Cups",
 "image": "card_418.jpg",
-"correct": "I'll just finish this and go."
+"correct": "I'll just finish this and go.",
+"detail": 1
 },
 {
 "id": 419,
@@ -1622,7 +1834,8 @@
 "level": "medium",
 "title": "Baggage",
 "image": "card_419.jpg",
-"correct": "Most of it is from one relationship."
+"correct": "Most of it is from one relationship.",
+"detail": 2
 },
 {
 "id": 420,
@@ -1630,7 +1843,8 @@
 "level": "hard",
 "title": "Regulars",
 "image": "card_420.jpg",
-"correct": "He's a good listener. Takes exact change."
+"correct": "He's a good listener. Takes exact change.",
+"detail": 1
 },
 {
 "id": 421,
@@ -1638,7 +1852,8 @@
 "level": "hard",
 "title": "Dollhouse",
 "image": "card_421.jpg",
-"correct": "It was this or the garage."
+"correct": "It was this or the garage.",
+"detail": 2
 },
 {
 "id": 321,
@@ -1646,7 +1861,8 @@
 "level": "medium",
 "title": "Ink",
 "image": "card_321.jpg",
-"correct": "We're up to grandchild number eleven."
+"correct": "We're up to grandchild number eleven.",
+"detail": 2
 },
 {
 "id": 322,
@@ -1654,7 +1870,8 @@
 "level": "easy",
 "title": "Training",
 "image": "card_322_r2.jpg",
-"correct": "Three weeks ago he couldn't find the kettle."
+"correct": "Three weeks ago he couldn't find the kettle.",
+"detail": 2
 },
 {
 "id": 324,
@@ -1662,14 +1879,16 @@
 "level": "medium",
 "title": "Chores",
 "image": "card_324_r2.jpg",
-"correct": "It's Tuesday. Even up here, it's Tuesday."
+"correct": "It's Tuesday. Even up here, it's Tuesday.",
+"detail": 2
 },
 {
 "id": 326,
 "level": "easy",
 "title": "Personal Best",
 "image": "card_326_r2.jpg",
-"correct": "Next month, the wheel."
+"correct": "Next month, the wheel.",
+"detail": 2
 },
 {
 "id": 328,
@@ -1677,14 +1896,16 @@
 "level": "medium",
 "title": "The Check",
 "image": "card_328_r2.jpg",
-"correct": "Whenever you're ready, sir."
+"correct": "Whenever you're ready, sir.",
+"detail": 2
 },
 {
 "id": 329,
 "level": "medium",
 "title": "Delivery",
 "image": "card_329.jpg",
-"correct": "Do you take returns?"
+"correct": "Do you take returns?",
+"detail": 2
 },
 {
 "id": 333,
@@ -1692,7 +1913,8 @@
 "level": "medium",
 "title": "Feeding Time",
 "image": "card_333_r2.jpg",
-"correct": "Not now. They're checking the markets."
+"correct": "Not now. They're checking the markets.",
+"detail": 2
 },
 {
 "id": 334,
@@ -1700,7 +1922,8 @@
 "level": "easy",
 "title": "Dinner",
 "image": "card_334.jpg",
-"correct": "Gerald had a procedure. We don't ask."
+"correct": "Gerald had a procedure. We don't ask.",
+"detail": 1
 },
 {
 "id": 424,
@@ -1708,7 +1931,8 @@
 "level": "medium",
 "title": "Lookout Point",
 "image": "card_424.jpg",
-"correct": "Every Friday. Nobody looks up."
+"correct": "Every Friday. Nobody looks up.",
+"detail": 2
 },
 {
 "id": 425,
@@ -1716,7 +1940,8 @@
 "level": "hard",
 "title": "Wrong Hole",
 "image": "card_425.jpg",
-"correct": "The family said he was larger than life."
+"correct": "The family said he was larger than life.",
+"detail": 2
 },
 {
 "id": 426,
@@ -1724,14 +1949,16 @@
 "level": "hard",
 "title": "Dusty Wait",
 "image": "card_426_r2.jpg",
-"correct": "I'm next."
+"correct": "I'm next.",
+"detail": 2
 },
 {
 "id": 428,
 "level": "easy",
 "title": "Downpour",
 "image": "card_428_r2.jpg",
-"correct": "Mostly strays, clearing by evening."
+"correct": "Mostly strays, clearing by evening.",
+"detail": 3
 },
 {
 "id": 429,
@@ -1739,119 +1966,136 @@
 "level": "easy",
 "title": "Trust Fall",
 "image": "card_429.jpg",
-"correct": "Q3 is going about the same way."
+"correct": "Q3 is going about the same way.",
+"detail": 2
 },
 {
 "id": 430,
 "level": "easy",
 "title": "Fresh Skin",
 "image": "card_430.jpg",
-"correct": "You wore that last year."
+"correct": "You wore that last year.",
+"detail": 2
 },
 {
 "id": 431,
 "level": "easy",
 "title": "Lap Lane",
 "image": "card_431.jpg",
-"correct": "He's a member."
+"correct": "He's a member.",
+"detail": 2
 },
 {
 "id": 432,
 "level": "easy",
 "title": "Dry Land",
 "image": "card_432.jpg",
-"correct": "Same time every morning. The cat's working up to it."
+"correct": "Same time every morning. The cat's working up to it.",
+"detail": 2
 },
 {
 "id": 433,
 "level": "easy",
 "title": "Light Packer",
 "image": "card_433.jpg",
-"correct": "We agreed. Just the essentials."
+"correct": "We agreed. Just the essentials.",
+"detail": 3
 },
 {
 "id": 434,
 "level": "easy",
 "title": "Hibernation",
 "image": "card_434.jpg",
-"correct": "He said to leave them by the door."
+"correct": "He said to leave them by the door.",
+"detail": 2
 },
 {
 "id": 435,
 "level": "medium",
 "title": "Under Review",
 "image": "card_435.jpg",
-"correct": "After further review, it was the dog."
+"correct": "After further review, it was the dog.",
+"detail": 2
 },
 {
 "id": 436,
 "level": "medium",
 "title": "The X-Ray",
 "image": "card_436.jpg",
-"correct": "Nothing to worry about. Is it someone from work?"
+"correct": "Nothing to worry about. Is it someone from work?",
+"detail": 2
 },
 {
 "id": 437,
 "level": "easy",
 "title": "Just the Weekend",
 "image": "card_437.jpg",
-"correct": "Just the weekend. The truck is in case it goes well."
+"correct": "Just the weekend. The truck is in case it goes well.",
+"detail": 2
 },
 {
 "id": 654,
 "level": "medium",
 "title": "Conditioning",
 "image": "card_654.jpg",
-"correct": "Ring it again. He's close."
+"correct": "Ring it again. He's close.",
+"detail": 1
 },
 {
 "id": 439,
 "level": "medium",
 "title": "Coin Toss",
 "image": "card_439.jpg",
-"correct": "There's a chapter for this. Nobody's ever needed it."
+"correct": "There's a chapter for this. Nobody's ever needed it.",
+"detail": 1
 },
 {
 "id": 440,
 "level": "medium",
 "title": "Revolving Door",
 "image": "card_440.jpg",
-"correct": "It's the same pasture. They enjoy the formality."
+"correct": "It's the same pasture. They enjoy the formality.",
+"detail": 2
 },
 {
 "id": 441,
 "level": "easy",
 "title": "The Shelf",
 "image": "card_441.jpg",
-"correct": "Load-bearing is a spectrum."
+"correct": "Load-bearing is a spectrum.",
+"detail": 1
 },
 {
 "id": 443,
 "level": "medium",
 "title": "Statement",
 "image": "card_443.jpg",
-"correct": "My client will not be taking questions from the cat."
+"correct": "My client will not be taking questions from the cat.",
+"detail": 2
 },
 {
 "id": 655,
 "level": "medium",
 "title": "Displacement",
 "image": "card_655.jpg",
-"correct": "I know what it means. Get the mop."
+"correct": "I know what it means. Get the mop.",
+"detail": 2
 },
 {
 "id": 444,
 "level": "medium",
 "title": "Doorbell Cam",
 "image": "card_444.jpg",
-"correct": "He's early. Trash day is Thursday."
+"correct": "He's early. Trash day is Thursday.",
+"detail": 2
 },
 {
 "id": 445,
 "level": "easy",
 "title": "Wishbone",
 "image": "card_445.jpg",
-"correct": "They each want the other one to lose."
+"correct": "They each want the other one to lose.",
+"detail": 2
 },
 {
 "id": 446,
@@ -1859,28 +2103,32 @@
 "level": "medium",
 "title": "Quota",
 "image": "card_446.jpg",
-"correct": "One drop. Now tell me again about the bear."
+"correct": "One drop. Now tell me again about the bear.",
+"detail": 2
 },
 {
 "id": 447,
 "level": "medium",
 "title": "SPF",
 "image": "card_447.jpg",
-"correct": "He reapplies every twenty minutes now."
+"correct": "He reapplies every twenty minutes now.",
+"detail": 2
 },
 {
 "id": 448,
 "level": "medium",
 "title": "Contactless",
 "image": "card_448.jpg",
-"correct": "We don't do cash anymore, sweetie."
+"correct": "We don't do cash anymore, sweetie.",
+"detail": 3
 },
 {
 "id": 656,
 "level": "easy",
 "title": "Missing Piece",
 "image": "card_656.jpg",
-"correct": "Mark it incomplete. Say nothing to the dog."
+"correct": "Mark it incomplete. Say nothing to the dog.",
+"detail": 3
 },
 {
 "id": 449,
@@ -1888,28 +2136,32 @@
 "level": "easy",
 "title": "Waiting Room",
 "image": "card_449.jpg",
-"correct": "He's been here since the referral."
+"correct": "He's been here since the referral.",
+"detail": 2
 },
 {
 "id": 450,
 "level": "easy",
 "title": "Deer Crossing",
 "image": "card_450.jpg",
-"correct": "He says he was the model."
+"correct": "He says he was the model.",
+"detail": 2
 },
 {
 "id": 451,
 "level": "medium",
 "title": "Golden Touch",
 "image": "card_451.jpg",
-"correct": "We said no hugging the cat."
+"correct": "We said no hugging the cat.",
+"detail": 3
 },
 {
 "id": 452,
 "level": "easy",
 "title": "Campsite",
 "image": "card_452.jpg",
-"correct": "Nobody move. He's getting two bars."
+"correct": "Nobody move. He's getting two bars.",
+"detail": 2
 },
 {
 "id": 453,
@@ -1917,14 +2169,16 @@
 "level": "easy",
 "title": "The Gown",
 "image": "card_453.jpg",
-"correct": "Everything looks fine. They agree."
+"correct": "Everything looks fine. They agree.",
+"detail": 2
 },
 {
 "id": 657,
 "level": "hard",
 "title": "Aftershock",
 "image": "card_657.jpg",
-"correct": "A three-point-two, left hind leg."
+"correct": "A three-point-two, left hind leg.",
+"detail": 2
 },
 {
 "id": 454,
@@ -1932,21 +2186,24 @@
 "level": "easy",
 "title": "Early Flight",
 "image": "card_454.jpg",
-"correct": "Purpose of your trip?"
+"correct": "Purpose of your trip?",
+"detail": 1
 },
 {
 "id": 455,
 "level": "medium",
 "title": "Wash Day",
 "image": "card_455.jpg",
-"correct": "Not tonight. It's drying."
+"correct": "Not tonight. It's drying.",
+"detail": 1
 },
 {
 "id": 456,
 "level": "easy",
 "title": "Speed Trap",
 "image": "card_456.jpg",
-"correct": "Clocked him at a personal best."
+"correct": "Clocked him at a personal best.",
+"detail": 2
 },
 {
 "id": 457,
@@ -1954,35 +2211,40 @@
 "level": "easy",
 "title": "Recovery",
 "image": "card_457.jpg",
-"correct": "The doctor said one bag. I'm going with two."
+"correct": "The doctor said one bag. I'm going with two.",
+"detail": 2
 },
 {
 "id": 458,
 "level": "medium",
 "title": "Fall Cleanup",
 "image": "card_458.jpg",
-"correct": "Don't even think about it."
+"correct": "Don't even think about it.",
+"detail": 2
 },
 {
 "id": 658,
 "level": "medium",
 "title": "Group Photo",
 "image": "card_658.jpg",
-"correct": "A little farther. Keep going."
+"correct": "A little farther. Keep going.",
+"detail": 2
 },
 {
 "id": 459,
 "level": "easy",
 "title": "Safety Gear",
 "image": "card_459.jpg",
-"correct": "Either way, somebody's having breakfast."
+"correct": "Either way, somebody's having breakfast.",
+"detail": 2
 },
 {
 "id": 460,
 "level": "medium",
 "title": "Bookworm",
 "image": "card_460.jpg",
-"correct": "We prefer you read it the long way."
+"correct": "We prefer you read it the long way.",
+"detail": 2
 },
 {
 "id": 461,
@@ -1990,56 +2252,64 @@
 "level": "easy",
 "title": "Holding It In",
 "image": "card_461.jpg",
-"correct": "He's carrying himself very well."
+"correct": "He's carrying himself very well.",
+"detail": 3
 },
 {
 "id": 462,
 "level": "easy",
 "title": "Groomed",
 "image": "card_462.jpg",
-"correct": "Did you want to keep the rest?"
+"correct": "Did you want to keep the rest?",
+"detail": 2
 },
 {
 "id": 463,
 "level": "hard",
 "title": "The Piper",
 "image": "card_463.jpg",
-"correct": "The cat wasn't part of the deal."
+"correct": "The cat wasn't part of the deal.",
+"detail": 2
 },
 {
 "id": 659,
 "level": "easy",
 "title": "Clean Room",
 "image": "card_659.jpg",
-"correct": "Who signed him in?"
+"correct": "Who signed him in?",
+"detail": 3
 },
 {
 "id": 464,
 "level": "easy",
 "title": "The Rescue",
 "image": "card_464.jpg",
-"correct": "Every Tuesday. She's got quite a following."
+"correct": "Every Tuesday. She's got quite a following.",
+"detail": 2
 },
 {
 "id": 465,
 "level": "medium",
 "title": "Hedge",
 "image": "card_465.jpg",
-"correct": "Mine's a dog. It takes longer."
+"correct": "Mine's a dog. It takes longer.",
+"detail": 2
 },
 {
 "id": 466,
 "level": "hard",
 "title": "Dry Cleaning",
 "image": "card_466.jpg",
-"correct": "Yours won't be ready until spring."
+"correct": "Yours won't be ready until spring.",
+"detail": 2
 },
 {
 "id": 467,
 "level": "medium",
 "title": "After Midnight",
 "image": "card_467.jpg",
-"correct": "Every year, the same left shoe."
+"correct": "Every year, the same left shoe.",
+"detail": 2
 },
 {
 "id": 468,
@@ -2047,14 +2317,16 @@
 "level": "medium",
 "title": "Shrine",
 "image": "card_468.jpg",
-"correct": "It answered him once. That was enough."
+"correct": "It answered him once. That was enough.",
+"detail": 2
 },
 {
 "id": 660,
 "level": "easy",
 "title": "Party Fog",
 "image": "card_660.jpg",
-"correct": "Head count after the cake, please."
+"correct": "Head count after the cake, please.",
+"detail": 2
 },
 {
 "id": 469,
@@ -2062,7 +2334,8 @@
 "level": "medium",
 "title": "Inspection",
 "image": "card_469.jpg",
-"correct": "He retired on Friday."
+"correct": "He retired on Friday.",
+"detail": 2
 },
 {
 "id": 470,
@@ -2070,14 +2343,16 @@
 "level": "medium",
 "title": "Nest Inspection",
 "image": "card_470.jpg",
-"correct": "Your permit says three eggs."
+"correct": "Your permit says three eggs.",
+"detail": 2
 },
 {
 "id": 471,
 "level": "easy",
 "title": "Balcony Scene",
 "image": "card_471.jpg",
-"correct": "Any requests, sir? Take your time."
+"correct": "Any requests, sir? Take your time.",
+"detail": 2
 },
 {
 "id": 472,
@@ -2085,21 +2360,24 @@
 "level": "easy",
 "title": "Ride Share",
 "image": "card_472.jpg",
-"correct": "I did pick the shared ride."
+"correct": "I did pick the shared ride.",
+"detail": 2
 },
 {
 "id": 473,
 "level": "medium",
 "title": "Homework",
 "image": "card_473.jpg",
-"correct": "They can't take the diploma back, Daddy."
+"correct": "They can't take the diploma back, Daddy.",
+"detail": 2
 },
 {
 "id": 661,
 "level": "hard",
 "title": "Counting Moles",
 "image": "card_661.jpg",
-"correct": "Gary, we have a scale for this."
+"correct": "Gary, we have a scale for this.",
+"detail": 2
 },
 {
 "id": 474,
@@ -2107,7 +2385,8 @@
 "level": "medium",
 "title": "Undressed",
 "image": "card_474.jpg",
-"correct": "You may want to get dressed. Quickly."
+"correct": "You may want to get dressed. Quickly.",
+"detail": 2
 },
 {
 "id": 475,
@@ -2115,7 +2394,8 @@
 "level": "medium",
 "title": "Second Edition",
 "image": "card_475.jpg",
-"correct": "Make it a hundred. I have a temper."
+"correct": "Make it a hundred. I have a temper.",
+"detail": 2
 },
 {
 "id": 476,
@@ -2123,7 +2403,8 @@
 "level": "medium",
 "title": "Backdrop",
 "image": "card_476.jpg",
-"correct": "Good, I see everyone's done the reading."
+"correct": "Good, I see everyone's done the reading.",
+"detail": 3
 },
 {
 "id": 477,
@@ -2131,7 +2412,8 @@
 "level": "medium",
 "title": "Seating Chart",
 "image": "card_477.jpg",
-"correct": "It all goes back to your Uncle Dennis."
+"correct": "It all goes back to your Uncle Dennis.",
+"detail": 2
 },
 {
 "id": 478,
@@ -2139,14 +2421,16 @@
 "level": "easy",
 "title": "Quiet Hours",
 "image": "card_478.jpg",
-"correct": "Take it up with the sun."
+"correct": "Take it up with the sun.",
+"detail": 3
 },
 {
 "id": 662,
 "level": "hard",
 "title": "Outlier",
 "image": "card_662.jpg",
-"correct": "He calls it cleaning up the data."
+"correct": "He calls it cleaning up the data.",
+"detail": 2
 },
 {
 "id": 479,
@@ -2154,7 +2438,8 @@
 "level": "medium",
 "title": "Overdue",
 "image": "card_479.jpg",
-"correct": "Overdue fines are up eleven percent."
+"correct": "Overdue fines are up eleven percent.",
+"detail": 3
 },
 {
 "id": 480,
@@ -2162,14 +2447,16 @@
 "level": "medium",
 "title": "Browsing",
 "image": "card_480.jpg",
-"correct": "It's asking if we're still watching."
+"correct": "It's asking if we're still watching.",
+"detail": 2
 },
 {
 "id": 481,
 "level": "medium",
 "title": "Back Seat",
 "image": "card_481.jpg",
-"correct": "The dog is Switzerland."
+"correct": "The dog is Switzerland.",
+"detail": 2
 },
 {
 "id": 482,
@@ -2177,7 +2464,8 @@
 "level": "medium",
 "title": "Night Owl",
 "image": "card_482.jpg",
-"correct": "Don't worry, I'm meeting someone."
+"correct": "Don't worry, I'm meeting someone.",
+"detail": 2
 },
 {
 "id": 483,
@@ -2185,14 +2473,16 @@
 "level": "easy",
 "title": "Triage",
 "image": "card_483.jpg",
-"correct": "You should see the other guy."
+"correct": "You should see the other guy.",
+"detail": 2
 },
 {
 "id": 663,
 "level": "hard",
 "title": "Cherry Picking",
 "image": "card_663.jpg",
-"correct": "One more and we have a trend."
+"correct": "One more and we have a trend.",
+"detail": 2
 },
 {
 "id": 484,
@@ -2200,21 +2490,24 @@
 "level": "medium",
 "title": "Icebreaker",
 "image": "card_484.jpg",
-"correct": "We lost Dave in last year's icebreaker."
+"correct": "We lost Dave in last year's icebreaker.",
+"detail": 2
 },
 {
 "id": 485,
 "level": "medium",
 "title": "Keep Out",
 "image": "card_485.jpg",
-"correct": "Her demands now include a car."
+"correct": "Her demands now include a car.",
+"detail": 2
 },
 {
 "id": 486,
 "level": "medium",
 "title": "Harmony",
 "image": "card_486.jpg",
-"correct": "I'm only here for the harmonies."
+"correct": "I'm only here for the harmonies.",
+"detail": 2
 },
 {
 "id": 487,
@@ -2222,7 +2515,8 @@
 "level": "medium",
 "title": "Victory Party",
 "image": "card_487.jpg",
-"correct": "Even the balloons stayed home."
+"correct": "Even the balloons stayed home.",
+"detail": 2
 },
 {
 "id": 488,
@@ -2230,14 +2524,16 @@
 "level": "easy",
 "title": "Yard Work",
 "image": "card_488.jpg",
-"correct": "Some of us take pride."
+"correct": "Some of us take pride.",
+"detail": 2
 },
 {
 "id": 664,
 "level": "easy",
 "title": "Do Not Feed",
 "image": "card_664.jpg",
-"correct": "They're most active near a deadline."
+"correct": "They're most active near a deadline.",
+"detail": 3
 },
 {
 "id": 489,
@@ -2245,7 +2541,8 @@
 "level": "medium",
 "title": "Boomerang",
 "image": "card_489.jpg",
-"correct": "Your room's been reassigned."
+"correct": "Your room's been reassigned.",
+"detail": 2
 },
 {
 "id": 490,
@@ -2253,7 +2550,8 @@
 "level": "medium",
 "title": "Bus Stop",
 "image": "card_490.jpg",
-"correct": "It started with the man in the cast."
+"correct": "It started with the man in the cast.",
+"detail": 2
 },
 {
 "id": 491,
@@ -2261,7 +2559,8 @@
 "level": "medium",
 "title": "Deep Thought",
 "image": "card_491.jpg",
-"correct": "Honestly, this one's more relatable."
+"correct": "Honestly, this one's more relatable.",
+"detail": 2
 },
 {
 "id": 492,
@@ -2269,28 +2568,32 @@
 "level": "medium",
 "title": "Pay to Park",
 "image": "card_492.jpg",
-"correct": "The app doesn't have a box for camel."
+"correct": "The app doesn't have a box for camel.",
+"detail": 2
 },
 {
 "id": 493,
 "level": "medium",
 "title": "Thermostat",
 "image": "card_493.jpg",
-"correct": "We agreed on sixty-two in 1979."
+"correct": "We agreed on sixty-two in 1979.",
+"detail": 2
 },
 {
 "id": 665,
 "level": "easy",
 "title": "Laser Pointer",
 "image": "card_665.jpg",
-"correct": "Every test. He gets there first."
+"correct": "Every test. He gets there first.",
+"detail": 3
 },
 {
 "id": 494,
 "level": "medium",
 "title": "Buried",
 "image": "card_494.jpg",
-"correct": "Those are all my front doors."
+"correct": "Those are all my front doors.",
+"detail": 3
 },
 {
 "id": 495,
@@ -2298,7 +2601,8 @@
 "level": "medium",
 "title": "The Reveal",
 "image": "card_495.jpg",
-"correct": "Perfect. Same for me."
+"correct": "Perfect. Same for me.",
+"detail": 2
 },
 {
 "id": 497,
@@ -2306,14 +2610,16 @@
 "level": "medium",
 "title": "Swear Jar",
 "image": "card_497.jpg",
-"correct": "We can't print the boat's name."
+"correct": "We can't print the boat's name.",
+"detail": 2
 },
 {
 "id": 498,
 "level": "easy",
 "title": "Wake-Up",
 "image": "card_498.jpg",
-"correct": "Honey, he's returning your socks."
+"correct": "Honey, he's returning your socks.",
+"detail": 2
 },
 {
 "id": 499,
@@ -2321,14 +2627,16 @@
 "level": "easy",
 "title": "Landfall",
 "image": "card_499.jpg",
-"correct": "No plundering in the swim area."
+"correct": "No plundering in the swim area.",
+"detail": 3
 },
 {
 "id": 666,
 "level": "medium",
 "title": "Full Gear",
 "image": "card_666.jpg",
-"correct": "Happy birthday to one of you."
+"correct": "Happy birthday to one of you.",
+"detail": 2
 },
 {
 "id": 500,
@@ -2336,7 +2644,8 @@
 "level": "medium",
 "title": "Truce",
 "image": "card_500.jpg",
-"correct": "Put it next to the one about your mother."
+"correct": "Put it next to the one about your mother.",
+"detail": 2
 },
 {
 "id": 502,
@@ -2344,7 +2653,8 @@
 "level": "medium",
 "title": "Lunch Break",
 "image": "card_502.jpg",
-"correct": "Could use mustard."
+"correct": "Could use mustard.",
+"detail": 2
 },
 {
 "id": 503,
@@ -2352,7 +2662,8 @@
 "level": "easy",
 "title": "Interrogation",
 "image": "card_503.jpg",
-"correct": "Okay. Now tell me you weren't there."
+"correct": "Okay. Now tell me you weren't there.",
+"detail": 2
 },
 {
 "id": 504,
@@ -2360,7 +2671,8 @@
 "level": "easy",
 "title": "The Woods",
 "image": "card_504.jpg",
-"correct": "There's a line."
+"correct": "There's a line.",
+"detail": 3
 },
 {
 "id": 505,
@@ -2368,14 +2680,16 @@
 "level": "medium",
 "title": "Thin Walls",
 "image": "card_505.jpg",
-"correct": "Poor man. She repeats everything he says."
+"correct": "Poor man. She repeats everything he says.",
+"detail": 2
 },
 {
 "id": 667,
 "level": "medium",
 "title": "Sabbatical",
 "image": "card_667.jpg",
-"correct": "I was gone one semester."
+"correct": "I was gone one semester.",
+"detail": 3
 },
 {
 "id": 506,
@@ -2383,7 +2697,8 @@
 "level": "easy",
 "title": "Skinny Dip",
 "image": "card_506.jpg",
-"correct": "Leave him the watch. We're not animals."
+"correct": "Leave him the watch. We're not animals.",
+"detail": 2
 },
 {
 "id": 507,
@@ -2391,7 +2706,8 @@
 "level": "medium",
 "title": "Pay to Pull",
 "image": "card_507.jpg",
-"correct": "It's not destiny. It's rust."
+"correct": "It's not destiny. It's rust.",
+"detail": 3
 },
 {
 "id": 509,
@@ -2399,7 +2715,8 @@
 "level": "medium",
 "title": "Supply Closet",
 "image": "card_509.jpg",
-"correct": "I'd try the supply closet on four."
+"correct": "I'd try the supply closet on four.",
+"detail": 1
 },
 {
 "id": 510,
@@ -2407,7 +2724,8 @@
 "level": "medium",
 "title": "Courtship",
 "image": "card_510.jpg",
-"correct": "Seven letters for 'show-off.'"
+"correct": "Seven letters for 'show-off.'",
+"detail": 2
 },
 {
 "id": 511,
@@ -2415,14 +2733,16 @@
 "level": "hard",
 "title": "The Search",
 "image": "card_511.jpg",
-"correct": "If he asks, I'm in sales."
+"correct": "If he asks, I'm in sales.",
+"detail": 2
 },
 {
 "id": 668,
 "level": "medium",
 "title": "Launch Control",
 "image": "card_668.jpg",
-"correct": "All systems go. Your mother says fifteen minutes."
+"correct": "All systems go. Your mother says fifteen minutes.",
+"detail": 3
 },
 {
 "id": 512,
@@ -2430,7 +2750,8 @@
 "level": "hard",
 "title": "Third Wheel",
 "image": "card_512.jpg",
-"correct": "It was up twice last night."
+"correct": "It was up twice last night.",
+"detail": 2
 },
 {
 "id": 513,
@@ -2438,7 +2759,8 @@
 "level": "medium",
 "title": "Honeymoon Suite",
 "image": "card_513.jpg",
-"correct": "She says she's a very heavy sleeper."
+"correct": "She says she's a very heavy sleeper.",
+"detail": 2
 },
 {
 "id": 514,
@@ -2446,7 +2768,8 @@
 "level": "medium",
 "title": "Spa Day",
 "image": "card_514.jpg",
-"correct": "My wife booked this for me."
+"correct": "My wife booked this for me.",
+"detail": 2
 },
 {
 "id": 515,
@@ -2454,7 +2777,8 @@
 "level": "medium",
 "title": "The Catch",
 "image": "card_515.jpg",
-"correct": "Sorry, pal. Catch and release."
+"correct": "Sorry, pal. Catch and release.",
+"detail": 2
 },
 {
 "id": 516,
@@ -2462,7 +2786,8 @@
 "level": "medium",
 "title": "Swipe",
 "image": "card_516.jpg",
-"correct": "Maybe I'll text first."
+"correct": "Maybe I'll text first.",
+"detail": 2
 },
 {
 "id": 669,
@@ -2470,7 +2795,8 @@
 "level": "medium",
 "title": "Peer Review",
 "image": "card_669.jpg",
-"correct": "Reviewer Two has a few minor comments."
+"correct": "Reviewer Two has a few minor comments.",
+"detail": 2
 },
 {
 "id": 517,
@@ -2478,7 +2804,8 @@
 "level": "medium",
 "title": "Reserved",
 "image": "card_517.jpg",
-"correct": "They both checked out yesterday."
+"correct": "They both checked out yesterday.",
+"detail": 2
 },
 {
 "id": 518,
@@ -2486,7 +2813,8 @@
 "level": "medium",
 "title": "Bedfellow",
 "image": "card_518.jpg",
-"correct": "The front desk says he was here first."
+"correct": "The front desk says he was here first.",
+"detail": 2
 },
 {
 "id": 519,
@@ -2494,7 +2822,8 @@
 "level": "medium",
 "title": "Steady Aim",
 "image": "card_519.jpg",
-"correct": "Maybe start with a watermelon."
+"correct": "Maybe start with a watermelon.",
+"detail": 2
 },
 {
 "id": 520,
@@ -2502,14 +2831,16 @@
 "level": "hard",
 "title": "Surprise",
 "image": "card_520.jpg",
-"correct": "So what are we having with it?"
+"correct": "So what are we having with it?",
+"detail": 2
 },
 {
 "id": 522,
 "level": "hard",
 "title": "The Odd One",
 "image": "card_522.jpg",
-"correct": "I'm flattered, but the sun's that way."
+"correct": "I'm flattered, but the sun's that way.",
+"detail": 2
 },
 {
 "id": 670,
@@ -2517,7 +2848,8 @@
 "level": "easy",
 "title": "Poster Session",
 "image": "card_670.jpg",
-"correct": "If there are no questions, I'll start again."
+"correct": "If there are no questions, I'll start again.",
+"detail": 2
 },
 {
 "id": 523,
@@ -2525,14 +2857,16 @@
 "level": "medium",
 "title": "Tip Jar",
 "image": "card_523.jpg",
-"correct": "Do you know anything shorter?"
+"correct": "Do you know anything shorter?",
+"detail": 3
 },
 {
 "id": 525,
 "level": "medium",
 "title": "Lights Out",
 "image": "card_525.jpg",
-"correct": "He never makes it past the bunny."
+"correct": "He never makes it past the bunny.",
+"detail": 2
 },
 {
 "id": 526,
@@ -2540,7 +2874,8 @@
 "level": "medium",
 "title": "High Tide",
 "image": "card_526.jpg",
-"correct": "He's almost done with the chapter."
+"correct": "He's almost done with the chapter.",
+"detail": 2
 },
 {
 "id": 527,
@@ -2548,14 +2883,16 @@
 "level": "hard",
 "title": "The View",
 "image": "card_527.jpg",
-"correct": "The listing did say 'dramatic views.'"
+"correct": "The listing did say 'dramatic views.'",
+"detail": 3
 },
 {
 "id": 529,
 "level": "medium",
 "title": "Rinse",
 "image": "card_529.jpg",
-"correct": "He rinses. It's about who he is."
+"correct": "He rinses. It's about who he is.",
+"detail": 2
 },
 {
 "id": 671,
@@ -2563,14 +2900,16 @@
 "level": "medium",
 "title": "Error Bars",
 "image": "card_671.jpg",
-"correct": "So it's a definite maybe."
+"correct": "So it's a definite maybe.",
+"detail": 2
 },
 {
 "id": 530,
 "level": "medium",
 "title": "Empty Nest",
 "image": "card_530.jpg",
-"correct": "Thirty-four is a perfectly good age to fly."
+"correct": "Thirty-four is a perfectly good age to fly.",
+"detail": 2
 },
 {
 "id": 531,
@@ -2578,7 +2917,8 @@
 "level": "easy",
 "title": "All In",
 "image": "card_531.jpg",
-"correct": "That's how I started."
+"correct": "That's how I started.",
+"detail": 2
 },
 {
 "id": 532,
@@ -2586,7 +2926,8 @@
 "level": "medium",
 "title": "Reunion",
 "image": "card_532.jpg",
-"correct": "Which one of us is you?"
+"correct": "Which one of us is you?",
+"detail": 2
 },
 {
 "id": 534,
@@ -2594,14 +2935,16 @@
 "level": "medium",
 "title": "Reflection",
 "image": "card_534.jpg",
-"correct": "I'll let you two talk."
+"correct": "I'll let you two talk.",
+"detail": 2
 },
 {
 "id": 535,
 "level": "medium",
 "title": "Car Seat",
 "image": "card_535.jpg",
-"correct": "Don't make me turn this car around, Dad."
+"correct": "Don't make me turn this car around, Dad.",
+"detail": 2
 },
 {
 "id": 672,
@@ -2609,7 +2952,8 @@
 "level": "hard",
 "title": "Unopened",
 "image": "card_672.jpg",
-"correct": "I'm hearing a little of both."
+"correct": "I'm hearing a little of both.",
+"detail": 2
 },
 {
 "id": 536,
@@ -2617,7 +2961,8 @@
 "level": "hard",
 "title": "Groundhog Day",
 "image": "card_536.jpg",
-"correct": "Six more weeks. Then it gets complicated."
+"correct": "Six more weeks. Then it gets complicated.",
+"detail": 2
 },
 {
 "id": 538,
@@ -2625,7 +2970,8 @@
 "level": "hard",
 "title": "Corporate Ladder",
 "image": "card_538.jpg",
-"correct": "The view's better. The sandwich is the same."
+"correct": "The view's better. The sandwich is the same.",
+"detail": 2
 },
 {
 "id": 539,
@@ -2633,7 +2979,8 @@
 "level": "hard",
 "title": "Lashed",
 "image": "card_539.jpg",
-"correct": "Honestly, it's the cardigan that does it for me."
+"correct": "Honestly, it's the cardigan that does it for me.",
+"detail": 3
 },
 {
 "id": 693,
@@ -2641,7 +2988,8 @@
 "level": "medium",
 "title": "Pre-Op",
 "image": "card_693.jpg",
-"correct": "I get lost otherwise."
+"correct": "I get lost otherwise.",
+"detail": 2
 },
 {
 "id": 953,
@@ -2649,7 +2997,8 @@
 "level": "medium",
 "title": "Going Once",
 "image": "card_953.jpg",
-"correct": "She doesn't even have a barn."
+"correct": "She doesn't even have a barn.",
+"detail": 3
 },
 {
 "id": 1081,
@@ -2657,7 +3006,8 @@
 "level": "medium",
 "title": "Fugu",
 "image": "card_1081.jpg",
-"correct": "The omakase comes with a waiver."
+"correct": "The omakase comes with a waiver.",
+"detail": 3
 },
 {
 "id": 540,
@@ -2665,35 +3015,40 @@
 "level": "hard",
 "title": "Nearby",
 "image": "card_540.jpg",
-"correct": "Our dogs have been seeing each other for weeks."
+"correct": "Our dogs have been seeing each other for weeks.",
+"detail": 3
 },
 {
 "id": 825,
 "level": "easy",
 "title": "Paranormal",
 "image": "card_825.jpg",
-"correct": "Season four. Still nothing."
+"correct": "Season four. Still nothing.",
+"detail": 3
 },
 {
 "id": 954,
 "level": "medium",
 "title": "Plug",
 "image": "card_954.jpg",
-"correct": "Don't ask it anything hard. It's peak hours."
+"correct": "Don't ask it anything hard. It's peak hours.",
+"detail": 2
 },
 {
 "id": 824,
 "level": "medium",
 "title": "Switchback",
 "image": "card_824.jpg",
-"correct": "He was just under the line when we got here."
+"correct": "He was just under the line when we got here.",
+"detail": 3
 },
 {
 "id": 1082,
 "level": "hard",
 "title": "Inch Apart",
 "image": "card_1082.jpg",
-"correct": "Forty thousand years. Give them a minute."
+"correct": "Forty thousand years. Give them a minute.",
+"detail": 3
 },
 {
 "id": 694,
@@ -2701,7 +3056,8 @@
 "level": "medium",
 "title": "Behind the Wall",
 "image": "card_694.jpg",
-"correct": "They say they're month to month."
+"correct": "They say they're month to month.",
+"detail": 3
 },
 {
 "id": 826,
@@ -2709,7 +3065,8 @@
 "level": "easy",
 "title": "Gray Bin",
 "image": "card_826.jpg",
-"correct": "They told me it was a quilting retreat."
+"correct": "They told me it was a quilting retreat.",
+"detail": 3
 },
 {
 "id": 955,
@@ -2717,21 +3074,24 @@
 "level": "hard",
 "title": "Widow's Walk",
 "image": "card_955.jpg",
-"correct": "She's watching for a ship to take him back."
+"correct": "She's watching for a ship to take him back.",
+"detail": 3
 },
 {
 "id": 1083,
 "level": "easy",
 "title": "Wind Load",
 "image": "card_1083.jpg",
-"correct": "It's not personal. It's code."
+"correct": "It's not personal. It's code.",
+"detail": 3
 },
 {
 "id": 541,
 "level": "easy",
 "title": "Violation",
 "image": "card_541.jpg",
-"correct": "Neighbors say it was a quiet lawn."
+"correct": "Neighbors say it was a quiet lawn.",
+"detail": 3
 },
 {
 "id": 827,
@@ -2739,35 +3099,40 @@
 "level": "easy",
 "title": "Gratuity",
 "image": "card_827.jpg",
-"correct": "There's a \"no tip\" button, but I wouldn't."
+"correct": "There's a \"no tip\" button, but I wouldn't.",
+"detail": 3
 },
 {
 "id": 956,
 "level": "medium",
 "title": "Modern Medicine",
 "image": "card_956.jpg",
-"correct": "Insurance still wants it the old way."
+"correct": "Insurance still wants it the old way.",
+"detail": 2
 },
 {
 "id": 1084,
 "level": "medium",
 "title": "Hearth",
 "image": "card_1084.jpg",
-"correct": "The fireplace is for company."
+"correct": "The fireplace is for company.",
+"detail": 3
 },
 {
 "id": 695,
 "level": "easy",
 "title": "Covenant",
 "image": "card_695.jpg",
-"correct": "Watercraft has to be parked behind the house."
+"correct": "Watercraft has to be parked behind the house.",
+"detail": 3
 },
 {
 "id": 828,
 "level": "medium",
 "title": "Quiet Car",
 "image": "card_828.jpg",
-"correct": "You can unwrap that in the vestibule."
+"correct": "You can unwrap that in the vestibule.",
+"detail": 3
 },
 {
 "id": 957,
@@ -2775,7 +3140,8 @@
 "level": "easy",
 "title": "Hot Wire",
 "image": "card_957.jpg",
-"correct": "Every summer, a new cousin."
+"correct": "Every summer, a new cousin.",
+"detail": 2
 },
 {
 "id": 1085,
@@ -2783,7 +3149,8 @@
 "level": "easy",
 "title": "Dibs",
 "image": "card_1085.jpg",
-"correct": "My grandson gets his license in June."
+"correct": "My grandson gets his license in June.",
+"detail": 2
 },
 {
 "id": 673,
@@ -2791,14 +3158,16 @@
 "level": "easy",
 "title": "Repeat Patient",
 "image": "card_673.jpg",
-"correct": "It's sticking again right around the gallbladder."
+"correct": "It's sticking again right around the gallbladder.",
+"detail": 2
 },
 {
 "id": 829,
 "level": "easy",
 "title": "Seasoned",
 "image": "card_829.jpg",
-"correct": "Third one this year who thinks it needs more salt."
+"correct": "Third one this year who thinks it needs more salt.",
+"detail": 3
 },
 {
 "id": 958,
@@ -2806,7 +3175,8 @@
 "level": "hard",
 "title": "Lineup",
 "image": "card_958.jpg",
-"correct": "The prints are a perfect match, which is the problem."
+"correct": "The prints are a perfect match, which is the problem.",
+"detail": 3
 },
 {
 "id": 1086,
@@ -2814,21 +3184,24 @@
 "level": "easy",
 "title": "Discharge",
 "image": "card_1086.jpg",
-"correct": "The first hour was free."
+"correct": "The first hour was free.",
+"detail": 2
 },
 {
 "id": 696,
 "level": "hard",
 "title": "Control Group",
 "image": "card_696.jpg",
-"correct": "Everyone wants to be in the control group."
+"correct": "Everyone wants to be in the control group.",
+"detail": 2
 },
 {
 "id": 830,
 "level": "easy",
 "title": "Midnight Buffet",
 "image": "card_830.jpg",
-"correct": "Whatever you do, don't announce the chocolate fountain."
+"correct": "Whatever you do, don't announce the chocolate fountain.",
+"detail": 3
 },
 {
 "id": 959,
@@ -2836,7 +3209,8 @@
 "level": "medium",
 "title": "Deer Camp",
 "image": "card_959.jpg",
-"correct": "Quiet. He's never come this close before."
+"correct": "Quiet. He's never come this close before.",
+"detail": 3
 },
 {
 "id": 1087,
@@ -2844,21 +3218,24 @@
 "level": "hard",
 "title": "Raw Bar",
 "image": "card_1087.jpg",
-"correct": "Sir, the shells go on the ice."
+"correct": "Sir, the shells go on the ice.",
+"detail": 3
 },
 {
 "id": 542,
 "level": "hard",
 "title": "The Line",
 "image": "card_542.jpg",
-"correct": "I'm not sure, but the reviews are excellent."
+"correct": "I'm not sure, but the reviews are excellent.",
+"detail": 2
 },
 {
 "id": 831,
 "level": "medium",
 "title": "Origin Story",
 "image": "card_831.jpg",
-"correct": "Before you rinse that off, hear us out."
+"correct": "Before you rinse that off, hear us out.",
+"detail": 2
 },
 {
 "id": 960,
@@ -2866,21 +3243,24 @@
 "level": "hard",
 "title": "Visiting Hours",
 "image": "card_960.jpg",
-"correct": "Harold told me he was at bingo."
+"correct": "Harold told me he was at bingo.",
+"detail": 2
 },
 {
 "id": 1088,
 "level": "medium",
 "title": "Smoke Follows",
 "image": "card_1088.jpg",
-"correct": "Every trip. It just likes him."
+"correct": "Every trip. It just likes him.",
+"detail": 3
 },
 {
 "id": 697,
 "level": "medium",
 "title": "Glovebox",
 "image": "card_697.jpg",
-"correct": "At home I just hide it in a little tuna."
+"correct": "At home I just hide it in a little tuna.",
+"detail": 2
 },
 {
 "id": 832,
@@ -2888,14 +3268,16 @@
 "level": "easy",
 "title": "Exit Row",
 "image": "card_832.jpg",
-"correct": "I'll need a verbal yes from each of you."
+"correct": "I'll need a verbal yes from each of you.",
+"detail": 2
 },
 {
 "id": 1089,
 "level": "medium",
 "title": "Hidden Father",
 "image": "card_1089.jpg",
-"correct": "Hold still. Dad's the furniture."
+"correct": "Hold still. Dad's the furniture.",
+"detail": 2
 },
 {
 "id": 544,
@@ -2903,14 +3285,16 @@
 "level": "medium",
 "title": "Zero G",
 "image": "card_544.jpg",
-"correct": "Facilities says it's a known issue."
+"correct": "Facilities says it's a known issue.",
+"detail": 2
 },
 {
 "id": 833,
 "level": "medium",
 "title": "Cool Aisle",
 "image": "card_833.jpg",
-"correct": "We'll be out by Labor Day."
+"correct": "We'll be out by Labor Day.",
+"detail": 3
 },
 {
 "id": 962,
@@ -2918,14 +3302,16 @@
 "level": "medium",
 "title": "Slow Vehicle",
 "image": "card_962.jpg",
-"correct": "He's been doing nine since your water broke."
+"correct": "He's been doing nine since your water broke.",
+"detail": 3
 },
 {
 "id": 1090,
 "level": "hard",
 "title": "Observer",
 "image": "card_1090.jpg",
-"correct": "Close it. He has to know."
+"correct": "Close it. He has to know.",
+"detail": 3
 },
 {
 "id": 698,
@@ -2933,21 +3319,24 @@
 "level": "easy",
 "title": "Baby-Proofed",
 "image": "card_698.jpg",
-"correct": "Well, the book did say to think like her."
+"correct": "Well, the book did say to think like her.",
+"detail": 2
 },
 {
 "id": 834,
 "level": "medium",
 "title": "Tolerances",
 "image": "card_834.jpg",
-"correct": "It's two nights at your sister's."
+"correct": "It's two nights at your sister's.",
+"detail": 2
 },
 {
 "id": 963,
 "level": "easy",
 "title": "Bouquet Toss",
 "image": "card_963.jpg",
-"correct": "She's been training since the christening."
+"correct": "She's been training since the christening.",
+"detail": 3
 },
 {
 "id": 1091,
@@ -2955,14 +3344,16 @@
 "level": "easy",
 "title": "Launch Day",
 "image": "card_1091.jpg",
-"correct": "She tried. We'll say she tried."
+"correct": "She tried. We'll say she tried.",
+"detail": 3
 },
 {
 "id": 545,
 "level": "medium",
 "title": "Open Concept",
 "image": "card_545.jpg",
-"correct": "We'd like it a little more open."
+"correct": "We'd like it a little more open.",
+"detail": 1
 },
 {
 "id": 835,
@@ -2970,14 +3361,16 @@
 "level": "medium",
 "title": "Impact Test",
 "image": "card_835.jpg",
-"correct": "Ninety-eight, and still no volunteers."
+"correct": "Ninety-eight, and still no volunteers.",
+"detail": 3
 },
 {
 "id": 964,
 "level": "easy",
 "title": "Nostrils",
 "image": "card_964.jpg",
-"correct": "Grandpa, tilt the phone down. No, the other down."
+"correct": "Grandpa, tilt the phone down. No, the other down.",
+"detail": 3
 },
 {
 "id": 1092,
@@ -2985,7 +3378,8 @@
 "level": "medium",
 "title": "Sign-In",
 "image": "card_1092.jpg",
-"correct": "You're both listed as 'the wife.'"
+"correct": "You're both listed as 'the wife.'",
+"detail": 2
 },
 {
 "id": 699,
@@ -2993,14 +3387,16 @@
 "level": "hard",
 "title": "Animalcules",
 "image": "card_699.jpg",
-"correct": "He said he'd be right in. That was 1677."
+"correct": "He said he'd be right in. That was 1677.",
+"detail": 3
 },
 {
 "id": 836,
 "level": "easy",
 "title": "Shoehorn",
 "image": "card_836.jpg",
-"correct": "Mind the doors. And the cake."
+"correct": "Mind the doors. And the cake.",
+"detail": 3
 },
 {
 "id": 965,
@@ -3008,14 +3404,16 @@
 "level": "medium",
 "title": "Reenactment",
 "image": "card_965.jpg",
-"correct": "Your father wanted to see if it still fit."
+"correct": "Your father wanted to see if it still fit.",
+"detail": 2
 },
 {
 "id": 1093,
 "level": "medium",
 "title": "Specials",
 "image": "card_1093.jpg",
-"correct": "Forgive me. It's the last of the risotto."
+"correct": "Forgive me. It's the last of the risotto.",
+"detail": 3
 },
 {
 "id": 546,
@@ -3023,7 +3421,8 @@
 "level": "medium",
 "title": "Pruning",
 "image": "card_546.jpg",
-"correct": "Not now, Harold. It's the first thing that's taken."
+"correct": "Not now, Harold. It's the first thing that's taken.",
+"detail": 3
 },
 {
 "id": 837,
@@ -3031,14 +3430,16 @@
 "level": "medium",
 "title": "Snuffed",
 "image": "card_837.jpg",
-"correct": "The tribe has spoken. Badge in by five, please."
+"correct": "The tribe has spoken. Badge in by five, please.",
+"detail": 3
 },
 {
 "id": 966,
 "level": "medium",
 "title": "Divining",
 "image": "card_966.jpg",
-"correct": "Either way, it's eight hundred dollars."
+"correct": "Either way, it's eight hundred dollars.",
+"detail": 2
 },
 {
 "id": 1094,
@@ -3046,14 +3447,16 @@
 "level": "medium",
 "title": "Tick Check",
 "image": "card_1094.jpg",
-"correct": "We used to light the candles first."
+"correct": "We used to light the candles first.",
+"detail": 3
 },
 {
 "id": 700,
 "level": "hard",
 "title": "Culture",
 "image": "card_700.jpg",
-"correct": "Hold on. They just elected me mayor."
+"correct": "Hold on. They just elected me mayor.",
+"detail": 3
 },
 {
 "id": 838,
@@ -3061,7 +3464,8 @@
 "level": "hard",
 "title": "Long Haul",
 "image": "card_838.jpg",
-"correct": "You promised you'd only be gone a week."
+"correct": "You promised you'd only be gone a week.",
+"detail": 3
 },
 {
 "id": 967,
@@ -3069,42 +3473,48 @@
 "level": "easy",
 "title": "Standoff",
 "image": "card_967.jpg",
-"correct": "Nobody has to come out. It's about the recliner."
+"correct": "Nobody has to come out. It's about the recliner.",
+"detail": 2
 },
 {
 "id": 1095,
 "level": "medium",
 "title": "Locate",
 "image": "card_1095.jpg",
-"correct": "Call before you dig, Captain."
+"correct": "Call before you dig, Captain.",
+"detail": 3
 },
 {
 "id": 547,
 "level": "easy",
 "title": "Potluck",
 "image": "card_547.jpg",
-"correct": "Bless this food, all nineteen of it."
+"correct": "Bless this food, all nineteen of it.",
+"detail": 2
 },
 {
 "id": 839,
 "level": "medium",
 "title": "Backyard Well",
 "image": "card_839.jpg",
-"correct": "Suddenly everyone remembers my birthday."
+"correct": "Suddenly everyone remembers my birthday.",
+"detail": 2
 },
 {
 "id": 968,
 "level": "medium",
 "title": "Autosteer",
 "image": "card_968.jpg",
-"correct": "Forty years I drove that thing. Nobody waved."
+"correct": "Forty years I drove that thing. Nobody waved.",
+"detail": 3
 },
 {
 "id": 1096,
 "level": "medium",
 "title": "Siege Lunch",
 "image": "card_1096.jpg",
-"correct": "The siege resumes at two."
+"correct": "The siege resumes at two.",
+"detail": 3
 },
 {
 "id": 701,
@@ -3112,7 +3522,8 @@
 "level": "medium",
 "title": "Lipstick",
 "image": "card_701.jpg",
-"correct": "The seal looks good. The marriage, I can't certify."
+"correct": "The seal looks good. The marriage, I can't certify.",
+"detail": 3
 },
 {
 "id": 840,
@@ -3120,21 +3531,24 @@
 "level": "hard",
 "title": "Upper Berth",
 "image": "card_840.jpg",
-"correct": "I'd like to file a complaint about the ceiling."
+"correct": "I'd like to file a complaint about the ceiling.",
+"detail": 3
 },
 {
 "id": 969,
 "level": "easy",
 "title": "Stash",
 "image": "card_969.jpg",
-"correct": "I'd look harder, but I can't find my glasses."
+"correct": "I'd look harder, but I can't find my glasses.",
+"detail": 2
 },
 {
 "id": 1097,
 "level": "easy",
 "title": "Seed Head",
 "image": "card_1097.jpg",
-"correct": "Same wish every morning, and it always comes true."
+"correct": "Same wish every morning, and it always comes true.",
+"detail": 3
 },
 {
 "id": 674,
@@ -3142,14 +3556,16 @@
 "level": "medium",
 "title": "Decipher",
 "image": "card_674.jpg",
-"correct": "We've cracked the first word. It's 'take.'"
+"correct": "We've cracked the first word. It's 'take.'",
+"detail": 2
 },
 {
 "id": 841,
 "level": "easy",
 "title": "Ball Kid",
 "image": "card_841.jpg",
-"correct": "We're thinking of adding a line judge."
+"correct": "We're thinking of adding a line judge.",
+"detail": 3
 },
 {
 "id": 970,
@@ -3157,14 +3573,16 @@
 "level": "medium",
 "title": "Recognized",
 "image": "card_970.jpg",
-"correct": "Tell your mother the coffee cake was lovely."
+"correct": "Tell your mother the coffee cake was lovely.",
+"detail": 3
 },
 {
 "id": 1098,
 "level": "hard",
 "title": "Reference Mass",
 "image": "card_1098.jpg",
-"correct": "Don't. Technically, that's now the kilogram."
+"correct": "Don't. Technically, that's now the kilogram.",
+"detail": 2
 },
 {
 "id": 702,
@@ -3172,7 +3590,8 @@
 "level": "medium",
 "title": "Background Check",
 "image": "card_702.jpg",
-"correct": "Now one from the side, for the scrapbook."
+"correct": "Now one from the side, for the scrapbook.",
+"detail": 2
 },
 {
 "id": 842,
@@ -3180,7 +3599,8 @@
 "level": "hard",
 "title": "Middle Seat",
 "image": "card_842.jpg",
-"correct": "They said I'd hardly notice them."
+"correct": "They said I'd hardly notice them.",
+"detail": 2
 },
 {
 "id": 961,
@@ -3188,7 +3608,8 @@
 "level": "medium",
 "title": "Firmware",
 "image": "card_961.jpg",
-"correct": "Whatever you do, don't restart him."
+"correct": "Whatever you do, don't restart him.",
+"detail": 2
 },
 {
 "id": 971,
@@ -3196,14 +3617,16 @@
 "level": "medium",
 "title": "Active",
 "image": "card_971.jpg",
-"correct": "His manager says he's never been more responsive."
+"correct": "His manager says he's never been more responsive.",
+"detail": 2
 },
 {
 "id": 1099,
 "level": "easy",
 "title": "Mise en Place",
 "image": "card_1099.jpg",
-"correct": "Grilled cheese in about forty minutes."
+"correct": "Grilled cheese in about forty minutes.",
+"detail": 3
 },
 {
 "id": 548,
@@ -3211,7 +3634,8 @@
 "level": "medium",
 "title": "Moving Out",
 "image": "card_548.jpg",
-"correct": "I guess it finally got tired of just sleeping."
+"correct": "I guess it finally got tired of just sleeping.",
+"detail": 2
 },
 {
 "id": 843,
@@ -3219,7 +3643,8 @@
 "level": "hard",
 "title": "Password",
 "image": "card_843.jpg",
-"correct": "Just until he gets back on his feet."
+"correct": "Just until he gets back on his feet.",
+"detail": 2
 },
 {
 "id": 972,
@@ -3227,14 +3652,16 @@
 "level": "hard",
 "title": "Magnetic",
 "image": "card_972.jpg",
-"correct": "Thirty years. Mine points at the buffet."
+"correct": "Thirty years. Mine points at the buffet.",
+"detail": 2
 },
 {
 "id": 1100,
 "level": "medium",
 "title": "Cold Front",
 "image": "card_1100.jpg",
-"correct": "He's had that hammock out since January."
+"correct": "He's had that hammock out since January.",
+"detail": 2
 },
 {
 "id": 703,
@@ -3242,14 +3669,16 @@
 "level": "easy",
 "title": "Scrub In",
 "image": "card_703.jpg",
-"correct": "It doesn't believe in germs either."
+"correct": "It doesn't believe in germs either.",
+"detail": 3
 },
 {
 "id": 844,
 "level": "hard",
 "title": "Towel Art",
 "image": "card_844.jpg",
-"correct": "Day three. He's started leaving mints."
+"correct": "Day three. He's started leaving mints.",
+"detail": 2
 },
 {
 "id": 973,
@@ -3257,21 +3686,24 @@
 "level": "medium",
 "title": "Training Burn",
 "image": "card_973.jpg",
-"correct": "First time that kitchen's been warm since 1962."
+"correct": "First time that kitchen's been warm since 1962.",
+"detail": 3
 },
 {
 "id": 1101,
 "level": "medium",
 "title": "Escalation",
 "image": "card_1101.jpg",
-"correct": "Wait till you meet the guy who handles refunds."
+"correct": "Wait till you meet the guy who handles refunds.",
+"detail": 2
 },
 {
 "id": 549,
 "level": "easy",
 "title": "Steps",
 "image": "card_549.jpg",
-"correct": "Four hundred more steps and it's technically breakfast."
+"correct": "Four hundred more steps and it's technically breakfast.",
+"detail": 2
 },
 {
 "id": 845,
@@ -3279,14 +3711,16 @@
 "level": "medium",
 "title": "Page Turner",
 "image": "card_845.jpg",
-"correct": "Brace yourself. Chuck roast is ninety-nine cents a pound."
+"correct": "Brace yourself. Chuck roast is ninety-nine cents a pound.",
+"detail": 2
 },
 {
 "id": 974,
 "level": "medium",
 "title": "Smart Bulb",
 "image": "card_974.jpg",
-"correct": "Don't get attached. That one doesn't have an app."
+"correct": "Don't get attached. That one doesn't have an app.",
+"detail": 2
 },
 {
 "id": 1102,
@@ -3294,28 +3728,32 @@
 "level": "easy",
 "title": "Intervention",
 "image": "card_1102.jpg",
-"correct": "Relax, everyone. It's pasteurized."
+"correct": "Relax, everyone. It's pasteurized.",
+"detail": 2
 },
 {
 "id": 704,
 "level": "easy",
 "title": "Grill Rounds",
 "image": "card_704.jpg",
-"correct": "Medium-rare, and keep it elevated."
+"correct": "Medium-rare, and keep it elevated.",
+"detail": 3
 },
 {
 "id": 846,
 "level": "easy",
 "title": "Or Similar",
 "image": "card_846.jpg",
-"correct": "Where it comes from, this is a midsize."
+"correct": "Where it comes from, this is a midsize.",
+"detail": 2
 },
 {
 "id": 975,
 "level": "hard",
 "title": "Hoses",
 "image": "card_975.jpg",
-"correct": "Forty-two years, and finally the same pressure setting."
+"correct": "Forty-two years, and finally the same pressure setting.",
+"detail": 2
 },
 {
 "id": 1103,
@@ -3323,7 +3761,8 @@
 "level": "easy",
 "title": "Bear-Proof",
 "image": "card_1103.jpg",
-"correct": "So far, the bear's the only one who's passed."
+"correct": "So far, the bear's the only one who's passed.",
+"detail": 3
 },
 {
 "id": 550,
@@ -3331,7 +3770,8 @@
 "level": "medium",
 "title": "Any Other Business",
 "image": "card_550.jpg",
-"correct": "The motion to wave at the ship is out of order."
+"correct": "The motion to wave at the ship is out of order.",
+"detail": 2
 },
 {
 "id": 847,
@@ -3339,14 +3779,16 @@
 "level": "medium",
 "title": "Food Taster",
 "image": "card_847.jpg",
-"correct": "He's been very sweet since he upped the life insurance."
+"correct": "He's been very sweet since he upped the life insurance.",
+"detail": 3
 },
 {
 "id": 976,
 "level": "medium",
 "title": "Campout",
 "image": "card_976.jpg",
-"correct": "It says the house needs some time to itself."
+"correct": "It says the house needs some time to itself.",
+"detail": 2
 },
 {
 "id": 1104,
@@ -3354,7 +3796,8 @@
 "level": "medium",
 "title": "Pre-Existing",
 "image": "card_1104.jpg",
-"correct": "And which of the previous owners smoked?"
+"correct": "And which of the previous owners smoked?",
+"detail": 2
 },
 {
 "id": 705,
@@ -3362,7 +3805,8 @@
 "level": "easy",
 "title": "Rush Order",
 "image": "card_705.jpg",
-"correct": "We'll bill you for whatever makes it."
+"correct": "We'll bill you for whatever makes it.",
+"detail": 2
 },
 {
 "id": 848,
@@ -3370,7 +3814,8 @@
 "level": "medium",
 "title": "First Dance",
 "image": "card_848.jpg",
-"correct": "The fantasy draft waits for no bride."
+"correct": "The fantasy draft waits for no bride.",
+"detail": 3
 },
 {
 "id": 977,
@@ -3378,7 +3823,8 @@
 "level": "medium",
 "title": "Oil Can",
 "image": "card_977.jpg",
-"correct": "It's for the bedsprings. The whole second floor is asking."
+"correct": "It's for the bedsprings. The whole second floor is asking.",
+"detail": 2
 },
 {
 "id": 1105,
@@ -3386,14 +3832,16 @@
 "level": "hard",
 "title": "Market Price",
 "image": "card_1105.jpg",
-"correct": "The lobster is up four points since you sat down."
+"correct": "The lobster is up four points since you sat down.",
+"detail": 3
 },
 {
 "id": 551,
 "level": "easy",
 "title": "Decoy",
 "image": "card_551.jpg",
-"correct": "He's very good. We haven't seen a duck all morning."
+"correct": "He's very good. We haven't seen a duck all morning.",
+"detail": 2
 },
 {
 "id": 849,
@@ -3401,14 +3849,16 @@
 "level": "medium",
 "title": "Hardware",
 "image": "card_849.jpg",
-"correct": "Hip, two knees, a stent. Wand away."
+"correct": "Hip, two knees, a stent. Wand away.",
+"detail": 3
 },
 {
 "id": 978,
 "level": "easy",
 "title": "Expectant Father",
 "image": "card_978.jpg",
-"correct": "Somewhere around forty, I stopped naming them."
+"correct": "Somewhere around forty, I stopped naming them.",
+"detail": 3
 },
 {
 "id": 1106,
@@ -3416,14 +3866,16 @@
 "level": "hard",
 "title": "Light Box",
 "image": "card_1106.jpg",
-"correct": "The ficus is responding much better than I am."
+"correct": "The ficus is responding much better than I am.",
+"detail": 3
 },
 {
 "id": 706,
 "level": "easy",
 "title": "Extraction",
 "image": "card_706.jpg",
-"correct": "Your mother had a simpler plan, but it lacked ambition."
+"correct": "Your mother had a simpler plan, but it lacked ambition.",
+"detail": 3
 },
 {
 "id": 850,
@@ -3431,7 +3883,8 @@
 "level": "hard",
 "title": "TV Doctor",
 "image": "card_850.jpg",
-"correct": "Twelve years of school to lose to kale."
+"correct": "Twelve years of school to lose to kale.",
+"detail": 3
 },
 {
 "id": 979,
@@ -3439,21 +3892,24 @@
 "level": "easy",
 "title": "Two Hundred Buttons",
 "image": "card_979.jpg",
-"correct": "Her mother picked the dress."
+"correct": "Her mother picked the dress.",
+"detail": 2
 },
 {
 "id": 1107,
 "level": "easy",
 "title": "Fender Bender",
 "image": "card_1107.jpg",
-"correct": "We should probably get her information too."
+"correct": "We should probably get her information too.",
+"detail": 3
 },
 {
 "id": 552,
 "level": "easy",
 "title": "Deep End",
 "image": "card_552.jpg",
-"correct": "The loveseat went first. It's been a long afternoon."
+"correct": "The loveseat went first. It's been a long afternoon.",
+"detail": 3
 },
 {
 "id": 851,
@@ -3461,7 +3917,8 @@
 "level": "hard",
 "title": "Walkaround",
 "image": "card_851.jpg",
-"correct": "Last time they charged us for a dent that was already there."
+"correct": "Last time they charged us for a dent that was already there.",
+"detail": 2
 },
 {
 "id": 980,
@@ -3469,28 +3926,32 @@
 "level": "medium",
 "title": "Penance",
 "image": "card_980.jpg",
-"correct": "Have you tried turning it off and repenting?"
+"correct": "Have you tried turning it off and repenting?",
+"detail": 3
 },
 {
 "id": 1108,
 "level": "medium",
 "title": "Goldilocks",
 "image": "card_1108.jpg",
-"correct": "Don't interrupt. She's about to find our median."
+"correct": "Don't interrupt. She's about to find our median.",
+"detail": 3
 },
 {
 "id": 707,
 "level": "hard",
 "title": "One or Two",
 "image": "card_707.jpg",
-"correct": "Better? Or worse? Take all the time you need."
+"correct": "Better? Or worse? Take all the time you need.",
+"detail": 3
 },
 {
 "id": 852,
 "level": "easy",
 "title": "Handoff",
 "image": "card_852.jpg",
-"correct": "Your mother ran the anchor leg for all four of you."
+"correct": "Your mother ran the anchor leg for all four of you.",
+"detail": 2
 },
 {
 "id": 981,
@@ -3498,7 +3959,8 @@
 "level": "medium",
 "title": "Full Disclosure",
 "image": "card_981.jpg",
-"correct": "At our age, you skip straight to the paperwork."
+"correct": "At our age, you skip straight to the paperwork.",
+"detail": 2
 },
 {
 "id": 1109,
@@ -3506,7 +3968,8 @@
 "level": "medium",
 "title": "Tandem",
 "image": "card_1109.jpg",
-"correct": "Whoever reaches shore first keeps the cabin."
+"correct": "Whoever reaches shore first keeps the cabin.",
+"detail": 3
 },
 {
 "id": 675,
@@ -3514,7 +3977,8 @@
 "level": "easy",
 "title": "Strong Field",
 "image": "card_675.jpg",
-"correct": "Don't worry about Gary. He'll come off when we're done."
+"correct": "Don't worry about Gary. He'll come off when we're done.",
+"detail": 2
 },
 {
 "id": 853,
@@ -3522,28 +3986,32 @@
 "level": "hard",
 "title": "Speakeasy",
 "image": "card_853.jpg",
-"correct": "Same as last night. We were never here."
+"correct": "Same as last night. We were never here.",
+"detail": 3
 },
 {
 "id": 982,
 "level": "medium",
 "title": "After Hours",
 "image": "card_982.jpg",
-"correct": "He took the sandwich, but he left the crusts."
+"correct": "He took the sandwich, but he left the crusts.",
+"detail": 3
 },
 {
 "id": 1110,
 "level": "medium",
 "title": "Prior Art",
 "image": "card_1110.jpg",
-"correct": "The mouse is our senior reviewer."
+"correct": "The mouse is our senior reviewer.",
+"detail": 3
 },
 {
 "id": 708,
 "level": "medium",
 "title": "School Run",
 "image": "card_708.jpg",
-"correct": "He gets on the bus fine. It's getting him to the bus."
+"correct": "He gets on the bus fine. It's getting him to the bus.",
+"detail": 2
 },
 {
 "id": 854,
@@ -3551,7 +4019,8 @@
 "level": "medium",
 "title": "Transplant",
 "image": "card_854.jpg",
-"correct": "Funny. Mine was full of shrimp."
+"correct": "Funny. Mine was full of shrimp.",
+"detail": 3
 },
 {
 "id": 983,
@@ -3559,7 +4028,8 @@
 "level": "medium",
 "title": "Ice Out",
 "image": "card_983.jpg",
-"correct": "Earl took the third of April."
+"correct": "Earl took the third of April.",
+"detail": 3
 },
 {
 "id": 1111,
@@ -3567,21 +4037,24 @@
 "level": "easy",
 "title": "Last Guests",
 "image": "card_1111.jpg",
-"correct": "We should do this more often. Maybe Thursday?"
+"correct": "We should do this more often. Maybe Thursday?",
+"detail": 2
 },
 {
 "id": 553,
 "level": "medium",
 "title": "Breaking",
 "image": "card_553.jpg",
-"correct": "He watches the weather like it's a contact sport."
+"correct": "He watches the weather like it's a contact sport.",
+"detail": 2
 },
 {
 "id": 855,
 "level": "easy",
 "title": "Pro",
 "image": "card_855.jpg",
-"correct": "His agent says raking is a career-ending injury."
+"correct": "His agent says raking is a career-ending injury.",
+"detail": 3
 },
 {
 "id": 984,
@@ -3589,14 +4062,16 @@
 "level": "medium",
 "title": "Love Language",
 "image": "card_984.jpg",
-"correct": "Twenty years, and he still knows exactly what I want."
+"correct": "Twenty years, and he still knows exactly what I want.",
+"detail": 3
 },
 {
 "id": 1112,
 "level": "medium",
 "title": "Twitch",
 "image": "card_1112.jpg",
-"correct": "Nobody tell Gerald. He'll never forgive himself."
+"correct": "Nobody tell Gerald. He'll never forgive himself.",
+"detail": 2
 },
 {
 "id": 709,
@@ -3604,14 +4079,16 @@
 "level": "medium",
 "title": "Contamination",
 "image": "card_709.jpg",
-"correct": "I'll need both of you in quarantine. Separately."
+"correct": "I'll need both of you in quarantine. Separately.",
+"detail": 2
 },
 {
 "id": 856,
 "level": "easy",
 "title": "Ghost Story",
 "image": "card_856.jpg",
-"correct": "And then he saw what eggs cost."
+"correct": "And then he saw what eggs cost.",
+"detail": 3
 },
 {
 "id": 985,
@@ -3619,7 +4096,8 @@
 "level": "medium",
 "title": "Garden Party",
 "image": "card_985.jpg",
-"correct": "More scones, anyone? We're making room."
+"correct": "More scones, anyone? We're making room.",
+"detail": 3
 },
 {
 "id": 1113,
@@ -3627,21 +4105,24 @@
 "level": "medium",
 "title": "Bail",
 "image": "card_1113.jpg",
-"correct": "Her mother paid. That's the part you should be worried about."
+"correct": "Her mother paid. That's the part you should be worried about.",
+"detail": 2
 },
 {
 "id": 554,
 "level": "easy",
 "title": "High Water",
 "image": "card_554.jpg",
-"correct": "Same time Thursday, unless it gets worse."
+"correct": "Same time Thursday, unless it gets worse.",
+"detail": 3
 },
 {
 "id": 857,
 "level": "medium",
 "title": "Landing",
 "image": "card_857.jpg",
-"correct": "You have the knees of a much more ordinary man."
+"correct": "You have the knees of a much more ordinary man.",
+"detail": 2
 },
 {
 "id": 986,
@@ -3649,7 +4130,8 @@
 "level": "medium",
 "title": "Removal",
 "image": "card_986.jpg",
-"correct": "He was aiming for the nurse. The nurse is not complaining."
+"correct": "He was aiming for the nurse. The nurse is not complaining.",
+"detail": 2
 },
 {
 "id": 1114,
@@ -3657,7 +4139,8 @@
 "level": "medium",
 "title": "Perimeter",
 "image": "card_1114.jpg",
-"correct": "We're not ruling out the salsa."
+"correct": "We're not ruling out the salsa.",
+"detail": 3
 },
 {
 "id": 710,
@@ -3665,7 +4148,8 @@
 "level": "hard",
 "title": "The Dent",
 "image": "card_710.jpg",
-"correct": "You're welcome to the daughter. Not the chair."
+"correct": "You're welcome to the daughter. Not the chair.",
+"detail": 3
 },
 {
 "id": 858,
@@ -3673,7 +4157,8 @@
 "level": "easy",
 "title": "Penalty Box",
 "image": "card_858.jpg",
-"correct": "Two minutes for roughing up the thermostat."
+"correct": "Two minutes for roughing up the thermostat.",
+"detail": 2
 },
 {
 "id": 987,
@@ -3681,7 +4166,8 @@
 "level": "medium",
 "title": "Wardrobe",
 "image": "card_987.jpg",
-"correct": "Four thousand likes, Majesty. None of them in person."
+"correct": "Four thousand likes, Majesty. None of them in person.",
+"detail": 3
 },
 {
 "id": 1115,
@@ -3689,7 +4175,8 @@
 "level": "easy",
 "title": "Window Units",
 "image": "card_1115.jpg",
-"correct": "Third floor has the best water pressure."
+"correct": "Third floor has the best water pressure.",
+"detail": 3
 },
 {
 "id": 555,
@@ -3697,7 +4184,8 @@
 "level": "medium",
 "title": "Dunk Tank",
 "image": "card_555.jpg",
-"correct": "He's the one who canceled the pension plan."
+"correct": "He's the one who canceled the pension plan.",
+"detail": 2
 },
 {
 "id": 859,
@@ -3705,14 +4193,16 @@
 "level": "medium",
 "title": "Studio Audience",
 "image": "card_859.jpg",
-"correct": "Don't encourage them. He forgot the anniversary again."
+"correct": "Don't encourage them. He forgot the anniversary again.",
+"detail": 2
 },
 {
 "id": 988,
 "level": "medium",
 "title": "Renewal",
 "image": "card_988.jpg",
-"correct": "Read the bottom line, then you may kiss the bride."
+"correct": "Read the bottom line, then you may kiss the bride.",
+"detail": 2
 },
 {
 "id": 1116,
@@ -3720,14 +4210,16 @@
 "level": "medium",
 "title": "Proof of Life",
 "image": "card_1116.jpg",
-"correct": "Breathe on it, Harold. They want it in writing."
+"correct": "Breathe on it, Harold. They want it in writing.",
+"detail": 2
 },
 {
 "id": 711,
 "level": "medium",
 "title": "E-Stop",
 "image": "card_711.jpg",
-"correct": "He insisted on a lockout procedure before we start."
+"correct": "He insisted on a lockout procedure before we start.",
+"detail": 2
 },
 {
 "id": 860,
@@ -3735,21 +4227,24 @@
 "level": "medium",
 "title": "Dawn Patrol",
 "image": "card_860.jpg",
-"correct": "Nobody at this bar is in this time zone."
+"correct": "Nobody at this bar is in this time zone.",
+"detail": 3
 },
 {
 "id": 989,
 "level": "medium",
 "title": "Prize Tomato",
 "image": "card_989.jpg",
-"correct": "Get it from below. It reads bigger from below."
+"correct": "Get it from below. It reads bigger from below.",
+"detail": 3
 },
 {
 "id": 1117,
 "level": "easy",
 "title": "Spinach",
 "image": "card_1117.jpg",
-"correct": "He thinks it's a new team-building exercise."
+"correct": "He thinks it's a new team-building exercise.",
+"detail": 2
 },
 {
 "id": 556,
@@ -3757,14 +4252,16 @@
 "level": "medium",
 "title": "Handover",
 "image": "card_556.jpg",
-"correct": "He says six more weeks. HR says Friday."
+"correct": "He says six more weeks. HR says Friday.",
+"detail": 2
 },
 {
 "id": 861,
 "level": "medium",
 "title": "First Place",
 "image": "card_861.jpg",
-"correct": "The judges have asked for a second sample. For the car."
+"correct": "The judges have asked for a second sample. For the car.",
+"detail": 2
 },
 {
 "id": 990,
@@ -3772,21 +4269,24 @@
 "level": "medium",
 "title": "Garage",
 "image": "card_990.jpg",
-"correct": "Give me five minutes. She's had a long day."
+"correct": "Give me five minutes. She's had a long day.",
+"detail": 3
 },
 {
 "id": 1118,
 "level": "medium",
 "title": "Field Test",
 "image": "card_1118.jpg",
-"correct": "Limestone. The goat agrees."
+"correct": "Limestone. The goat agrees.",
+"detail": 3
 },
 {
 "id": 712,
 "level": "easy",
 "title": "Pivot",
 "image": "card_712.jpg",
-"correct": "Measure twice, conquer once."
+"correct": "Measure twice, conquer once.",
+"detail": 3
 },
 {
 "id": 862,
@@ -3794,63 +4294,72 @@
 "level": "easy",
 "title": "Recline",
 "image": "card_862.jpg",
-"correct": "As long as you're here, you're due for a cleaning."
+"correct": "As long as you're here, you're due for a cleaning.",
+"detail": 2
 },
 {
 "id": 991,
 "level": "medium",
 "title": "Dissection",
 "image": "card_991.jpg",
-"correct": "Well, that's the whole lesson. Class dismissed."
+"correct": "Well, that's the whole lesson. Class dismissed.",
+"detail": 2
 },
 {
 "id": 1119,
 "level": "medium",
 "title": "Built to Spec",
 "image": "card_1119.jpg",
-"correct": "We even matched the coffee stain. It's the guest room."
+"correct": "We even matched the coffee stain. It's the guest room.",
+"detail": 3
 },
 {
 "id": 557,
 "level": "hard",
 "title": "Season Ticket",
 "image": "card_557.jpg",
-"correct": "The schedule comes out in May. He prefers to be early."
+"correct": "The schedule comes out in May. He prefers to be early.",
+"detail": 2
 },
 {
 "id": 863,
 "level": "hard",
 "title": "Rafters",
 "image": "card_863.jpg",
-"correct": "Thirty-one Thanksgivings. No one will ever wear that number again."
+"correct": "Thirty-one Thanksgivings. No one will ever wear that number again.",
+"detail": 2
 },
 {
 "id": 992,
 "level": "hard",
 "title": "Undersea",
 "image": "card_992.jpg",
-"correct": "Ticket closed. Root cause: shark."
+"correct": "Ticket closed. Root cause: shark.",
+"detail": 2
 },
 {
 "id": 1120,
 "level": "medium",
 "title": "Filtration",
 "image": "card_1120.jpg",
-"correct": "You said the vegetables were in there. He's checking."
+"correct": "You said the vegetables were in there. He's checking.",
+"detail": 2
 },
 {
 "id": 713,
 "level": "easy",
 "title": "Five Seconds",
 "image": "card_713.jpg",
-"correct": "It's not the germs. It's the dog. The dog doesn't honor the clock."
+"correct": "It's not the germs. It's the dog. The dog doesn't honor the clock.",
+"detail": 2
 },
 {
 "id": 864,
 "level": "medium",
 "title": "Final Rose",
 "image": "card_864.jpg",
-"correct": "The dog went home with a rose in week one."
+"correct": "The dog went home with a rose in week one.",
+"detail": 3
 },
 {
 "id": 993,
@@ -3858,7 +4367,8 @@
 "level": "medium",
 "title": "Birthing Coach",
 "image": "card_993.jpg",
-"correct": "She wants an epidural. We're a dairy, not a hospital."
+"correct": "She wants an epidural. We're a dairy, not a hospital.",
+"detail": 3
 },
 {
 "id": 1121,
@@ -3866,7 +4376,8 @@
 "level": "medium",
 "title": "Shadow Play",
 "image": "card_1121.jpg",
-"correct": "Best show here since the bear got into the cooler."
+"correct": "Best show here since the bear got into the cooler.",
+"detail": 3
 },
 {
 "id": 676,
@@ -3874,49 +4385,56 @@
 "level": "hard",
 "title": "Wind Tunnel",
 "image": "card_676.jpg",
-"correct": "He's ready for the Chicago office."
+"correct": "He's ready for the Chicago office.",
+"detail": 3
 },
 {
 "id": 865,
 "level": "hard",
 "title": "Settling In",
 "image": "card_865.jpg",
-"correct": "We're fourth in line. The tomatoes will be ready by then."
+"correct": "We're fourth in line. The tomatoes will be ready by then.",
+"detail": 3
 },
 {
 "id": 994,
 "level": "medium",
 "title": "Charades",
 "image": "card_994.jpg",
-"correct": "Thirty years. She knew from how he picked up the card."
+"correct": "Thirty years. She knew from how he picked up the card.",
+"detail": 3
 },
 {
 "id": 1122,
 "level": "medium",
 "title": "Hot Work",
 "image": "card_1122.jpg",
-"correct": "The paperwork caught first. It usually does."
+"correct": "The paperwork caught first. It usually does.",
+"detail": 3
 },
 {
 "id": 714,
 "level": "easy",
 "title": "White Elephant",
 "image": "card_714.jpg",
-"correct": "House rules. You can only steal it twice."
+"correct": "House rules. You can only steal it twice.",
+"detail": 3
 },
 {
 "id": 866,
 "level": "easy",
 "title": "Returned",
 "image": "card_866.jpg",
-"correct": "It says it's not ready to talk about it."
+"correct": "It says it's not ready to talk about it.",
+"detail": 2
 },
 {
 "id": 995,
 "level": "easy",
 "title": "Unexpected Item",
 "image": "card_995.jpg",
-"correct": "He weighs exactly what a rotisserie chicken weighs. It's a whole thing."
+"correct": "He weighs exactly what a rotisserie chicken weighs. It's a whole thing.",
+"detail": 2
 },
 {
 "id": 1123,
@@ -3924,7 +4442,8 @@
 "level": "medium",
 "title": "Deconstructed",
 "image": "card_1123.jpg",
-"correct": "How would you like it cooked? Take your time. So will he."
+"correct": "How would you like it cooked? Take your time. So will he.",
+"detail": 2
 },
 {
 "id": 558,
@@ -3932,7 +4451,8 @@
 "level": "easy",
 "title": "Small Talk",
 "image": "card_558.jpg",
-"correct": "Bus is late again. Probably the weather."
+"correct": "Bus is late again. Probably the weather.",
+"detail": 3
 },
 {
 "id": 867,
@@ -3940,28 +4460,32 @@
 "level": "easy",
 "title": "Vitals",
 "image": "card_867.jpg",
-"correct": "Every time the pump passes fifty, the cuff goes off."
+"correct": "Every time the pump passes fifty, the cuff goes off.",
+"detail": 2
 },
 {
 "id": 996,
 "level": "medium",
 "title": "Cake Walk",
 "image": "card_996.jpg",
-"correct": "Walter's been training since the Easter bake sale."
+"correct": "Walter's been training since the Easter bake sale.",
+"detail": 2
 },
 {
 "id": 1124,
 "level": "hard",
 "title": "Fast Grower",
 "image": "card_1124.jpg",
-"correct": "Gary said it was low-maintenance."
+"correct": "Gary said it was low-maintenance.",
+"detail": 3
 },
 {
 "id": 715,
 "level": "medium",
 "title": "Seniority",
 "image": "card_715.jpg",
-"correct": "Don't worry, kid. The bird took me a few years too."
+"correct": "Don't worry, kid. The bird took me a few years too.",
+"detail": 2
 },
 {
 "id": 868,
@@ -3969,7 +4493,8 @@
 "level": "medium",
 "title": "Blackout",
 "image": "card_868.jpg",
-"correct": "Your grandfather called this the test pattern."
+"correct": "Your grandfather called this the test pattern.",
+"detail": 3
 },
 {
 "id": 997,
@@ -3977,21 +4502,24 @@
 "level": "medium",
 "title": "Ring Cutter",
 "image": "card_997.jpg",
-"correct": "She's been wanting to upgrade for years."
+"correct": "She's been wanting to upgrade for years.",
+"detail": 2
 },
 {
 "id": 1125,
 "level": "medium",
 "title": "Regular",
 "image": "card_1125.jpg",
-"correct": "Same size as last month, Mr. Dale? Or are we going up?"
+"correct": "Same size as last month, Mr. Dale? Or are we going up?",
+"detail": 2
 },
 {
 "id": 559,
 "level": "medium",
 "title": "Cup of Sugar",
 "image": "card_559.jpg",
-"correct": "Need anything else? Wi-Fi? Ice maker? A shower?"
+"correct": "Need anything else? Wi-Fi? Ice maker? A shower?",
+"detail": 3
 },
 {
 "id": 869,
@@ -3999,7 +4527,8 @@
 "level": "hard",
 "title": "Talking Head",
 "image": "card_869.jpg",
-"correct": "He thinks we just find him fascinating."
+"correct": "He thinks we just find him fascinating.",
+"detail": 2
 },
 {
 "id": 998,
@@ -4007,14 +4536,16 @@
 "level": "medium",
 "title": "Wingman",
 "image": "card_998.jpg",
-"correct": "I think our apps are really hitting it off."
+"correct": "I think our apps are really hitting it off.",
+"detail": 3
 },
 {
 "id": 1126,
 "level": "hard",
 "title": "Two Keys",
 "image": "card_1126.jpg",
-"correct": "It's the recipe card. She trusts nobody alone with the paprika."
+"correct": "It's the recipe card. She trusts nobody alone with the paprika.",
+"detail": 2
 },
 {
 "id": 716,
@@ -4022,7 +4553,8 @@
 "level": "hard",
 "title": "Prior Approval",
 "image": "card_716.jpg",
-"correct": "Your call is important to us. Your appendix, less so."
+"correct": "Your call is important to us. Your appendix, less so.",
+"detail": 2
 },
 {
 "id": 870,
@@ -4030,7 +4562,8 @@
 "level": "medium",
 "title": "Miracle Flight",
 "image": "card_870.jpg",
-"correct": "Medical school never covered pre-boarding."
+"correct": "Medical school never covered pre-boarding.",
+"detail": 3
 },
 {
 "id": 999,
@@ -4038,7 +4571,8 @@
 "level": "medium",
 "title": "Mounted",
 "image": "card_999.jpg",
-"correct": "She goes out once a season. Says it relaxes her."
+"correct": "She goes out once a season. Says it relaxes her.",
+"detail": 3
 },
 {
 "id": 1127,
@@ -4046,21 +4580,24 @@
 "level": "medium",
 "title": "Totality",
 "image": "card_1127.jpg",
-"correct": "Two minutes of totality. The rooster's calling it a day."
+"correct": "Two minutes of totality. The rooster's calling it a day.",
+"detail": 3
 },
 {
 "id": 560,
 "level": "easy",
 "title": "Clocking In",
 "image": "card_560.jpg",
-"correct": "The turkey's been dreading his shift since August."
+"correct": "The turkey's been dreading his shift since August.",
+"detail": 2
 },
 {
 "id": 871,
 "level": "medium",
 "title": "Closing",
 "image": "card_871.jpg",
-"correct": "Thirty years at four percent, and the eggs are yours."
+"correct": "Thirty years at four percent, and the eggs are yours.",
+"detail": 3
 },
 {
 "id": 1000,
@@ -4068,7 +4605,8 @@
 "level": "easy",
 "title": "Drop-off",
 "image": "card_1000.jpg",
-"correct": "Mom said they'd be too sad to watch me go."
+"correct": "Mom said they'd be too sad to watch me go.",
+"detail": 2
 },
 {
 "id": 1128,
@@ -4076,7 +4614,8 @@
 "level": "medium",
 "title": "Rate Your Visit",
 "image": "card_1128.jpg",
-"correct": "You can leave a comment after the anesthesia."
+"correct": "You can leave a comment after the anesthesia.",
+"detail": 2
 },
 {
 "id": 717,
@@ -4084,21 +4623,24 @@
 "level": "hard",
 "title": "Transmutation",
 "image": "card_717.jpg",
-"correct": "I found your gold. It was holding up the bathroom."
+"correct": "I found your gold. It was holding up the bathroom.",
+"detail": 3
 },
 {
 "id": 872,
 "level": "medium",
 "title": "Intermission",
 "image": "card_872.jpg",
-"correct": "Brahms isn't going to play himself out there."
+"correct": "Brahms isn't going to play himself out there.",
+"detail": 3
 },
 {
 "id": 1001,
 "level": "medium",
 "title": "Quorum",
 "image": "card_1001.jpg",
-"correct": "Motion carries. The dog abstains on the leash law."
+"correct": "Motion carries. The dog abstains on the leash law.",
+"detail": 2
 },
 {
 "id": 1129,
@@ -4106,21 +4648,24 @@
 "level": "easy",
 "title": "Shop Talk",
 "image": "card_1129.jpg",
-"correct": "Oh, you have to see this one. It's the same color as the sauce."
+"correct": "Oh, you have to see this one. It's the same color as the sauce.",
+"detail": 3
 },
 {
 "id": 561,
 "level": "medium",
 "title": "Bulk",
 "image": "card_561.jpg",
-"correct": "At these prices, we can't afford not to."
+"correct": "At these prices, we can't afford not to.",
+"detail": 3
 },
 {
 "id": 873,
 "level": "hard",
 "title": "Carhop",
 "image": "card_873.jpg",
-"correct": "The car tips better than you do, Harold."
+"correct": "The car tips better than you do, Harold.",
+"detail": 2
 },
 {
 "id": 1002,
@@ -4128,7 +4673,8 @@
 "level": "medium",
 "title": "Social Grooming",
 "image": "card_1002.jpg",
-"correct": "Start at the back. You'll work your way up to Gary."
+"correct": "Start at the back. You'll work your way up to Gary.",
+"detail": 2
 },
 {
 "id": 1130,
@@ -4136,7 +4682,8 @@
 "level": "medium",
 "title": "Hailstorm",
 "image": "card_1130.jpg",
-"correct": "Don't worry, kids. It's only three more payments."
+"correct": "Don't worry, kids. It's only three more payments.",
+"detail": 2
 },
 {
 "id": 718,
@@ -4144,21 +4691,24 @@
 "level": "easy",
 "title": "Video Call",
 "image": "card_718.jpg",
-"correct": "Get some rest, sweetie. Your father and I are turning in early."
+"correct": "Get some rest, sweetie. Your father and I are turning in early.",
+"detail": 3
 },
 {
 "id": 874,
 "level": "easy",
 "title": "Medical Tent",
 "image": "card_874.jpg",
-"correct": "Another ten minutes and they'll be fork-tender."
+"correct": "Another ten minutes and they'll be fork-tender.",
+"detail": 3
 },
 {
 "id": 1003,
 "level": "easy",
 "title": "Front Moving In",
 "image": "card_1003.jpg",
-"correct": "We're seeing some stiffness moving in from the west."
+"correct": "We're seeing some stiffness moving in from the west.",
+"detail": 3
 },
 {
 "id": 1131,
@@ -4166,7 +4716,8 @@
 "level": "medium",
 "title": "Deduction",
 "image": "card_1131.jpg",
-"correct": "And the fishing rod? Ergonomic mouse."
+"correct": "And the fishing rod? Ergonomic mouse.",
+"detail": 2
 },
 {
 "id": 562,
@@ -4174,14 +4725,16 @@
 "level": "medium",
 "title": "Site Visit",
 "image": "card_562.jpg",
-"correct": "Lovely work. Still needs a permit."
+"correct": "Lovely work. Still needs a permit.",
+"detail": 2
 },
 {
 "id": 875,
 "level": "medium",
 "title": "Cliffhanger",
 "image": "card_875.jpg",
-"correct": "Seven letters, 'to be left hanging.' Any ideas?"
+"correct": "Seven letters, 'to be left hanging.' Any ideas?",
+"detail": 3
 },
 {
 "id": 1004,
@@ -4189,14 +4742,16 @@
 "level": "medium",
 "title": "Second Factor",
 "image": "card_1004.jpg",
-"correct": "Sorry to wake you. It's asking for a code."
+"correct": "Sorry to wake you. It's asking for a code.",
+"detail": 2
 },
 {
 "id": 1132,
 "level": "medium",
 "title": "Contraband",
 "image": "card_1132.jpg",
-"correct": "Keep your voice down. He knows a guy with pepper."
+"correct": "Keep your voice down. He knows a guy with pepper.",
+"detail": 3
 },
 {
 "id": 719,
@@ -4204,14 +4759,16 @@
 "level": "easy",
 "title": "Lessons Learned",
 "image": "card_719.jpg",
-"correct": "Questions? Yes, the forklift is still a little touchy."
+"correct": "Questions? Yes, the forklift is still a little touchy.",
+"detail": 2
 },
 {
 "id": 876,
 "level": "medium",
 "title": "Shrink Ray",
 "image": "card_876.jpg",
-"correct": "Same great taste, now with less of it."
+"correct": "Same great taste, now with less of it.",
+"detail": 2
 },
 {
 "id": 1005,
@@ -4219,14 +4776,16 @@
 "level": "easy",
 "title": "Heimlich",
 "image": "card_1005.jpg",
-"correct": "Technically, she caught the bouquet too."
+"correct": "Technically, she caught the bouquet too.",
+"detail": 3
 },
 {
 "id": 1133,
 "level": "easy",
 "title": "Cornice",
 "image": "card_1133.jpg",
-"correct": "Gentlemen, I've decided to take a different route."
+"correct": "Gentlemen, I've decided to take a different route.",
+"detail": 2
 },
 {
 "id": 677,
@@ -4234,14 +4793,16 @@
 "level": "medium",
 "title": "Vows",
 "image": "card_677.jpg",
-"correct": "It's exothermic. Her mother says that's a good sign."
+"correct": "It's exothermic. Her mother says that's a good sign.",
+"detail": 3
 },
 {
 "id": 877,
 "level": "medium",
 "title": "Bag Sizer",
 "image": "card_877.jpg",
-"correct": "He fits. That's a seat we're not paying for."
+"correct": "He fits. That's a seat we're not paying for.",
+"detail": 2
 },
 {
 "id": 1006,
@@ -4249,14 +4810,16 @@
 "level": "medium",
 "title": "Mayfly",
 "image": "card_1006.jpg",
-"correct": "He's going through something. He's six hours old."
+"correct": "He's going through something. He's six hours old.",
+"detail": 2
 },
 {
 "id": 1134,
 "level": "medium",
 "title": "Pinky Swear",
 "image": "card_1134.jpg",
-"correct": "Mom, he says we need two witnesses for the swings."
+"correct": "Mom, he says we need two witnesses for the swings.",
+"detail": 2
 },
 {
 "id": 720,
@@ -4264,21 +4827,24 @@
 "level": "medium",
 "title": "Resemblance",
 "image": "card_720.jpg",
-"correct": "He gets it from my side. We all took tennis lessons."
+"correct": "He gets it from my side. We all took tennis lessons.",
+"detail": 2
 },
 {
 "id": 878,
 "level": "medium",
 "title": "Played Off",
 "image": "card_878.jpg",
-"correct": "Bear with me. The proof is only forty minutes."
+"correct": "Bear with me. The proof is only forty minutes.",
+"detail": 3
 },
 {
 "id": 1007,
 "level": "easy",
 "title": "Holiday Visit",
 "image": "card_1007.jpg",
-"correct": "Merry Christmas. The router's in there somewhere."
+"correct": "Merry Christmas. The router's in there somewhere.",
+"detail": 3
 },
 {
 "id": 1135,
@@ -4286,7 +4852,8 @@
 "level": "hard",
 "title": "Calorimetry",
 "image": "card_1135.jpg",
-"correct": "Bad news. That's forty minutes on the treadmill. Per sprinkle."
+"correct": "Bad news. That's forty minutes on the treadmill. Per sprinkle.",
+"detail": 2
 },
 {
 "id": 563,
@@ -4294,7 +4861,8 @@
 "level": "hard",
 "title": "Water Hazard",
 "image": "card_563.jpg",
-"correct": "Put me down for a seven. And a cart."
+"correct": "Put me down for a seven. And a cart.",
+"detail": 3
 },
 {
 "id": 879,
@@ -4302,14 +4870,16 @@
 "level": "medium",
 "title": "Walk of Shame",
 "image": "card_879.jpg",
-"correct": "The waffles are included. Everything else is between you and God."
+"correct": "The waffles are included. Everything else is between you and God.",
+"detail": 3
 },
 {
 "id": 1008,
 "level": "hard",
 "title": "Diamond Anniversary",
 "image": "card_1008.jpg",
-"correct": "It's a diamond. It just needs a few more weekends."
+"correct": "It's a diamond. It just needs a few more weekends.",
+"detail": 2
 },
 {
 "id": 1136,
@@ -4317,7 +4887,8 @@
 "level": "medium",
 "title": "Garden Tour",
 "image": "card_1136.jpg",
-"correct": "And next spring, you'll see these all over town."
+"correct": "And next spring, you'll see these all over town.",
+"detail": 3
 },
 {
 "id": 721,
@@ -4325,7 +4896,8 @@
 "level": "medium",
 "title": "Hybrid",
 "image": "card_721.jpg",
-"correct": "Sir Lancelot, you're on mute. Again."
+"correct": "Sir Lancelot, you're on mute. Again.",
+"detail": 3
 },
 {
 "id": 880,
@@ -4333,28 +4905,32 @@
 "level": "medium",
 "title": "Tagged",
 "image": "card_880.jpg",
-"correct": "And that's before college."
+"correct": "And that's before college.",
+"detail": 3
 },
 {
 "id": 1009,
 "level": "hard",
 "title": "Liars' Table",
 "image": "card_1009.jpg",
-"correct": "If the Pentagon calls, tell them we're still on the eggs."
+"correct": "If the Pentagon calls, tell them we're still on the eggs.",
+"detail": 3
 },
 {
 "id": 564,
 "level": "easy",
 "title": "Checkup",
 "image": "card_564.jpg",
-"correct": "Your numbers are fine. It's the flares I'm worried about."
+"correct": "Your numbers are fine. It's the flares I'm worried about.",
+"detail": 2
 },
 {
 "id": 881,
 "level": "medium",
 "title": "Five A.M.",
 "image": "card_881.jpg",
-"correct": "He's four. The pros don't start until five."
+"correct": "He's four. The pros don't start until five.",
+"detail": 3
 },
 {
 "id": 1010,
@@ -4362,28 +4938,32 @@
 "level": "medium",
 "title": "Counsel",
 "image": "card_1010.jpg",
-"correct": "My client would like to play some relaxing rain sounds."
+"correct": "My client would like to play some relaxing rain sounds.",
+"detail": 3
 },
 {
 "id": 1138,
 "level": "easy",
 "title": "Lids",
 "image": "card_1138.jpg",
-"correct": "Keep looking. He's got the lid."
+"correct": "Keep looking. He's got the lid.",
+"detail": 2
 },
 {
 "id": 722,
 "level": "easy",
 "title": "Squirrel-Proof",
 "image": "card_722.jpg",
-"correct": "He's been studying the plans since Phase One."
+"correct": "He's been studying the plans since Phase One.",
+"detail": 2
 },
 {
 "id": 882,
 "level": "hard",
 "title": "Soul Delay",
 "image": "card_882.jpg",
-"correct": "Your soul has checked in. Your luggage is still in Denver."
+"correct": "Your soul has checked in. Your luggage is still in Denver.",
+"detail": 3
 },
 {
 "id": 1011,
@@ -4391,7 +4971,8 @@
 "level": "hard",
 "title": "Honeypots",
 "image": "card_1011.jpg",
-"correct": "I didn't spend all summer hanging here to be your snack."
+"correct": "I didn't spend all summer hanging here to be your snack.",
+"detail": 2
 },
 {
 "id": 1139,
@@ -4399,14 +4980,16 @@
 "level": "easy",
 "title": "Upstream",
 "image": "card_1139.jpg",
-"correct": "Removes ninety-nine percent of everything. The moose is the other one."
+"correct": "Removes ninety-nine percent of everything. The moose is the other one.",
+"detail": 3
 },
 {
 "id": 565,
 "level": "medium",
 "title": "The Podcast",
 "image": "card_565.jpg",
-"correct": "Our numbers went way up when Biscuit joined."
+"correct": "Our numbers went way up when Biscuit joined.",
+"detail": 3
 },
 {
 "id": 883,
@@ -4414,6 +4997,7 @@
 "level": "hard",
 "title": "Key Party",
 "image": "card_883.jpg",
-"correct": "Whoever draws Lenny's key rides home on the handlebars."
+"correct": "Whoever draws Lenny's key rides home on the handlebars.",
+"detail": 3
 }
 ]

@@ -211,7 +211,7 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 .print .stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #fff; }
 .print .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .print video.layer { object-fit: cover; }
-.print .layer.subject { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.print.appear { animation: fade-in 240ms var(--ease) both; }   /* first sight of a cartoon only; the print never moves (Dec 26) */
 .print.poster img { width: 100%; height: 100%; object-fit: contain; }
 
 /* Below the figure: the action column takes only what it needs; the list shrinks first. */
@@ -270,6 +270,17 @@ li.mine .cap-letter { color: var(--muted); }
 .cap-meta:empty { display: none; }
 .you-tag { font-size: 12px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
 
+/* Bets and Late (REVIEW4_DESIGN S3): your rings have a fixed 40 px column at the right edge of every row, there from the
+   first render, so staging or lifting a chip never changes a row's height; the text measure is 40 px narrower on these screens. */
+.caps.stage .cap-tap { grid-template-columns: 26px 1fr 33px; }   /* two 14 px rings and their 5 px gap; 41 px with the column gap */
+.caps.stage .cap-stage { display: inline-flex; justify-content: flex-end; align-items: center; gap: 5px; align-self: center; min-height: 24px; }
+/* On a short phone the column would cost the print a line per wrapping row (at 360×640, five rows: no print ≥ 170 px), so the
+   two betting screens set their captions in the dense metric the six-caption list already uses; the row count is what the
+   taller phone shows. Seven or more rows keep the compact metric below. */
+@media (max-height: 700px) {
+  .caps.stage .cap-text { font-size: 16px; line-height: 1.3; }
+}
+
 /* The face-down slot */
 .facedown .flipper { font-style: normal; flex: 1 1 100%; }
 .facedown .flipper .cap-text { font-style: italic; }
@@ -321,6 +332,7 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
 /* C8: the word carries the hairline underline of every text control; the count does not */
 .bravo .w { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); transition: text-decoration-color var(--fast) var(--ease); }
 .bravo .n { font-size: 12px; min-width: 1em; text-align: right; }
+.bravo.plain .w { color: var(--muted); text-decoration: none; }   /* your own row: the word, muted, not a control (REVIEW5_DESIGN L1) */
 .bravo[aria-pressed="true"] { color: var(--accent); }
 .bravo[aria-pressed="true"] .w { text-decoration-color: var(--accent); }
 .bravo:active { color: var(--ink); }
@@ -334,9 +346,9 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
 @keyframes text-in { from { transform: rotateX(-90deg); opacity: 0.4; } to { transform: rotateX(0); opacity: 1; } }
 
 /* ---------- Reveal: a fixed block under the print; the caption's baseline does not move between taps ---------- */
-.reveal { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 0 0; min-height: 200px; }
+.reveal { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 0 0; min-height: 234px; }   /* the slot sum: 16+52+22+20+20+20+44, six 6 px gaps, 4 px top (REVIEW5_DESIGN M1) */
 .reveal .progress { color: var(--muted); font-size: 13px; min-height: 16px; }
-.reveal .big { font-style: italic; font-size: 20px; line-height: 1.3; max-width: 28em; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+.reveal .big { font-style: italic; font-size: 20px; line-height: 1.3; max-width: 28em; min-height: 52px; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
 .reveal .who { font-size: 16px; min-height: 22px; }
 .reveal .who.real { color: var(--ink); display: flex; align-items: baseline; justify-content: center; gap: 6px; }
 .reveal .who.real .sc { font-size: 14px; }
@@ -345,6 +357,7 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
 .reveal .chips-line .muted { font-size: 14px; color: var(--muted); }
 .reveal .pts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; color: var(--muted); font-size: 15px; min-height: 20px; }
 .reveal .pts b { font-weight: 500; color: var(--ink); }
+.reveal .framed { min-height: 20px; line-height: 20px; }   /* its own slot, reserved on every step (M1) */
 .reveal .foot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 44px; }
 .framed-line { color: var(--accent); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 15px; }
 .reveal .bravo { align-self: center; padding: 0 10px; }
@@ -373,6 +386,7 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
 .round-list .cap-text { font-size: 16px; line-height: 1.3; display: block; }
 .round-list .by { display: flex; gap: 10px; align-items: baseline; color: var(--muted); margin-top: 1px; }
 .round-list .bravo { padding: 0 2px 0 10px; margin-left: 10px; }
+.round-list .by .bravo.plain { margin-left: auto; min-height: 0; padding: 0 2px 0 10px; align-self: baseline; }
 .deals-next { text-align: center; color: var(--muted); font-size: 16px; }
 
 /* ---------- Seats (lobby) ---------- */
@@ -441,7 +455,7 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
 .framed-card { text-align: center; display: flex; flex-direction: column; align-items: center; min-height: 0; }
 .framed-card .print { display: inline-block; max-width: 100%; min-height: 0; }
 .framed-card .print img { max-height: 42vh; width: auto; max-width: 100%; }
-.framed-card .caption { margin: 12px auto 0; max-width: 28em; }
+.framed-card .caption { margin: 12px auto 0; max-width: 28em; text-wrap: balance; }
 .framed-card .by { color: var(--muted); margin-top: 6px; }
 .framed-card.small .print img { max-height: 22vh; }
 .framed-card .shared { color: var(--accent); margin-top: 8px; }
@@ -452,7 +466,11 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
 .vote-list button.own .print { opacity: 0.6; }
 .vote-list .print { display: block; position: relative; width: 36%; padding: 6px; aspect-ratio: 1 / 1; }
 .vote-list .print img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
-.vote-list .caption { display: block; font-size: 17px; max-width: 28em; }
+.vote-list .caption { display: block; font-size: 17px; max-width: 28em; text-wrap: balance; }
+/* The vote's waiting line: the sentence left, the clock right, tabular (REVIEW5_DESIGN M2) */
+.ending .vote-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; }
+.ending .vote-line .clock { flex: none; font-size: 20px; line-height: 1; color: var(--ink); min-width: 1.6em; text-align: right; }
+.ending .vote-line .clock.urgent { color: var(--accent); }
 .vote-list .by { display: block; color: var(--muted); font-size: 14px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-weight: 500; }
 .vote-list button[aria-pressed="true"] .caption { color: var(--accent); }
 .vote-list button[aria-pressed="true"] .print { border-color: var(--accent); }
@@ -518,7 +536,7 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
   :root { --write-box: 212px; }
   .cap-text { font-size: 18px; }
   .action { gap: 14px; }
-  .reveal { min-height: 220px; gap: 8px; }
+  .reveal { min-height: 250px; gap: 8px; }   /* 16+56+22+20+20+20+44, six 8 px gaps, 4 px top */
   .reveal .big { font-size: 21px; min-height: 56px; }
 }
 @media (max-height: 680px) {
@@ -526,7 +544,6 @@ button.chipset.stealable:active { background: rgba(20,20,20,0.06); }
   .action { gap: 10px; padding-top: 10px; }
   .screen.play { padding-top: calc(var(--sat) + 10px); }
   .caps .cap-tap { padding: 7px 0; }
-  .reveal { min-height: 186px; }
   .table td { padding: 6px 0; font-size: 16px; }
 }
 @media (max-height: 700px) {

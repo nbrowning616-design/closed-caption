@@ -166,6 +166,18 @@ export const fixtures = {
     phase: 'bets', clockEnd: T0 + 22000, captions: roundCaptions('read'),
     players: SEATS({ sam: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 } }),
   })),
+  // Five rows as the e2e's round 1 has them (two two-liners, one one-liner, the slot, your own two-liner): the S3 case where
+  // the print must stay ≥ 170 px at 360×640 beside a list whose rings column is reserved from the first render.
+  bets_five: Object.assign(youNick(base({
+    phase: 'bets', clockEnd: T0 + 22000, players: SEATS(),
+    captions: [
+      cap('k1', 'A', 'Bedtime is a negotiation, not an order, and tonight the monster is losing.'),
+      cap('k2', 'B', 'Nobody told him the pillow was taken.'),
+      cap('k3', 'C', 'Same time tomorrow. No peeking.'),
+      cap('k4', null, null, { faceDown: true }),
+      cap('k5', 'D', 'The dog has the better side of the bed.', { mine: true }),
+    ],
+  })), { params: 'staged=k1,k1' }),
   bets_staged: Object.assign(youNick(base({
     phase: 'bets', clockEnd: T0 + 8000, captions: roundCaptions('read'),
     players: SEATS({ sam: { placed: true, chipsLeft: 1 } }),
@@ -350,6 +362,10 @@ export const fixtures = {
         players: SEATS({ nick: { voted: true }, sam: { voted: false }, dana: { voted: false }, lee: { voted: true }, mia: { voted: true } }) }),
       ending_2_closed: g(2, { ending: Object.assign({}, ending, { voteOpen: false, nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }] }) }),
       ending_2_shared: g(2, { ending: Object.assign({}, ending, { voteOpen: false, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 2 })), nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }, { cartoonId: 565, caption: 'We lost the dog to a rival show.', author: 'Dana' }] }) }),
+      // nobody voted at all (REVIEW4): the line names both frames hanging in the Gallery
+      ending_2_novotes: g(2, { ending: Object.assign({}, ending, { voteOpen: false, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0, myVote: false })), nightWinners: [] }) }),
+      // the host's phone has been off DEALER_AWAY_MS at step 1 (REVIEW4_ENG S1): Sam's phone shows "Move on without Nick"
+      ending_1_host_away: Object.assign({}, g(1, { dealerAway: true, moverId: 'p_sam', message: { text: 'Nick’s phone has gone quiet.', at: T0 - 1000 } }), { you: 'p_sam' }),
       ending_3: g(3, { ending: Object.assign({}, ending, { nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }] }) }),
       ending_3_guest: Object.assign({}, g(3, { ending: Object.assign({}, ending, { nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }] }) }), { you: 'p_dana' }),
       ending_3_shared: g(3, { ending: Object.assign({}, ending, { nightWinners: [{ cartoonId: 878, caption: 'Nobody told him the Nobel was a banquet.', author: 'Sam' }, { cartoonId: 565, caption: 'We lost the dog to a rival show.', author: 'Dana' }] }) }),

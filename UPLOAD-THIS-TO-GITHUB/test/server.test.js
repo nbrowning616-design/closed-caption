@@ -217,13 +217,20 @@ test('seal/unseal round-trips and refuses a tampered copy', () => {
 });
 
 /* ── deck ── */
-test('deck: flags, unseen first, no tag twice, drift, recycle only when necessary', () => {
+test('deck: flags, richness cut, unseen first, no tag twice, drift, recycle only when necessary', () => {
   const all = Deck.CARDS;
   assert.equal(all.length, 584);
+  assert.ok(all.every(c => [1, 2, 3].includes(c.detail)));
   assert.ok(Deck.allowed('family').every(c => !c.adult && !c.spicy));
   assert.ok(Deck.allowed('standard').every(c => !c.spicy));
-  assert.equal(Deck.allowed('everything').length, all.length);
-  assert.ok(Deck.allowed('family').length < Deck.allowed('standard').length && Deck.allowed('standard').length < all.length);
+  // richness cut: broken cards never, detail under MIN_DETAIL never; everything else is in the Everything deck
+  assert.equal(Deck.MIN_DETAIL, 2);
+  const dealable = all.filter(c => !c.broken && c.detail >= Deck.MIN_DETAIL);
+  assert.ok(dealable.length < all.length && all.some(c => c.detail === 1), 'the cut removes the sparse cards');
+  assert.deepEqual(Deck.allowed('everything').map(c => c.id), dealable.map(c => c.id));
+  for (const d of Deck.DECKS) assert.ok(Deck.allowed(d).every(c => !c.broken && c.detail >= Deck.MIN_DETAIL));
+  assert.ok(Deck.allowed('family').length >= 150, `family deck ${Deck.allowed('family').length}`);
+  assert.ok(Deck.allowed('family').length < Deck.allowed('standard').length && Deck.allowed('standard').length < dealable.length);
   assert.ok(all.every(c => Array.isArray(c.tags)) && all.some(c => c.tags.length));
   assert.ok(all.every(c => c.living === null || (typeof c.living.bg === 'string' && typeof c.living.m === 'string' && c.living.cx >= 0 && c.living.cy >= 0)));   // index.json optional
   const rng = () => 0.5;
@@ -248,10 +255,21 @@ test('deck: flags, unseen first, no tag twice, drift, recycle only when necessar
   assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 0 }, rng).level, 'easy');
   assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 0.5 }, rng).level, 'medium');
   assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: [], players: [], cartoon: null, deckProgress: 1 }, rng).level, 'hard');
-  // no repeats within a game; null only when everything is used
-  const used = all.map(c => c.id);
+  // richness first: with detail-3 cards unused, a detail-2 card is never dealt (at every stage of the drift)
+  for (const deck of Deck.DECKS) for (const p of [0, 0.5, 1]) {
+    const c = Deck.pick({ settings: { deck }, usedCardIds: [], players: [], cartoon: null, deckProgress: p }, rng);
+    assert.equal(c.detail, 3, `${deck} @ ${p}`);
+  }
+  // ...and once every detail-3 card is used, detail 2 is dealt, still honoring the drift
+  const rich = all.filter(c => c.detail === 3).map(c => c.id);
+  const two = Deck.pick({ settings: { deck: 'everything' }, usedCardIds: rich, players: [], cartoon: null, deckProgress: 0 }, rng);
+  assert.equal(two.detail, 2); assert.equal(two.level, 'easy');
+  // no repeats within a game; null only when everything dealable is used; a used detail-1 id changes nothing
+  const used = dealable.map(c => c.id);
   assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: used, players: [], cartoon: null, deckProgress: 0 }, rng), null);
   assert.ok(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: used.slice(1), players: [], cartoon: null, deckProgress: 0 }, rng).id === used[0]);
+  const sparse = all.find(c => c.detail === 1);
+  assert.equal(Deck.pick({ settings: { deck: 'everything' }, usedCardIds: used.filter(id => id !== sparse.id), players: [], cartoon: null, deckProgress: 0 }, rng), null);
 });
 
 test('ws: room creation and wrong-code guesses are rate limited per address, politely', async () => {
