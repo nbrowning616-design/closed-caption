@@ -199,6 +199,16 @@ export const fixtures = {
       cap('k5', 'D', 'The dog has the better side of the bed.', { mine: true }),
     ],
   })), { params: 'staged=k1,k1' }),
+  // One chip staged (Dec 26): the strip reads "One chip placed. Add another, or tap Place."; the button "Place one chip"
+  bets_one: Object.assign(youNick(base({
+    phase: 'bets', clockEnd: T0 + 15000, captions: roundCaptions('read'),
+    players: SEATS({ sam: { placed: true, chipsLeft: 1 } }),
+  })), { params: 'staged=k1' }),
+  // The inline "Leave the table? Leave · Stay" in the strip (Dec 26), on a betting screen and on the Scores
+  bets_leave: Object.assign(youNick(base({
+    phase: 'bets', clockEnd: T0 + 22000, captions: roundCaptions('read'),
+    players: SEATS({ sam: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 } }),
+  })), { params: 'leave=1' }),
   bets_staged: Object.assign(youNick(base({
     phase: 'bets', clockEnd: T0 + 8000, captions: roundCaptions('read'),
     players: SEATS({ sam: { placed: true, chipsLeft: 1 } }),
@@ -232,8 +242,25 @@ export const fixtures = {
     phase: 'steal', captions: roundCaptions('drop').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
     myBet: { placed: true, chips: ['k1', 'k6'] },
   })), { params: 'steal=ch_3' }),
+  // The steal moment (Dec 26): the victim's card, and the screen after the 4 s (the list, the line, the dealer's Flip)
+  stolen_victim: youDana(base({
+    phase: 'stolen', phaseAt: T0 - 800, captions: roundCaptions('stolen'),
+    stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
+    myBet: { placed: true, chips: ['k4'] },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }),
+  })),
+  stolen_after: youNick(base({
+    phase: 'stolen', phaseAt: T0 - 4500, captions: roundCaptions('stolen'),
+    stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
+    myBet: { placed: true, chips: ['k4'] },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }),
+  })),
+  stolen_dealer_after: youSam(base({
+    phase: 'stolen', phaseAt: T0 - 4500, captions: roundCaptions('stolen').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
+    stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
+  })),
   stolen_dealer: youSam(base({
-    phase: 'stolen', phaseAt: T0 - 2600, captions: roundCaptions('stolen').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
+    phase: 'stolen', phaseAt: T0 - 1200, captions: roundCaptions('stolen').map((c) => Object.assign({}, c, { mine: c.key === 'k6' })),
     stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
   })),
 
@@ -350,6 +377,10 @@ export const fixtures = {
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, captions: scoresCaptions(), roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 2, p_mia: 1 },
     players: SEATS({ nick: { score: 16 }, sam: { score: 15 }, dana: { score: 20 }, lee: { score: 8 }, mia: { score: 10 } }),
   })),
+  scores_leave: Object.assign(youNick(base({
+    phase: 'scores', nextDealerId: 'p_dana', lastRound: false, captions: scoresCaptions(), roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 2, p_mia: 1 },
+    players: SEATS({ nick: { score: 16 }, sam: { score: 15 }, dana: { score: 20 }, lee: { score: 8 }, mia: { score: 10 } }),
+  })), { params: 'leave=1' }),
   scores_dealer: youSam(base({
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, captions: scoresCaptions().map((c) => Object.assign({}, c, { mine: c.key === 'k6' })), roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 2, p_mia: 1 },
     players: SEATS({ nick: { score: 16 }, sam: { score: 15 }, dana: { score: 20 }, lee: { score: 8 }, mia: { score: 10 } }),
@@ -357,6 +388,12 @@ export const fixtures = {
   scores_last: youSam(base({
     phase: 'scores', lap: 2, laps: 2, round: 10, nextDealerId: null, lastRound: true, captions: scoresCaptions().map((c) => Object.assign({}, c, { mine: c.key === 'k6' })), roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 2, p_mia: 1 },
     players: SEATS({ nick: { score: 26 }, sam: { score: 25 }, dana: { score: 30 }, lee: { score: 12 }, mia: { score: 18 } }),
+  })),
+  // A stolen chip that paid a fake's writer: "· stolen from Dana" on the by-line (Dec 26)
+  scores_stolen: youLee(base({
+    phase: 'scores', nextDealerId: 'p_dana', lastRound: false, roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 4, p_mia: 1 },
+    players: SEATS({ nick: { score: 16 }, sam: { score: 15 }, dana: { score: 20 }, lee: { score: 10 }, mia: { score: 10 } }),
+    captions: (() => { const l = scoresCaptions(); l[5].chips = [{ id: 'ch_7', ownerId: 'p_sam', blind: true, stolen: true, fromId: 'p_dana' }]; l[5].fooled = 1; return l; })(),
   })),
   scores_three: youNick(base({
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, roundScores: { p_nick: 2, p_sam: 4, p_dana: 3 },

@@ -28,7 +28,7 @@ Scores: Dana +4 (writer, two chips on A), Sam +2 (writer, Nick's chip on the Clo
 |---|------|-------------|---------------------|
 | 1 | The deal and the write | Everyone sees the same cartoon and writes a fake. The real caption is hidden. | Card 878, still, on the Write screen; your field holds B; timer at 2:00. |
 | 2 | The Closed Caption | One is face-down: the Closed Caption. Nick reads aloud, then opens the betting. | The Read list: A, the face-down slot, B (yours), C. "Nick is reading." |
-| 3 | Blind bets | Two chips. Tap the caption you think is real. → (after one tap) One more. Same caption: a Double Down. The Closed Caption: a Blind one. → (after two) Place when ready. Bets stay secret until the clock ends. | Waits for your taps (your own is not tappable); a ghost ring per tap; "Double Down." in the tray on the second; moves on 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
+| 3 | Blind bets | Two chips. Tap the caption you think is real. → (after one tap) One more. Same caption: a Double Down. The Closed Caption: a Blind one. → (after two) Place when ready. Bets stay secret until the clock ends. | Waits for your taps (your own is not tappable); a ghost ring per tap; the lesson line carries the words (the demo strip has no instruction row); moves on 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
 | 4 | The drop and the steal | The chips drop. Then the dealer takes one from someone else: Nick takes Dana’s. | Every chip beside its caption; Dana's chip on C already oxblood; "Nick takes Dana’s chip." |
 | 5 | The flip and the last chip | Then the Closed Caption turns over. A chip still in hand can go on now, for less. | Sam's fake face-up; the late clock (20 s); your hand is empty. |
 | 6 | The reveal, Bravo, Framed | Each fake pays its writer +2 a chip. Bravo! a good one. Most agree? Framed. | 2 of 4: the Closed Caption, "Sam wrote it. The Closed Caption.", Nick's chip, +2 Sam, Framed, Bravo! pressed. |
@@ -80,30 +80,35 @@ step 1); tapping the left third goes back, the rest goes on; the demo also plays
 | Read | others | Nick is reading. |
 | Read | dealer hint (B11) | Read them aloud. Then open the betting. |
 | Read | dealer button | Open the betting |
-| Bets | heading | Place your chips. |
+| Bets | strip instruction, nothing staged (Dec 26) | Place one or two chips. |
+| Bets | strip, one staged | One chip placed. Add another, or tap Place. |
+| Bets | strip, two staged on two captions | Both chips placed. Tap Place. |
+| Bets | strip, two staged on one caption | Double Down. Tap Place. (the Closed Caption: Blind Double Down. Tap Place.) |
+| Bets | strip, placed | Placed. Waiting for Sam and Dana. (the held chip shows beside it: ● in hand) |
 | Bets | own caption mark | Yours |
-| Bets | place button | Place |
-| Bets | double down note | Double Down |
-| Bets | blind double down note | Blind Double Down |
+| Bets | place button | Place (disabled, nothing staged) · Place one chip · Place two chips |
 | Bets | more time | +20 s |
-| Bets | placed, waiting | Placed. Waiting for Sam and Dana. |
-| Bets | placed with one chip held | Placed, one in hand. Waiting for Sam and Dana. |
 | Bets | drop line | The chips are down. |
-| Steal | dealer heading | Take a chip. |
+| Every in-room screen | leave control (Dec 26) | Leave → Leave the table? Leave · Stay (4 s, inline) |
+| Steal | dealer heading (Dec 26) | Take a chip. Choose your enemy. |
 | Steal | dealer body (B35 c) | Any chip but your own. |
 | Steal | staged (B6) | Take Sam’s chip? · button Take Sam’s chip |
 | Steal | others | Nick is choosing a chip to take. |
-| Steal | result | Nick takes Sam's chip. |
+| Steal | result, after the card | Nick takes Sam's chip. |
+| Steal | the card, victim (Dec 26, 4 s, 28 px) | Nick took your chip. · the caption it sat on · one of: You were using that. · Nick will be hearing about this. · It was a good chip. · Nobody saw anything. · Consider it a loan. · Dealers. Honestly. · You get one back if it was a fake. · Remember this when you deal. · The chip knew too much. · Let it go. Or don’t. · Nick has a type. · There is no appeals process. |
+| Steal | the card, the table | Nick took Sam’s chip. · the caption · one of: Sam had plans for that one. · A word with Nick, later. · The table notes it. · Sam is taking it well. Outwardly. · Somebody check on Sam. · The deal passes left. So does the grudge. · Nick chose Sam. Draw your own conclusions. · Sam will remember this. · Nobody is surprised. · That one had Sam’s name on it. Had. · Nick, with the confidence of a dealer. · Sam is counting to ten. |
+| Steal | the card, dealer | You took Sam’s chip. · the caption · If that caption is the real one, the points are yours. |
+| Steal | rotation | the line is picked by room code + game + round (`stealLine`), the same on every phone, a different one next round |
 | Steal | next | Next |
 | Flip | dealer button | Flip the Closed Caption |
 | Flip | others | Nick is flipping the Closed Caption. |
-| Last chips | heading | Last chip. It pays one. (two in hand: Last chips. One each.) |
+| Last chips | strip instruction (Dec 26) | Last chip. Place it, or pass. (two in hand: Last chips. Place them, or pass.) · staged: Last chip placed. Tap Place. / One chip placed. Add another, or tap Place. / Both chips placed. Tap Place. · placed: Placed. Waiting for Sam. · no chips or passed: Waiting for Sam and Dana. |
 | Bets–Flip | strip, chip held back (B22) | in hand |
 | Last chips | pass | Pass |
 | Last chips | waiting | Waiting for Sam. |
 | Reveal | waiting (other phones, D2) | Nick is revealing. |
 | Reveal | fake | Sam wrote it. |
-| Reveal | real | THE REAL CAPTION (small-caps label, ink; the print’s frame goes ink, never accent) |
+| Reveal | real | THE REAL CAPTION (small-caps label, 15 px, ink; the caption 28 px, 26 at 360; the print’s frame goes ink, never accent; the dealer’s Next held 1.5 s) |
 | Reveal | fake that was face-down | Nick wrote it. The Closed Caption. |
 | Reveal | chips on it | Dana, Dana |
 | Reveal | stolen chip tag | taken from Sam |
@@ -118,6 +123,8 @@ step 1); tapping the left third goes back, the rest goes on; the demo also plays
 | Scores | dealer button | Next round |
 | Scores | others | Waiting for Nick. |
 | Scores | fooled count (B9 a) | Lee wrote it · fooled 3 (small caps; omitted at zero) |
+| Scores | stolen chip on a fake (Dec 26) | Lee wrote it · fooled 3 · stolen from Sam (the last part in ink) |
+| Scores | keepsake (Dec 26) | THE REAL CAPTION (ink, 15 px) over the caption at 22 px, a hairline above and below |
 | Skip | line | The table skipped that one. |
 | Ending 1 | winner | Dana wins. |
 | Ending 1 | shared | Dana and Sam share it. |

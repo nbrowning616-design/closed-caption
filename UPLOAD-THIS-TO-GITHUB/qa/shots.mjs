@@ -68,7 +68,7 @@ for (const name of names) {
     const phase = fx.game ? fx.game.phase : fx.screen;
     const problems = [];
     const fixed = PLAY.has(phase) || phase === 'howto' || (phase === 'ending' && fx.game.step === 3);
-    if (fixed) {
+    {
       const r = await frame.evaluate(() => {
         const se = document.scrollingElement;
         const over = se.scrollHeight - window.innerHeight;
@@ -156,14 +156,61 @@ for (const name of names) {
           if (pr && pr.offsetHeight > 0 && pr.getBoundingClientRect().height < 100) lists.push(`a ${Math.round(pr.getBoundingClientRect().height)} px print`);
           if (fig && fig.offsetHeight === 0 && !(see && see.offsetHeight > 0)) lists.push('the print is hidden with no "See the cartoon"');
         }
-        return { over, overlaps, small, off, gap, lists };
+        // Dec 26 (owner): caption type — 20 px base, 18 px dense (≥ 6), 16 px only in the nine-row compact tier under 700 px;
+        // 22 px on the dealer's Read; the reveal's caption ≥ 24 px (≥ 26 on the real caption's step); the keepsake 20+ px
+        const type = [];
+        for (const ul of document.querySelectorAll('.caps')) {
+          const t = ul.querySelector('.cap-text'); if (!t) continue;
+          const fs = parseFloat(getComputedStyle(t).fontSize);
+          const screen = ul.closest('.screen');
+          const want = screen.classList.contains('read-dealer') ? 22 : screen.classList.contains('many') && window.innerHeight <= 700 ? 16 : ul.classList.contains('dense') || (ul.classList.contains('stage') && window.innerHeight <= 700) ? 18 : 20;
+          if (fs < want) type.push(`caption ${fs}px (want ≥ ${want})`);
+        }
+        for (const t of document.querySelectorAll('.round-list .cap-text')) { const fs = parseFloat(getComputedStyle(t).fontSize); if (fs < 18) type.push(`This round caption ${fs}px`); break; }
+        const big = document.querySelector('.reveal .big');
+        if (big) { const fs = parseFloat(getComputedStyle(big).fontSize); const real = big.closest('.reveal').classList.contains('real'); if (fs < (real ? 26 : 24)) type.push(`reveal caption ${fs}px${real ? ' on the real step' : ''}`); }
+        const keep = document.querySelector('.keepsake');
+        if (keep && parseFloat(getComputedStyle(keep).fontSize) < 20) type.push(`keepsake ${getComputedStyle(keep).fontSize}`);
+        if (keep && getComputedStyle(keep.querySelector('.sc')).color !== 'rgb(20, 20, 20)') type.push('the keepsake label is not ink');
+        // Leave (Dec 26): on every in-room screen, a 44 px target that never overlaps the round label, the headline or the clock
+        const leave = document.querySelector('.leave, .leave-confirm');
+        const inRoom = document.querySelector('.screen.play:not(.howto), .screen.lobby, .screen.ending');
+        if (inRoom && !leave) type.push('no Leave control');
+        if (leave && leave.classList.contains('leave')) {
+          const lb = leave.getBoundingClientRect();
+          if (lb.width < 44 || lb.height < 44) type.push(`Leave target ${Math.round(lb.width)}×${Math.round(lb.height)}`);
+          for (const el of document.querySelectorAll('.strip .strip-label, .strip .clock, .strip .headline, .strip .message, .strip .net, .strip .in-hand, .head .wordmark')) {
+            const b = el.getBoundingClientRect(); if (!b.width) continue;
+            const x = Math.min(lb.right, b.right) - Math.max(lb.left, b.left), y = Math.min(lb.bottom, b.bottom) - Math.max(lb.top, b.top);
+            if (x > 1 && y > 1) type.push(`Leave overlaps .${el.className.split(' ')[0]}`);
+          }
+        }
+        if (leave && leave.classList.contains('leave-confirm') && !/Leave the table\?/.test(leave.textContent)) type.push('the confirm has no question');
+        // Bets and Late (Dec 26): the instruction is in the strip, whole (never clipped), and the strip's height is reserved
+        const instruct = document.querySelector('.strip .instruct');
+        const phase = document.querySelector('.screen.play') && document.querySelector('.screen.play').dataset.phase;
+        if ((phase === 'bets' || phase === 'late') && !document.querySelector('.howto')) {
+          if (!instruct || !instruct.textContent.trim()) type.push('no instruction in the strip');
+          else {
+            const sb = instruct.closest('.strip').getBoundingClientRect(), ib = instruct.getBoundingClientRect();
+            if (ib.bottom > sb.bottom + 1) type.push('the instruction runs past the strip');
+            if (!instruct.closest('.strip').style.minHeight) type.push('the strip height is not reserved');
+            if (parseFloat(getComputedStyle(instruct).fontSize) < 19) type.push(`instruction ${getComputedStyle(instruct).fontSize}`);
+            if (getComputedStyle(instruct).color !== 'rgb(20, 20, 20)') type.push('the instruction is not ink');
+          }
+          if (document.querySelector('.tray .hint')) type.push('a hint still in the tray');
+        }
+        return { over, overlaps, small, off, gap, lists, type };
       });
-      for (const l of r.lists) problems.push(l);
-      if (r.gap != null && r.gap > 40) problems.push(`gap ${r.gap}px under the print`);
-      if (r.over > 0) problems.push(`overflow ${r.over}px`);
-      if (r.overlaps.length) problems.push(`overlap ${r.overlaps.join(', ')}`);
-      if (r.off.length) problems.push(`offscreen ${r.off.join(', ')}`);
-      if (r.small.length) problems.push(`small ${r.small.join(', ')}`);
+      for (const t of r.type) problems.push(t);   // type, Leave and the betting instruction: every screen
+      if (fixed) {   // the fixed play screens: nothing scrolls, nothing is cut, nothing overlaps
+        for (const l of r.lists) problems.push(l);
+        if (r.gap != null && r.gap > 40) problems.push(`gap ${r.gap}px under the print`);
+        if (r.over > 0) problems.push(`overflow ${r.over}px`);
+        if (r.overlaps.length) problems.push(`overlap ${r.overlaps.join(', ')}`);
+        if (r.off.length) problems.push(`offscreen ${r.off.join(', ')}`);
+        if (r.small.length) problems.push(`small ${r.small.join(', ')}`);
+      } else if (r.overlaps.length) problems.push(`overlap ${r.overlaps.join(', ')}`);
     }
     if (errors.length) problems.push(`console: ${errors[0].slice(0, 80)}`);
     rows.push({ name, vp: `${w}x${hgt}`, ok: problems.length === 0, problems });

@@ -70,7 +70,9 @@ ul, ol { list-style: none; }
 }
 .muted { color: var(--muted); }
 .accent { color: var(--accent); }
-.caption, .cap-text { font-style: italic; font-weight: 400; font-size: 18px; line-height: 1.35; }
+.caption { font-style: italic; font-weight: 400; font-size: 18px; line-height: 1.35; }
+/* Captions in lists (owner, Dec 26: "answers bigger"): 20 px / 1.3 base, 18 px dense (≥ 6), 22 px on the dealer's Read */
+.cap-text { font-style: italic; font-weight: 400; font-size: 20px; line-height: 1.3; }
 .wordmark {
   font-weight: 600;
   font-variation-settings: "opsz" 72;
@@ -177,8 +179,29 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
   flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   min-height: 24px; margin-bottom: 10px; color: var(--muted);
 }
-.strip > :first-child { min-width: 0; }
-.strip .headline { color: var(--ink); font-size: 22px; line-height: 1.1; }
+.strip > .strip-label, .strip-row > .strip-label { min-width: 0; flex: 1 1 auto; }
+.strip .headline { color: var(--ink); font-size: 22px; line-height: 1.1; white-space: nowrap; }
+/* The dealer's "Take a chip." beside Leave, the held chip and "See the cartoon" at 360: the chip stands alone there (its word
+   would push the headline onto three lines) */
+@media (max-width: 375px) { .screen.full-list .strip .in-hand .sc { display: none; } }
+/* Leave (owner, Dec 26): top-left of every in-room screen, small caps, muted, a 44 px target whose box reaches up into the
+   screen's top padding rather than down over the print */
+.strip > .leave, .strip-row > .leave { flex: none; align-self: flex-start; min-height: 44px; margin: -14px 2px -6px -8px; }   /* the box ends at the strip's margin edge, never over the print */
+@media (max-height: 680px) { .strip > .leave, .strip-row > .leave { margin-top: -10px; } }   /* the screen's top padding is 10 px there; the strip gives the 4 px */
+.head > .leave { flex: none; margin-left: -8px; }
+.leave-confirm { display: inline-flex; align-items: baseline; gap: 2px; min-width: 0; flex: 1 1 auto; color: var(--ink); font-size: 15px; white-space: nowrap; }
+.leave-confirm .q { margin-right: 6px; }
+.leave-confirm .sep { color: var(--rule); }
+.leave-confirm .btn-text { margin: -10px 0; color: var(--ink); text-decoration-color: var(--ink); padding: 0 6px; min-width: 44px; text-align: center; }
+.leave-confirm .btn-text.leave-go { color: var(--accent); text-decoration-color: var(--accent); }
+.head > .leave-confirm { flex: 1 1 auto; }
+/* Bets and Late: the instruction, big and in ink; the strip's height is reserved by fitPlay for the tallest line of the phase
+   (two lines, three at 360 with a long waiting list), so a tap never moves the print or the list */
+/* Bets and Late: the strip is two rows — the usual row (Leave · who deals · the held chip / See the cartoon), then the instruction */
+.strip.two { flex-direction: column; align-items: stretch; gap: 6px; }   /* 6 px: Leave's 44 px box ends above the instruction */
+.strip-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 24px; }
+.strip .instruct { flex: 1 1 100%; color: var(--ink); font-size: 21px; line-height: 1.15; letter-spacing: -0.005em; text-wrap: balance; }
+@media (max-width: 375px) { .strip .instruct { font-size: 20px; } }
 .strip .clock { color: var(--ink); font-size: 15px; font-weight: 400; min-width: 3.2em; text-align: right; flex: none; }
 .strip .clock.urgent { color: var(--accent); }
 .strip .clock.off { color: var(--muted); }
@@ -207,9 +230,10 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 .screen.no-print[data-phase="scores"] .action > .btn, .screen.no-print[data-phase="scores"] .action > .line { margin-top: auto; }
 .screen.no-print[data-phase="scores"] .action > .deals-next { margin-top: auto; }
 .screen.no-print[data-phase="scores"] .action > .deals-next + .btn, .screen.no-print[data-phase="scores"] .action > .deals-next + .line { margin-top: 0; }
-.screen.no-print[data-phase="scores"] .keepsake { padding: 2px 0 6px; }
-.keepsake { flex: none; font-style: italic; font-size: 17px; line-height: 1.35; text-align: center; max-width: 28em; margin: 0 auto; width: 100%; }
-.keepsake .sc { display: block; font-style: normal; color: var(--muted); margin-bottom: 2px; }
+.screen.no-print[data-phase="scores"] .keepsake { padding: 6px 0 8px; }
+/* The keepsake on Scores (owner, Dec 26): set apart by a hairline above and below, the label THE REAL CAPTION in ink, 22 px */
+.keepsake { flex: none; font-style: italic; font-size: 22px; line-height: 1.25; text-align: center; max-width: 24em; margin: 0 auto; width: 100%; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 8px 0 10px; text-wrap: balance; }
+.keepsake .sc { display: block; font-style: normal; color: var(--ink); font-size: 15px; margin-bottom: 3px; }
 .print {
   position: relative;
   border: 1px solid var(--rule); padding: 12px; background: var(--paper);
@@ -271,10 +295,9 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 }
 .cap-tap[disabled] { cursor: default; }
 button.cap-tap:not([disabled]):active { background: rgba(20,20,20,0.05); }
-.cap-letter { font-weight: 500; font-size: 14px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--ink); }
+.cap-letter { font-weight: 500; font-size: 15px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--ink); }
 .cap-body { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
-.cap-text { font-size: 17px; }
-.caps.dense .cap-text { font-size: 16px; line-height: 1.3; }
+.caps.dense .cap-text { font-size: 18px; line-height: 1.3; }
 .caps.dense .cap-tap { padding: 7px 0; }
 li.mine .cap-text { color: var(--muted); }
 li.mine .cap-letter { color: var(--muted); }
@@ -291,15 +314,15 @@ li.mine .cap-letter { color: var(--muted); }
    two betting screens set their captions in the dense metric the six-caption list already uses; the row count is what the
    taller phone shows. Seven or more rows keep the compact metric below. */
 @media (max-height: 700px) {
-  .caps.stage .cap-text { font-size: 16px; line-height: 1.3; }
+  .caps.stage .cap-text { font-size: 18px; line-height: 1.3; }
 }
 
 /* B18: the dealer's Read is set for reading aloud — captions 20 px / 1.3, letters 14 px, the print capped at 40 % of the
    screen so the list takes the room (back to normal at "Open the betting.") */
 .screen.read-dealer .figure { max-height: 40dvh; }   /* the C3 measured rules still decide a short phone's long list */
 .screen.read-dealer .caps { max-height: none; }
-.screen.read-dealer .caps .cap-text, .screen.read-dealer .caps.dense .cap-text { font-size: 20px; line-height: 1.3; }
-.screen.read-dealer .caps .cap-letter { font-size: 14px; }
+.screen.read-dealer .caps .cap-text, .screen.read-dealer .caps.dense .cap-text { font-size: 22px; line-height: 1.3; }
+.screen.read-dealer .caps .cap-letter { font-size: 15px; }
 .screen.read-dealer .caps .fd-label { font-size: 13px; }
 .screen.read-dealer .action > .caps { flex: 1 1 auto; }
 .screen.read-dealer .action > .dealer-hint { margin-top: auto; text-align: center; }
@@ -348,7 +371,7 @@ li.mine .cap-letter { color: var(--muted); }
 .tray .hand .chip { width: 18px; height: 18px; transition: box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .tray .clock { font-size: 24px; line-height: 1; color: var(--ink); min-width: 1.6em; }
 .tray .clock.urgent { color: var(--accent); }
-.tray .hint { color: var(--muted); font-size: 15px; flex: 1 1 auto; min-width: 0; }
+.tray .clock { margin-right: auto; }   /* the clock hugs the hand; +20 s keeps the right (the words are in the strip, Dec 26) */
 .tray .btn-text { flex: none; margin-right: -8px; }
 
 /* Bravo! */
@@ -367,6 +390,15 @@ li.mine .cap-letter { color: var(--muted); }
 .bravo:active { color: var(--ink); }
 .bravo:active .w { text-decoration-color: var(--ink); }
 
+/* ---------- The steal card (owner, Dec 26): full width, in place of the list for 4 s ---------- */
+.steal-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 0 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); animation: fade-in var(--fast) var(--ease); overflow: hidden; }
+.steal-card .big { font-size: 28px; line-height: 1.1; letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
+.steal-card .on { font-style: italic; font-size: 20px; line-height: 1.3; max-width: 28em; }
+.steal-card .on.sc { font-style: normal; }
+.steal-card .dry { font-size: 17px; color: var(--ink); }
+@media (max-width: 375px) { .steal-card .big { font-size: 26px; } }
+.round-list .stolen-from { color: var(--ink); }
+
 /* ---------- The flip ---------- */
 .flipper { display: block; perspective: 600px; }
 .flipper .fd-bar.turning { animation: bar-out 1200ms ease-in both; transform-origin: 50% 50%; }
@@ -375,12 +407,18 @@ li.mine .cap-letter { color: var(--muted); }
 @keyframes text-in { from { transform: rotateX(-90deg); opacity: 0.4; } to { transform: rotateX(0); opacity: 1; } }
 
 /* ---------- Reveal: a fixed block under the print; the caption's baseline does not move between taps ---------- */
-.reveal { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 0 0; min-height: 234px; }   /* the slot sum: 16+52+22+20+20+20+44, six 6 px gaps, 4 px top (REVIEW5_DESIGN M1) */
+.reveal { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 0 0; min-height: 250px; }   /* the slot sum: 16+68+22+20+20+20+44, six 6 px gaps, 4 px top (REVIEW5_DESIGN M1); revealHeight measures the round's tallest */
 .reveal .progress { color: var(--muted); font-size: 13px; min-height: 16px; }
-.reveal .big { font-style: italic; font-size: 20px; line-height: 1.3; max-width: 28em; min-height: 52px; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
+/* The caption on its step: 26 px (24 at 360); the real caption's step heavier — 28 px (26 at 360), the label at 15 px in ink (owner, Dec 26) */
+.reveal .big { font-style: italic; font-size: 26px; line-height: 1.25; max-width: 24em; min-height: 68px; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
+.reveal.real .big { font-size: 28px; }
 .reveal .who { font-size: 16px; min-height: 22px; }
 .reveal .who.real { color: var(--ink); display: flex; align-items: baseline; justify-content: center; gap: 6px; }
-.reveal .who.real .sc { font-size: 14px; }
+.reveal .who.real .sc { font-size: 15px; color: var(--ink); }
+@media (max-width: 375px) {
+  .reveal .big { font-size: 24px; }
+  .reveal.real .big { font-size: 26px; }
+}
 .reveal .chips-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; min-height: 20px; }
 .reveal .chips-line .who { font-size: 12px; min-height: 0; }
 .reveal .chips-line .muted { font-size: 14px; color: var(--muted); }
@@ -413,7 +451,9 @@ li.mine .cap-letter { color: var(--muted); }
 /* B20: one column — the caption spans the measure; Bravo! (or your own row's muted count) sits on the by-line's right */
 .round-list li { display: block; border-bottom: 1px solid var(--rule); min-height: 44px; padding: 5px 0 4px; }
 .round-list .cap { display: block; min-width: 0; }
-.round-list .cap-text { font-size: 16px; line-height: 1.3; display: block; }
+.round-list .cap-text { font-size: 20px; line-height: 1.3; display: block; }
+.round-list.many .cap-text { font-size: 18px; }
+@media (max-height: 700px) { .round-list .cap-text { font-size: 18px; } }
 .round-list .by { display: flex; gap: 10px; align-items: baseline; color: var(--muted); margin-top: 1px; min-height: 20px; }
 .round-list .by .by-text { flex: 1 1 auto; min-width: 0; }
 .round-list .by .bravo { flex: none; margin: -12px 0 -12px auto; padding: 0 2px 0 10px; min-height: 44px; align-self: center; }
@@ -597,17 +637,23 @@ li.mine .cap-letter { color: var(--muted); }
 }
 @media (min-height: 800px) {
   :root { --write-box: 212px; }
-  .cap-text { font-size: 18px; }
   .action { gap: 14px; }
-  .reveal { min-height: 250px; gap: 8px; }   /* 16+56+22+20+20+20+44, six 8 px gaps, 4 px top */
-  .reveal .big { font-size: 21px; min-height: 56px; }
+  .reveal { min-height: 266px; gap: 8px; }   /* 16+72+22+20+20+20+44, six 8 px gaps, 4 px top */
+  .reveal .big { min-height: 72px; }
 }
 @media (max-height: 680px) {
   .strip { margin-bottom: 6px; }
+  .strip.two { gap: 10px; }   /* Leave's box reaches 4 px lower there (margin-top -10) */
   .action { gap: 10px; padding-top: 10px; }
   .screen.play { padding-top: calc(var(--sat) + 10px); }
   .caps .cap-tap { padding: 7px 0; }
-  .table td { padding: 6px 0; font-size: 16px; }
+  .table td { padding: 4px 0; font-size: 16px; }   /* 4 px, not 6: the room keeps the keepsake on a five-seat Scores at 360×640 (Dec 26) */
+  .keepsake { padding: 5px 0 7px; font-size: 21px; }
+  .screen.no-print[data-phase="scores"] .keepsake { padding: 3px 0 5px; }
+  .round-list .h { padding: 2px 0 2px; }
+  .screen[data-phase="scores"] .action { gap: 8px; padding-top: 8px; }
+  .table th { padding: 3px 0; }
+  .round-list li { padding: 4px 0 3px; }
 }
 @media (max-height: 700px) {
   .table.compact td { padding: 3px 0; font-size: 15px; line-height: 1.3; }
@@ -627,10 +673,10 @@ li.mine .cap-letter { color: var(--muted); }
 .screen.play.whole-list .figure { min-height: 0; flex: 1 1 0; }
 @media (max-height: 700px) {   /* compact rows only where the height is short and the list is long (seven or more) */
   .screen.play.many .caps .cap-tap { padding: 6px 0; min-height: 40px; }
-  .screen.play.many .caps .cap-text { font-size: 15px; line-height: 1.3; }
+  .screen.play.many .caps .cap-text { font-size: 16px; line-height: 1.3; }   /* nine rows on a 640 px screen; 15 → 16 (Dec 26) */
   .screen.play.many .caps .fd-label { margin-bottom: 4px; }
   .screen.play.many .caps .fd-bar { margin: 5px 0; }
-  .screen.play.many .caps .cap-letter { font-size: 13px; }
+  .screen.play.many .caps .cap-letter { font-size: 14px; }
   .screen.play.many .caps .cap-body { gap: 0 10px; }
   .screen.play.many .tray { min-height: 40px; margin-bottom: 0; }
 }

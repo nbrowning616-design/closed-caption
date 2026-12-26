@@ -174,7 +174,7 @@ Built per qa/BALLOT.md and the variants in qa/PANEL_RESULT.md; the view fields a
 - **B1** `momentLine` has no flip special case; an old server's flip line is suppressed. On the real caption's reveal step with
   `wasFaceDown` the strip says "The Closed Caption was the real one." (6 s) and the who line reads THE REAL CAPTION · "The
   Closed Caption." (`RevealBlock`).
-- **B2** `Stolen`: the held button (2.5 s `appear`) is "Flip the Closed Caption" and sends `next { from: "stolen" }`; the
+- **B2** `Stolen`: the held button (4 s `appear` since Dec 26, was 2.5) is "Flip the Closed Caption" and sends `next { from: "stolen" }`; the
   unflipped `Flip` screen remains for the no-steal path.
 - **B6** `Steal` (dealer): every stealable chip is a 44 px `button.chip-tap` (no overlap: 44 px apart in a run); a tap stages
   it in `S.stealStage` (per room:round; the chip renders as the dealer's ghost ring with the ring in the dealer's color), the
@@ -225,6 +225,54 @@ Built per qa/BALLOT.md and the variants in qa/PANEL_RESULT.md; the view fields a
 - Gates Dec 26: `npm test` 108 · `node qa/shots.mjs` 268 / no failures · e2e 360×640 and 390×844, four and eight players, green
   (steal staging, the one-tap flip, B1 on the real step, B3 reveal order, B9/B20 list, B22 strip, B25 clock, the three-screen
   ending with the auto-advance proven by a MutationObserver that never sees a vote count, Share controls, B16, B29 in cc.gallery).
+
+## Owner's night (Dec 26, after playing live) — six items
+1. **Answers bigger.** `.cap-text` 20 px / 1.3 on every caption list (dense ≥ 6: 18 px; the two betting screens under 700 px
+   use the dense 18 px too; the nine-row compact tier under 700 px 15 → 16 px); the dealer's Read 22 px; letters 15 px (14 in
+   the compact tier). "This round" 20 px (18 at ≥ 6 fakes or under 700 px). The reveal's caption 26 px (24 at ≤ 375 wide).
+   The C3 rules keep deciding: a list that would scroll beside a stamp takes the screen with "See the cartoon"; the
+   whole-list print floor is 170 px now (was 110), so no stamp is ever kept. Costs: at 360×640 the four-player bets list
+   takes the screen (the print was 209 px; the e2e S3 check accepts `full-list` + "See the cartoon" there); eight players at
+   360×640 on Bets/Late scroll one to two rows with the honest cue (the nine rows fit at 15 px with the old 24 px strip; the
+   instruction row below took that room). Scores at ≤ 680 px: table cells 4 px, header 3 px, gaps 8 px, so the keepsake
+   stays on a five-seat 360×640 Scores for the dealer too; the list is held at three rows with the cue *before* the keepsake
+   may go (`fitPlay`). The eight-player Scores at 360×640 still cannot hold it (7–8 standings rows + three fakes).
+2. **The real caption, unmistakable.** `RevealBlock` adds `.real`: label THE REAL CAPTION 15 px in ink, the caption 28 px
+   (26 at ≤ 375), the ink frame as before; `holdAttrs` holds the dealer's Next 1.5 s on that step (`HOLD_REAL_MS`), 0.5 s on
+   a fake's. Scores keepsake: hairline above and below, label in ink 15 px, caption 22 px (21 at ≤ 680). The real caption
+   is never a row among the fakes ("This round" lists fakes only, B9), so there is no list by-line to confuse; the e2e asserts it.
+3. **Betting clarity.** The strip on Bets and Late has two rows (`.strip.two`): the usual row (Leave · "Sam deals" · the held
+   chip / See the cartoon) and `p.instruct`, the state-driven instruction in ink at 21 px (20 at ≤ 375): "Place one or two
+   chips." → "One chip placed. Add another, or tap Place." → "Both chips placed. Tap Place." / "Double Down. Tap Place." /
+   "Blind Double Down. Tap Place." → "Placed. Waiting for Sam."; Late: "Last chip. Place it, or pass." / "Last chips. Place
+   them, or pass." / "Last chip placed. Tap Place." / "Waiting for Sam and Dana." (`betInfo`, `betLine`). The tray keeps the
+   two chips, the clock and +20 s; the hint is gone. The Place button: "Place" (disabled) / "Place one chip" / "Place two
+   chips". No-shift: `reserveStrip` measures every line the phase can show (`betLines`, with the full waiting list) in a
+   hidden copy of the strip once per room:round:phase:viewport (`S.stripH`) and sets the strip's min-height, so a tap never
+   moves the print or the list (the S3 e2e proof still passes through both taps).
+4. **Leave.** `LeaveCtl` at the top-left of every in-room screen: the strip's first row on play screens, the header on the
+   lobby and the ending (the title steps aside while it asks). A tap shows "Leave the table? Leave · Stay" inline for 4 s
+   (`S.leaveAsk`); Leave sends `leave`, clears the seat and goes Home (`leaveTable`). Not in the How to play. The 44 px box
+   reaches up into the screen's top padding (margin-top −14, −10 under 680 px where the two-row strip's gap is 10) so it
+   never covers the print or the instruction; shots assert no overlap with the label, headline, clock or in-hand. The
+   dealer's "Take a chip." moved to the instruction row too, and the in-hand word hides beside "See the cartoon" at ≤ 375.
+   Gallery, How to play and Rules keep their way back (‹ Back / Back / the Rules page link), verified.
+5. **The steal is a moment.** Dealer's headline "Take a chip. Choose your enemy." (`STEAL_HEADLINE`). On `stolen`, for
+   4 s (`STEAL_MS`; the Flip is held 4 s, was 2.5), every phone shows `StealCard` in place of the list: victim "Nick took
+   your chip.", table "Nick took Sam’s chip.", dealer "You took Sam’s chip." at 28 px, the caption it sat on, one dry line
+   (`STEAL_VICTIM` / `STEAL_TABLE`, 12 each; the dealer's fixed line) — `stealLine` picks by room code + game + round, the
+   same on every phone, rotating by round. The card carries `data-hide-at`, so the list returns by itself. Scores by-line
+   adds "· stolen from Sam" in ink on a fake that carries a stolen chip. Fixtures `stolen_victim`, `stolen_after`,
+   `stolen_dealer_after`, `scores_stolen`; e2e: the victim's card within 1 s, the roles, no exclamation marks, the 4 s hold,
+   round 2's lines differ from round 1's.
+6. (The owner's "no tilt" ruling is the Dec 26 motion section above.)
+- Fixtures (74): `bets_one`, `bets_leave`, `scores_leave`, the steal set; `leave=1` param. Shots: type floors per list tier,
+  Leave present / 44 px / no overlap, the instruction present, whole, ink, inside a reserved strip, no tray hint.
+- E2e (Dec 26): the instruction at every betting state, the Place labels, Leave → Stay mid-bets, the real step's type and
+  hold, the keepsake rules, the steal card and rotation; eight players: Theo leaves mid-bets by Leave → Home, the table plays
+  on with seven (standings 7 rows, eight fakes).
+- Gates Dec 26 (owner's night): `npm test` 109 · `node qa/shots.mjs` 296 / no failures · e2e 360×640 and 390×844, four and
+  eight players, green.
 
 ## Not done, and why
 - **B32(b)** needs the engine to send the winner's best fake (`ending.best[pid]` or `standings[].best = { caption, fooled }`);
