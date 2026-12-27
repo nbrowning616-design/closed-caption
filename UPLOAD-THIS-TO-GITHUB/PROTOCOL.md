@@ -16,7 +16,7 @@
 ```jsonc
 {
   "code": "WXYZ",
-  "phase": "lobby|write|read|bets|drop|steal|stolen|flip|late|reveal|scores|ending",
+  "phase": "lobby|write|read|bets|drop|steal|stolen|flip|late|reveal|frame|scores|ending",   // frame: the Frame moment (Dec 27)
   "step": 0,                      // reveal: index of the caption being shown; ending: 0..3; else 0
   "phaseAt": 1766600000000,       // ms when the phase began (for the beats)
   "round": 3, "lap": 1, "laps": 2,
@@ -29,7 +29,8 @@
   ],
   "cartoon": { "id": 878, "image": "card_878.jpg", "video": null, "living": { "bg": "card_878_bg.5ce919d1.jpg", "m": "card_878_m.0fe9ee6a.png", "cx": 0.42, "cy": 0.37 } | null, "title": "Played Off" },
   "timerEnd": 1766600120000 | null,   // writing clock; null when no timer
-  "clockEnd":  1766600045000 | null,  // betting clocks (bets, late)
+  "clockEnd":  1766600045000 | null,  // betting clocks (bets, late) and the Frame moment (frame)
+  "frame": { "done": ["p_ab12"], "myVote": "k2" | null } | null,   // frame phase only (Dec 27): who has tapped or passed; this phone's frame vote
   "moreTimeUsed": false,
   "skipVotes": 2, "skipNeeded": 3,
   "captions": [                   // from read onward; order fixed for the round
@@ -41,7 +42,8 @@
         { "id": "ch_7", "ownerId": "p_ef56", "placedBy": "p_ef56", "blind": true, "stolen": false, "fromId": null }
       ],
       "bravos": 2, "bravoMine": false, "framed": false, "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }],
-      "fooled": 0, "fooledChips": 0, "foundBy": [], "takenFrom": [], "youFellForIt": false }   // panel round 2: C32, C11, C19
+      "fooled": 0, "fooledChips": 0, "foundBy": [], "takenFrom": [], "youFellForIt": false,   // panel round 2: C32, C11, C19
+      "beatReal": false }          // two honors (Dec 27): more distinct placers than the real caption; from its reveal step
   ],
   "eye": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,   // C7: the dealer's staged chip, steal phase only
   "steals": [{ "round": 1, "dealerId": "p_ab12", "fromId": "p_ef56" }],          // C8: this game's steals, oldest first
@@ -84,7 +86,8 @@ Rules of the view:
 { "type": "steal_eye", "cid": "…", "chipId": "ch_7" | null }          // dealer, steal phase: the chip under the finger (C7); null clears
 { "type": "next", "cid": "…", "from": "read" | "stolen" | "reveal:2" | "scores" | "ending:1" | "flip" }  // dealer (ending: host)
 { "type": "pass", "cid": "…" }                                         // late chips: keep my chip
-{ "type": "bravo", "cid": "…", "key": "k2", "on": true }               // set (R2; no `on` = toggle); reveal + scores only
+{ "type": "frame_none", "cid": "…" }                                   // the Frame moment: None (clears my frame vote, marks me done)
+{ "type": "bravo", "cid": "…", "key": "k2", "on": true }               // "Frame it" (Dec 27): one frame vote a player; set (R2; no `on` = toggle); frame (and reveal/scores for old clients)
 { "type": "finale_vote", "cid": "…", "cartoonId": 878, "caption": "…" }
 { "type": "move_on", "cid": "…" }                                      // host, when dealerAway
 { "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host (lobby) 
@@ -106,6 +109,48 @@ advances twice. The server replies `state` to everyone after any change, and `ac
   seenLines}`), `cc.gallery` (array of framed entries), `cc.seal.<code>` (the sealed copy + boot).
 
 ## Decisions
+
+### Two honors (Dec 27, owner's ruling)
+
+The engine/server implements exactly these; the client builds to them. Additive to the View.
+
+- **Beat the real one — automatic.** A fake **beat the real one** when it drew chips from strictly more distinct players
+  than the real caption did, **and from at least two of them**: `placersOn(fake) >= 2 && placersOn(fake) > placersOn(real)`, both by original placer (`placedBy`, so the dealer's stolen
+  chip counts for the player who placed it, never for the dealer), counted over every chip of the round (blind and late).
+  Ties do not count. The real caption's finders include the dealer's own chip, exactly as `foundBy` does. Decided once, at
+  the moment the fake is revealed (the bets are final by then), never revised.
+  View: `captions[].beatReal: true|false` (true from that fake's reveal step onward; always false on the real caption and
+  before the reveal), `players[].beatReal` (count this game, reset at Start / Play again), `ending.standings[].beatReal`
+  (the same count). The client marks it at the reveal step and on the Scores "This round" list with the small-caps line
+  BEAT THE REAL ONE (ink, never accent), and the verdicts row shows "· beat the real one once|twice|3 times" when > 0.
+  Rating: `ending.verdicts[].delta` includes a bonus of `+4` per beat-real, at most 3 counted per game (`rating.js`
+  `BEAT_REAL_BONUS` / `BEAT_REAL_CAP`; `settle(…, bonus)` takes `{ pid: count }`); clamped to 100..3500 like the rest.
+- **Framed** stays as built: a majority of the other active players (R1), now gathered in the **Frame moment** (below). The two
+  honors are independent: a fake can carry both, either, or neither.
+- **The Frame moment (owner, from play: "not sure anyone really understands the Bravo").** The control is "Frame it";
+  "Bravo!" is gone from every screen and text. A new phase **`frame`** sits between the real caption's reveal step and
+  `scores`: the dealer's last `next { from: "reveal:<step>" }` opens it on every phone (the dealer's too; nobody's button
+  moves it on). `clockEnd = phaseAt + FRAME_MS` (20 000 ms) and the view carries
+  `frame: { done: [pid…], myVote: key | null }` (seat order; `myVote` is this phone's current frame vote). It ends — to
+  `scores` — when every active player who has a fake to vote on (not only their own) has tapped or passed, when the clock
+  ends, or, for a phone that is off, after `AWAY_WAIT_MS` (12 s) like the betting phases; it is skipped entirely when nobody
+  can vote. **One vote a player:** `bravo { key, on: true }` is the frame vote ("Frame it" on the wire is still `bravo`; no
+  rename), and a new tap on another fake moves it (the old caption's `bravos` drops it); `on: false` withdraws it;
+  `{ "type": "frame_none" }` withdraws it and marks the phone done (refused outside `frame` with "Nothing to frame now.",
+  from a seat sitting out with "You are in from the next round."). A tap in `frame` marks the phone done too. The majority
+  rule and `checkFramed` are unchanged, so a fake is framed **on the spot**, mid-moment, and the `message` is still
+  "Framed. It hangs in the Gallery." (the client's full-width line; the writer's phone reads "Your caption is framed."). A
+  Bravo given on a reveal step by an old client still counts and still shows as that phone's `myVote`; `bravo` stays
+  accepted in `reveal` and `scores` for old clients, but the client offers no control there any more. `players[].placed`,
+  `myBet`, `betsMs` are not used by `frame`. `IN_ROUND` / `CAPTIONS_SHOWN` include `frame`; `nextDealerId`, `lastRound`,
+  `skipNeeded` behave as in `scores`. `DEALER_PHASES` does not include it (no `dealerAway` / `moverId` there: the clock is
+  the fallback). The sealed copy carries `frameDone`.
+- **Deck upgrades (server only, never in the game).** When a caption is BOTH framed and beat the real one, the server appends
+  `{ cartoonId, caption, author, at, table, fooled }` (`fooled` = distinct players, as `captions[].fooled`) to
+  `DATA_DIR/upgrades.json` (`store.js` `addUpgrade`; memory only when `DATA_DIR` is unset; deduped by cartoonId + normalized
+  caption, capped at 5000). `GET /upgrades?k=<STATS_KEY>` answers the list as JSON (oldest first); without the key, or with a
+  wrong one, the route does not exist (404), like `/stats`. `framedTonight[]` entries carry `beatReal` and `fooled` so the
+  server's `syncFramed` can tell. Nothing about upgrades is ever sent to a phone.
 
 ### Panel round 2 (Dec 27)
 

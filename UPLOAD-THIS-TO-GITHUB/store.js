@@ -147,4 +147,60 @@ function createDeck(FILE = null, quiet = true) {
 }
 
 const server = createDeck(FILE, false);
-module.exports = { ...server, createDeck, norm, isRetired, FIRST_LIVE_ID, MAX_ENTRIES, file: FILE };
+
+// Deck upgrades (owner, Dec 27): a fake that was BOTH framed and beat the real one is a candidate for the deck. The server
+// appends it here for the owner to review in batches (/upgrades?k=STATS_KEY); never shown in the game.
+//   DATA_DIR set:  DATA_DIR/upgrades.json (loaded at start, saved after each add)
+//   otherwise:     memory only
+function createUpgrades(FILE = null) {
+  let entries = [];          // oldest first
+  const keys = new Set();    // cartoonId|normalised caption
+  const ukey = (e) => e.cartoonId + '|' + norm(e.caption);
+  function clean(e) {
+    if (!e || typeof e !== 'object') return null;
+    const cartoonId = Number(e.cartoonId), caption = str(e.caption, 300).trim();
+    if (!Number.isInteger(cartoonId) || !caption) return null;
+    const at = Number.isFinite(Number(e.at)) && Number(e.at) > 0 ? Number(e.at) : Date.now();
+    const fooled = Number.isInteger(Number(e.fooled)) && Number(e.fooled) >= 0 ? Number(e.fooled) : 0;
+    return { cartoonId, caption, author: str(e.author, 40), at, table: Array.isArray(e.table) ? e.table.slice(0, 8).map(n => str(n, 40)).filter(Boolean) : [], fooled };
+  }
+  function load() {
+    if (!FILE) return;
+    try { fs.mkdirSync(path.dirname(FILE), { recursive: true }); } catch (e) {}
+    let raw;
+    try { raw = fs.readFileSync(FILE, 'utf8'); } catch (e) { return; }
+    try {
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) throw new Error('not a list');
+      for (const x of list) { const e = clean(x); if (e && !keys.has(ukey(e))) { entries.push(e); keys.add(ukey(e)); } }
+      entries.sort((a, b) => a.at - b.at);
+      console.log(`  Upgrades: ${entries.length} candidates loaded from ${FILE}`);
+    } catch (e) {
+      console.warn(`  Upgrades: ${FILE} is unreadable (${e.message}) — starting empty.`);
+      try { fs.renameSync(FILE, FILE + '.corrupt-' + Date.now()); } catch (e2) {}
+      entries = []; keys.clear();
+    }
+  }
+  function save() {
+    if (!FILE) return;
+    const tmp = `${FILE}.tmp-${process.pid}`;
+    try { fs.writeFileSync(tmp, JSON.stringify(entries)); fs.renameSync(tmp, FILE); }
+    catch (e) { console.error('Upgrades save failed', e.message); try { fs.unlinkSync(tmp); } catch (e2) {} }
+  }
+  // Returns the stored entry, or null for a duplicate (or junk)
+  function add(entry) {
+    const e = clean(entry);
+    if (!e || keys.has(ukey(e))) return null;
+    entries.push(e); keys.add(ukey(e));
+    while (entries.length > MAX_ENTRIES) keys.delete(ukey(entries.shift()));
+    save();
+    return { ...e, table: [...e.table] };
+  }
+  const all = () => entries.map(e => ({ ...e, table: [...e.table] }));   // oldest first
+  load();
+  return { add, all, count: () => entries.length, file: FILE };
+}
+const UPGRADES_FILE = DIR ? path.join(DIR, 'upgrades.json') : null;
+const upgrades = createUpgrades(UPGRADES_FILE);
+
+module.exports = { ...server, createDeck, createUpgrades, addUpgrade: upgrades.add, allUpgrades: upgrades.all, upgradesFile: UPGRADES_FILE, norm, isRetired, FIRST_LIVE_ID, MAX_ENTRIES, file: FILE };

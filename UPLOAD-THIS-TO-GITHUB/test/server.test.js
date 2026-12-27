@@ -586,3 +586,38 @@ test('C7: steal_eye from the dealer reaches every phone as view.eye; null clears
   assert.equal(phones[1].state.game.firstGame, true);   // Sam's hello carried no career
   phones.forEach(p => p.close());
 });
+
+/* ── Two honors (Dec 27): the upgrade record and /upgrades ── */
+test('upgrades: a framed caption that beat the real one is appended to the upgrades store by syncFramed; one that did not is not; /upgrades needs STATS_KEY', async () => {
+  const Store = require('../store');
+  const base = url.replace('ws://', 'http://').replace('/ws', '');
+  const { code, phones, host } = await table(3);
+  const room = S.rooms.get(code);
+  const before = Store.allUpgrades().length;
+  // what the engine pushes when a fake is framed (test/honors.test.js pins the engine side); syncFramed runs after any act
+  const at = Date.now();
+  room.game.framedTonight.push(
+    { cartoonId: 878, image: 'card_878.jpg', caption: `Upgrade candidate ${at}.`, authorId: pidOf(phones[1]), author: 'Sam', table: ['Nick', 'Dana'], at, round: 1, beatReal: true, fooled: 2 },
+    { cartoonId: 878, image: 'card_878.jpg', caption: `Framed only ${at}.`, authorId: pidOf(phones[2]), author: 'Dana', table: ['Nick', 'Sam'], at: at + 1, round: 1, beatReal: false, fooled: 1 });
+  await host.ack(host.send({ type: 'settings', timer: 60 }));
+  const all = Store.allUpgrades();
+  assert.equal(all.length, before + 1, 'only the framed-and-beat-real caption is a candidate');
+  const e = all[all.length - 1];
+  assert.deepEqual(e, { cartoonId: 878, caption: `Upgrade candidate ${at}.`, author: 'Sam', at, table: ['Nick', 'Dana'], fooled: 2 });
+  assert.ok(Store.all().some(x => x.caption === `Framed only ${at}.`), 'the Gallery store still takes every frame');
+  // the route: 404 without the key or with a wrong one; the list with it; never cached
+  const saved = process.env.STATS_KEY;
+  delete process.env.STATS_KEY;
+  assert.equal((await fetch(base + '/upgrades')).status, 404, 'no STATS_KEY set: the route does not exist');
+  process.env.STATS_KEY = 'owner-key-' + at;
+  assert.equal((await fetch(base + '/upgrades')).status, 404);
+  assert.equal((await fetch(base + '/upgrades?k=wrong')).status, 404);
+  const r = await fetch(base + '/upgrades?k=' + process.env.STATS_KEY);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const list = await r.json();
+  assert.ok(Array.isArray(list));
+  assert.deepEqual(list[list.length - 1], e);
+  if (saved === undefined) delete process.env.STATS_KEY; else process.env.STATS_KEY = saved;
+  phones.forEach(p => p.close());
+});

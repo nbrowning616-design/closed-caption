@@ -62,9 +62,22 @@ class Table {
     this.do({ type: 'next', pid, from });
   }
   // dealer taps through the reveal into the scores phase
-  revealAll() {
+  // (through the Frame moment: everyone passes, unless the caller wants the votes — then `revealAll(false)` stops at `frame`)
+  revealAll(passFrame = true) {
     while (this.game.phase === 'reveal') this.next(`reveal:${this.game.step}`);
+    if (!passFrame) return;
+    this.frameAll();
     assert.equal(this.game.phase, 'scores');
+  }
+  // a player who already gave a Bravo on a reveal step keeps it (re-sent, which marks them done); the rest pass with None
+  frameAll() {
+    if (this.game.phase !== 'frame') return;
+    for (const p of this.active()) {
+      if (this.game.frameDone[p.id]) continue;
+      const mine = this.game.captions.find(c => c.bravos.includes(p.id));
+      if (mine) this.do({ type: 'bravo', pid: p.id, key: mine.key, on: true }); else this.do({ type: 'frame_none', pid: p.id });
+      if (this.game.phase !== 'frame') break;
+    }
   }
   // play out whatever betting remains with a given plan: betFor(p) → keys[] | null (sit out / pass)
   blindBets(betFor) {

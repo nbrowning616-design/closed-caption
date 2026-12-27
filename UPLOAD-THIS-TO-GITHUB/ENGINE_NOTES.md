@@ -134,6 +134,34 @@
   deadline; test pins a tap ten minutes late.
 - Defects D1–D14 are all client/surface (layout, copy, routes); nothing engine-side.
 
+## Two honors + the Frame moment (Dec 27, owner's ruling) — what the engine/server did
+- Contract: PROTOCOL.md Decisions, "Two honors (Dec 27)". Tests: `test/honors.test.js` (rule, people not chips, the stolen
+  chip by placer on both sides, the framed record, the rating bonus, the upgrades store, the `frame` phase), the route +
+  `syncFramed` test at the end of `test/server.test.js`; `test/sim.js` `revealAll` now passes through `frame` (`frameAll`:
+  a reveal-step Bravo stands, the rest None). `npm test`: 133 pass.
+- **Beat the real one** is decided in `revealNext`, once, when the fake is shown: `fooledPeople(fake) > fooledPeople(real)`,
+  both `placersOn` (distinct `placedBy`), so the dealer's stolen chip counts for its placer wherever it sits; the real
+  caption's finders include the dealer's own chip, as `foundBy` does. Strictly more, and at least two people (owner's tightening): in a revenge round (nobody on the real one) a fake with a
+  single chip is not a beat; two or more distinct placers are.
+  `c.beatReal`, `p.beatReal` (count, reset at start / play_again), view `captions[].beatReal`, `players[].beatReal`,
+  `standings[].beatReal`. `framedTonight[]` carries `beatReal` and `fooled` (people) for the server.
+- **Rating bonus** (`rating.js`): `BEAT_REAL_BONUS = 4`, `BEAT_REAL_CAP = 3` — `settle(…, bonus)` adds `+4 × min(3, n)`
+  to the Elo delta inside the clamp. Why 4: a settled K is 24, so a full night of beating the real one (+12) is half a
+  clean win over the table and never outranks the standings, but a loser who beat the real one still leaves with something
+  visible (a one-off +4 shows as a different `delta`). `rows[id].beatReal` says how many counted.
+- **Upgrades** (`store.js` `createUpgrades`): `DATA_DIR/upgrades.json` (memory when unset), entries
+  `{ cartoonId, caption, author, at, table, fooled }`, deduped by cartoonId + `norm(caption)`, capped at `MAX_ENTRIES`,
+  oldest first, temp-file save. `syncFramed` appends when `f.beatReal` (so the record lands the moment the frame is synced,
+  whichever honor came second — beat-real is always known before a frame can happen). `GET /upgrades?k=STATS_KEY` → the
+  list; otherwise 404 like `/stats`. Never in a view.
+- **The `frame` phase**: `endRound` → `frame` (`clockEnd = now + FRAME_MS`, `frameDone = {}`) unless nobody can vote, then
+  `toScores` (which fills `roundScores` and sets `scores`). `frameIn` (settle) and the `clock_end` end it; `CLOCKED`
+  (`bets`, `late`, `frame`) drives the deadline, the away tick and the view's `clockEnd`; `BETTING` stays the bet-only set.
+  `bravo` now keeps one vote per player (a new key moves it) and marks `frameDone` in `frame`; `frame_none` clears and marks.
+  `BRAVO_PHASES` = reveal · frame · scores (old clients). `DEALER_PHASES` unchanged: no dealer button in `frame`, so no
+  `dealerAway` there — the off dealer is simply not waited on past `AWAY_WAIT_MS`.
+- Server: `frame_none` routed; `/upgrades` route; `syncFramed` upgrade append.
+
 ## Open doubts
 1. Timer restart on a skip: the brief does not say; the clock restarts with the new cartoon (feels right, easy to change).
 2. "Once around" with a late joiner: the joiner deals when the deal reaches their seat in the current lap, so a lap can be

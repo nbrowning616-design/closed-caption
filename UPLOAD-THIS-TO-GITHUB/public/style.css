@@ -267,12 +267,12 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 /* Below the figure: the action column takes only what it needs; the list shrinks first. */
 .action { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding-top: 12px; }
 .action > * { flex: none; }
-.action > .caps, .action > .round-list { flex: 0 1 auto; min-height: 0; }
+.action > .caps, .action > .round-list, .action > .frame-list { flex: 0 1 auto; min-height: 0; }
 /* The honest cue at the foot of a list that scrolls: "2 more below" until it has been scrolled to the end (C3).
    Sticky inside the scroll container, on paper, so it covers the cut row instead of fading it. */
-.caps li.more-cue, .round-list li.more-cue { position: sticky; bottom: 0; display: block; text-align: center; color: var(--muted); background: var(--paper);
+.caps li.more-cue, .round-list li.more-cue, .frame-list li.more-cue { position: sticky; bottom: 0; display: block; text-align: center; color: var(--muted); background: var(--paper);
   padding: 5px 0 3px; border: 0; min-height: 0; }
-.caps li.more-cue:empty, .round-list li.more-cue:empty { display: none; }
+.caps li.more-cue:empty, .round-list li.more-cue:empty, .frame-list li.more-cue:empty { display: none; }
 /* Write: a fixed box, top-aligned, so the drawing never moves while you write (REVIEW_DESIGN 4, 5) */
 /* C1: the box is at least --write-box and grows with a third line of caption; the print shrinks. REVIEW2_DESIGN 9: on a square
    card the print sits at the top of the figure, so the field follows the drawing; the slack collects under the skip control. */
@@ -477,6 +477,9 @@ li.mine .cap-letter { color: var(--muted); }
 .reveal .framed { min-height: 20px; line-height: 20px; }   /* its own slot, reserved on every step (M1) */
 .reveal .foot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 44px; }
 .framed-line { color: var(--accent); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 15px; }
+/* Two honors: BEAT THE REAL ONE is the automatic one, in ink (the accent stays the frame's); on the reveal each honor is its own line */
+.beat-line { color: var(--ink); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 15px; }
+.reveal .framed .beat-line, .reveal .framed .framed-line { display: block; line-height: 20px; }
 .reveal .bravo { align-self: center; padding: 0 10px; }
 
 /* ---------- Scores / standings ---------- */
@@ -489,7 +492,36 @@ li.mine .cap-letter { color: var(--muted); }
 .table .delta.up { color: var(--ink); }
 .table tr.you td { font-weight: 500; }
 .table tr.win td { font-weight: 500; }
-/* This round: the fakes, writer, Bravo! (R1, D3) */
+/* The Frame moment (owner, Dec 27): the headline, the round's fakes as tappable rows, None at the foot */
+.frame-head { padding: 2px 0 6px; }
+.frame-head .headline { font-size: 28px; line-height: 1.15; margin: 0; }
+.frame-head .sub { color: var(--muted); font-size: 16px; line-height: 1.3; margin: 4px 0 0; }
+.frame-head .framed-now { color: var(--accent); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 16px; margin: 4px 0 0; }
+.frame-head .framed-now.ink { color: var(--ink); }
+.frame-list { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; min-height: 92px; border-top: 1px solid var(--rule); }
+.frame-list.many { min-height: 172px; }
+.frame-list::-webkit-scrollbar { display: none; }
+.frame-list li { display: block; border-bottom: 1px solid var(--rule); }
+.frame-list li.more-cue { border-bottom: 0; }
+.frame-list .frame-tap { display: block; width: 100%; min-height: 56px; padding: 7px 0 6px 10px; border: 0; border-left: 3px solid transparent; background: none; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
+.frame-list div.frame-tap { cursor: default; }
+.frame-list .own .frame-tap { color: var(--muted); }
+.frame-list .own .cap-text { color: var(--muted); }
+.frame-list .frame-tap[aria-pressed="true"] { border-left-color: var(--ink); }
+.frame-list .frame-tap:active { background: rgba(20, 20, 20, 0.04); }
+.frame-list .cap-text { font-size: 20px; line-height: 1.3; display: block; font-style: italic; }
+.frame-list.many .cap-text { font-size: 18px; }
+@media (max-height: 700px) { .frame-list .cap-text { font-size: 18px; } .frame-head .headline { font-size: 26px; } }
+.frame-list .by { display: flex; gap: 10px; align-items: baseline; color: var(--muted); margin-top: 1px; min-height: 20px; }
+.frame-list .by .by-text { flex: 1 1 auto; min-width: 0; }
+.frame-list .by .pick { flex: none; margin-left: auto; color: var(--ink); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 14px; }
+.frame-list .by .pick .n { font-variant-caps: normal; letter-spacing: 0; }
+.frame-list li:not(.picked) .by .pick { color: var(--muted); }
+.frame-foot { display: flex; flex-direction: column; gap: 8px; align-items: stretch; margin-top: auto; padding-top: 10px; }
+.frame-foot .line { text-align: center; }
+.screen.no-print[data-phase="frame"] .action > .frame-list { flex: 0 1 auto; }
+
+/* This round: the fakes, writer (R1, D3) */
 .round-list { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; min-height: 92px; }
 .round-list.many { min-height: 172px; }       /* ≥ 6 fakes: at least three rows show (C3) */
 /* ≥ 6 seated: compact standings (C3) */

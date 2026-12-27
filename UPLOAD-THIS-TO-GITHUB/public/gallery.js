@@ -15,7 +15,7 @@ const AFTER = { downloaded: 'Saved.', copied: 'Link copied.' };
 export function renderGallery(h) {
   const entries = galleryEntries();
   if (!entries.length) {
-    return h('p', { class: 'empty' }, 'Nothing framed yet. Beat the real caption and it hangs here.');
+    return h('p', { class: 'empty' }, 'Nothing framed yet. Frame a fake and it hangs here.');
   }
   prewarmShare(entries[0]);   // fonts, and the newest print, before the first tap
   return h('div', { class: 'gallery-list' }, entries.map((e) => {

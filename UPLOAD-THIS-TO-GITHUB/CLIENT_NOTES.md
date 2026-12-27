@@ -362,6 +362,28 @@ Built per qa/BALLOT2.md and qa/PANEL2_RESULT.md; the view fields are PROTOCOL.md
 - **F8** `scores_four` / `scores_three` fixtures: the real caption's `foundBy`, points and chips name seated players only.
 - **F10** `shots.mjs` clears `qa/shots/` before a full (unfiltered) run.
 
+## Two honors + the Frame moment (Dec 27, owner) — client side
+- **BEAT THE REAL ONE** (`.beat-line`, ink small caps, 15 px): on the reveal step in the `.framed` slot above the framed line
+  (each its own 20 px line; `revealHeight`'s stand-in has both honors so M1's reserved height covers them); on the Scores
+  by-line after the fooled count (` · Beat the real one.`, then ` Framed.`); on the verdicts tally (`· beat the real one
+  twice`, `timesWord`, omitted at 0). Fixtures `reveal_beat`, `reveal_beat_framed`, `scores_beat`; the ending fixture's Dana
+  has `beatReal: 2`, Nick 1 (deltas +32 / +10).
+- **The Frame moment** (`Frame(g)`, phase `frame`, `.no-print` like Scores): "Frame one?" (28 px, 26 under 700 px), the
+  explainer, `.frame-list` rows (button rows `.frame-tap` with `aria-pressed`; your own fake a muted div), the by-line
+  "Sam wrote it · Beat the real one. · Framed.", the right slot "Your frame · 2" (the count alone on other rows), None
+  (secondary) at the foot, then the waiting line ("Waiting for Sam and Dana."). Framed on the spot: `.framed-now` under the
+  headline replaces the explainer ("Framed. It hangs in the Gallery." accent / "Your caption is framed." ink on the writer's).
+  The strip's right slot carries the 20 s clock; `momentLine` treats the framed line as a duplicate in `frame` too. Taps are
+  optimistic (`g.frame.myVote`, `bravos`), then the state arrives. `fitLists` wires the honest cue on `.frame-list`.
+- **Gone:** the `Bravo()` control, the reveal's `.foot`, the Scores' control (the row keeps "Framed."); the Reveal button is
+  "Next" on every step (the last opens the Frame moment). `gallery.js` empty line: "Frame a fake and it hangs here."
+- **How to play**: nine beats — beat 6 drops the Bravo line, a new beat 8 is the Frame moment with its explainer (stage 8
+  of `captions()`), the Scores beat follows. COPY.md (b) and (c) updated; rules.html has "The frame".
+- Fixtures `frame`, `frame_picked`, `frame_framed`, `frame_writer`, `frame_sitting_out`; `qa/shots.mjs` and the e2e know the
+  phase; the e2e's `frameMoment()` drives rounds 1, 2 and 4 (framing happens there now; the dealer's phone votes), round 3
+  passes with None, the 8-player run lists eight rows and passes; the beat-real line is asserted at the reveal, on the
+  Frame moment and on the Scores wherever the view marks it (the e2e game produced it in round 1 at both viewports).
+
 ## Not done, and why
 - **B32(b)** needs the engine to send the winner's best fake (`ending.best[pid]` or `standings[].best = { caption, fooled }`);
   the client renders it when present.

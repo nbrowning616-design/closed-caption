@@ -19,6 +19,10 @@
 
 const START = 1200, MIN = 100, MAX = 3500, PROVISIONAL_GAMES = 3;
 const K_NEW = 48, K = 24;
+// Two honors (owner, Dec 27): a fake that fooled more distinct people than the real caption did earns a small rating bonus
+// on top of the Elo result. +4 each, at most 3 counted per game (+12): a third of a settled K, so a night of beating the
+// real one never outweighs the standings, but a loser who did it still leaves with something.
+const BEAT_REAL_BONUS = 4, BEAT_REAL_CAP = 3;
 const TITLES = [
   { at: 2000, name: 'Grandmaster' },
   { at: 1800, name: 'Senior Master' },
@@ -124,7 +128,8 @@ function opening(players, snap, seed) {
 // scale (0..1): a short game moves the rating less (game.js: full amount from 8 rounds, in proportion below).
 // finish: { id: 1-based standing } (R8): the night's winner draws from `won`, the last place at a table of 4+ from `last`,
 // everyone else from their band; a player's first three games draw from `provisional` whatever happened.
-function settle(snap, scores, players, seed, favoriteId, scale, finish = {}) {
+// bonus: { id: beat-real count this game } → +BEAT_REAL_BONUS each, at most BEAT_REAL_CAP counted, inside the clamp.
+function settle(snap, scores, players, seed, favoriteId, scale, finish = {}, bonus = {}) {
   const ids = Object.keys(snap).filter(id => typeof scores[id] === 'number');
   const n = ids.length;
   const rows = {};
@@ -139,11 +144,12 @@ function settle(snap, scores, players, seed, favoriteId, scale, finish = {}) {
       sum += S - E;
     }
     const delta = n > 1 ? Math.round(k / (n - 1) * sum) : 0;
-    const after = clamp(me.r + delta);
+    const br = Number.isInteger(bonus[id]) && bonus[id] > 0 ? Math.min(BEAT_REAL_CAP, bonus[id]) : 0;
+    const after = clamp(me.r + delta + br * BEAT_REAL_BONUS);
     // Titles are shown once the first three games are played: finishing the third can bring a 'new title'
     const shownBefore = me.g >= PROVISIONAL_GAMES ? titleRank(me.r) : 0, settledAfter = me.g + 1 >= PROVISIONAL_GAMES;
     const title = settledAfter ? titleOf(after) : null;
-    rows[id] = { before: me.r, after, delta: after - me.r, provisional: provisional(me), games: me.g + 1, title, newTitle: title && titleRank(after) > shownBefore ? title : null };
+    rows[id] = { before: me.r, after, delta: after - me.r, beatReal: br, provisional: provisional(me), games: me.g + 1, title, newTitle: title && titleRank(after) > shownBefore ? title : null };
   }
   // The lines: each player's from their band (or the provisional pool), never one their phone has seen,
   // never two the same at this table. Add-ons: a new title; an upset (the winner was rated 100+ below the
@@ -174,4 +180,4 @@ function settle(snap, scores, players, seed, favoriteId, scale, finish = {}) {
   return { rows, order, keys };
 }
 
-module.exports = { START, MIN, MAX, K, K_NEW, PROVISIONAL_GAMES, TITLES, titleOf, bandOf, lineKey, validRating, validGames, cleanSeenLines, snapshot, opening, settle, MAX_SEEN };
+module.exports = { START, MIN, MAX, K, K_NEW, BEAT_REAL_BONUS, BEAT_REAL_CAP, PROVISIONAL_GAMES, TITLES, titleOf, bandOf, lineKey, validRating, validGames, cleanSeenLines, snapshot, opening, settle, MAX_SEEN };

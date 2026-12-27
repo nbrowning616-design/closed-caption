@@ -466,6 +466,9 @@ test('dealer away: after 120 s the mover sees the button; move_on makes the deal
   t.tick(E.AWAY_WAIT_MS + 1);
   assert.equal(t.g.phase, 'reveal');
   while (t.g.phase === 'reveal') t.do({ type: 'move_on', pid: sam });
+  assert.equal(t.g.phase, 'frame');            // the Frame moment waits on nobody's button: the off dealer is not waited on, the others tap or pass
+  assert.equal(t.view(sam).dealerAway, false);
+  t.frameAll();
   assert.equal(t.g.phase, 'scores');
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.phase, 'write');

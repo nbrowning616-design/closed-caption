@@ -38,9 +38,11 @@ function captions(stage) {
   if (stage >= 2) l[3].chips[2] = chip('c4', 'p_nick', { stolen: true, fromId: 'p_dana' });
   if (stage >= 3) { l[1].text = 'Nobody told him the Nobel was a banquet.'; l[0].chips.push(chip('c6', 'p_sam', { blind: false })); }
   if (stage >= 4) Object.assign(l[0], { authorId: 'p_dana', revealed: true, real: false, points: [{ pid: 'p_dana', pts: 4, why: 'writer' }] });
-  if (stage >= 5) Object.assign(l[1], { authorId: 'p_sam', revealed: true, real: false, framed: true, bravos: 3, bravoMine: true, points: [{ pid: 'p_sam', pts: 2, why: 'writer' }] });
+  if (stage >= 5) Object.assign(l[1], { authorId: 'p_sam', revealed: true, real: false, points: [{ pid: 'p_sam', pts: 2, why: 'writer' }] });
   if (stage >= 6) Object.assign(l[2], { revealed: true, real: false, points: [] });
   if (stage >= 7) Object.assign(l[3], { authorId: 'real', revealed: true, real: true, points: [{ pid: YOU, pts: 4, why: 'blind' }, { pid: 'p_nick', pts: 2, why: 'blind' }] });
+  // 8: the Frame moment — Dana's A fooled two people to the real one's two (a tie: not beaten); you framed Sam's and the table agreed
+  if (stage >= 8) { Object.assign(l[0], { fooled: 1, fooledChips: 2 }); Object.assign(l[1], { framed: true, bravos: 3, bravoMine: true, fooled: 1, fooledChips: 1 }); }
   return l;
 }
 
@@ -61,7 +63,7 @@ function view(o) {
 // shows a clock that has already run out (REVIEW3_DESIGN M3).
 // Eight beats, about eighty seconds (panel B10 a): the deal and the write · the Closed Caption and the reading · the blind
 // bets (waits for your taps; the second tap on one caption is the Double Down) · the drop and the steal · the flip and the
-// last chip · the reveal with Bravo! and Framed · the real caption and its prices · the scores.
+// last chip · the reveal · the real caption and its prices · the Frame moment · the scores. (Nine beats since Dec 27.)
 function steps() {
   const done = { p_nick: { score: 2 }, p_sam: { score: 2 }, p_dana: { score: 4 }, p_you: { score: 4 } };
   const bet = (staged) => staged.length >= 2
@@ -82,12 +84,15 @@ function steps() {
       v: view({ phase: 'stolen', captions: captions(2), myBet: { placed: true, chips: ['k4', 'k4'] }, stolen: { chipId: 'c4', fromId: 'p_dana', captionKey: 'k4' }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true, chipsLeft: 1 }, p_dana: { placed: true, chipsLeft: 1 }, p_sam: { placed: true, chipsLeft: 1 } }) }) },
     { ms: 11000, idea: 'Then the Closed Caption turns over. A chip still in hand can go on now, for less.',
       clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 1, placed: true }, p_dana: { chipsLeft: 1, placed: true }, p_sam: { chipsLeft: 1 } }) }) },
-    { ms: 11000, idea: 'Each fake pays its writer +2 a chip. Bravo! a good one. Most agree? Framed.',
+    { ms: 11000, idea: 'Each fake pays its writer +2 a chip. Fool more people than the real one did? It beat the real one.',
       v: view({ phase: 'reveal', step: 1, flipped: true, captions: captions(5) }) },
     { ms: 11000, idea: 'The real caption comes last. Chips on it: +2 blind, +5 face-down, +1 late.',
       v: view({ phase: 'reveal', step: 3, flipped: true, captions: captions(7) }) },
+    // The Frame moment (owner, Dec 27): one clear step for the frame, with the explainer on the screen itself
+    { ms: 12000, idea: 'Then: Frame one? Tap the fake that deserved to be real. A majority hangs it in the Gallery.',
+      clock: 20000, v: view({ phase: 'frame', flipped: true, captions: captions(8), frame: { done: ['p_you', 'p_nick', 'p_dana'], myVote: 'k2' }, players: players(done) }) },
     { ms: 11000, idea: 'Scores, then the deal passes left. Nobody finds it? The dealer takes four.',
-      v: view({ phase: 'scores', flipped: true, captions: captions(7), roundScores: { p_nick: 2, p_sam: 2, p_dana: 4, p_you: 4 }, players: players(done) }) },
+      v: view({ phase: 'scores', flipped: true, captions: captions(8), roundScores: { p_nick: 2, p_sam: 2, p_dana: 4, p_you: 4 }, players: players(done) }) },
   ];
 }
 

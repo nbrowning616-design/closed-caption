@@ -443,7 +443,7 @@ function rowBottom(li) {
   return r.bottom - (parseFloat(getComputedStyle(li).paddingBottom) || 0);
 }
 export function fitLists(root = ROOT) {
-  root.querySelectorAll('.caps, .round-list').forEach((ul) => {
+  root.querySelectorAll('.caps, .round-list, .frame-list').forEach((ul) => {
     const fits = ul.scrollHeight <= ul.clientHeight + 1;
     ul.classList.toggle('fits', fits);
     const cue = ul.querySelector('.more-cue');
@@ -618,7 +618,7 @@ function momentLine(g, demoOpts) {
   // C7: one sentence per beat. The framed line is in the body on the reveal and the scores; the revenge line's sentence
   // ("Nobody found it.") is the body of the real caption's step, so the strip stays quiet there. An old server's flip line
   // is never shown (B1).
-  const dup = msg && (msg.text === FD_REAL_LINE || ((g.phase === 'reveal' || g.phase === 'scores') && (/^Framed\./.test(msg.text || '') || (g.phase === 'reveal' && /^Nobody found it\./.test(msg.text || '')))));
+  const dup = msg && (msg.text === FD_REAL_LINE || ((g.phase === 'reveal' || g.phase === 'frame' || g.phase === 'scores') && (/^Framed\./.test(msg.text || '') || (g.phase === 'reveal' && /^Nobody found it\./.test(msg.text || '')))));
   if (msg && msg.text && !stale && !dup && g.phase !== 'stolen' && now() - (msg.at || g.phaseAt) < 4000) {
     return { text: msg.text, at: msg.at || g.phaseAt, error: false };
   }
@@ -645,7 +645,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     const dealerRead = g.phase === 'read' && isDealer();
     const cardShown = g.phase === 'stolen' && !!g.stolen;   // C2(b): the steal card leads the screen; the figure steps back
     // B19: Scores has no print on any phone; the keepsake carries the round's wit. B18: the dealer's Read is set for reading aloud.
-    const screen = h('main', { class: 'screen play' + (g.phase === 'scores' ? ' no-print' : '') + (dealerRead ? ' read-dealer' : '') + (cardShown ? ' stolen-card' : ''), 'data-phase': g.phase });
+    const screen = h('main', { class: 'screen play' + (g.phase === 'scores' || g.phase === 'frame' ? ' no-print' : '') + (dealerRead ? ' read-dealer' : '') + (cardShown ? ' stolen-card' : ''), 'data-phase': g.phase });
     const moment = momentLine(g, demoOpts);
     const stripMoment = moment && !(g.phase === 'write' && moment.error);
     S.stripText = stripMoment ? moment.text : null;
@@ -663,7 +663,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // C15: on Bets and Late the dealer is irrelevant — the label slot holds the round until you have placed, then the
     // waiting list ("Waiting for Sam and Dana." · "Waiting for Sam and 3 more.")
     else if (betting && bi.done && !bi.sittingOut) left = h('span', { class: 'sc', 'data-waiting': bi.others.length }, waitingShort(bi.others));   // F4: narrowWait may shorten it
-    else if (g.phase === 'write' || g.phase === 'read' || g.phase === 'scores' || betting) left = h('span', { class: 'sc' }, `Round ${g.round}`);
+    else if (g.phase === 'write' || g.phase === 'read' || g.phase === 'frame' || g.phase === 'scores' || betting) left = h('span', { class: 'sc' }, `Round ${g.round}`);
     else left = h('span', { class: 'sc' }, `${dealerName()} deals`);
     // The confirm takes the whole left slot for its 4 s; otherwise Leave sits left of the label (the label moves right of it).
     // The label stays the strip's first child when there is no Leave (the How to play writes its own title into it).
@@ -677,6 +677,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // B25: the writing clock reads m:ss throughout (0:52, never a bare 52); the betting clocks in the tray stay bare numbers
     if (g.phase === 'write' && g.timerEnd) rightParts.push(h('span', { class: 'clock num', 'data-clock': g.timerEnd, 'data-fmt': 'mss' }, ''));
     else if (g.phase === 'write') rightParts.push(h('span', { class: 'clock off sc' }, g.timerPaused ? 'Paused' : 'No timer'));
+    else if (g.phase === 'frame' && g.clockEnd) rightParts.push(h('span', { class: 'clock num', 'data-clock': g.clockEnd }, ''));   // the Frame moment's 20 s
     else if (g.cartoon && ((g.captions || []).length >= 5 || demoOpts || dealerSteal) && g.phase !== 'reveal' && g.phase !== 'scores') {
       // C3: when the figure gives way to a full list, the print is one tap away (fitPlay unhides this); B6: the dealer's
       // steal list too, whenever it would scroll
@@ -700,7 +701,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     fig.appendChild(box);
     screen.appendChild(fig);   // on Scores it stays empty and hidden (`.no-print`); the How to play borrows it by selector
     let print = null;
-    if (g.cartoon && g.phase !== 'scores') {
+    if (g.cartoon && g.phase !== 'scores' && g.phase !== 'frame') {
       if (oldPrint && Number(oldPrint.dataset.cartoon) === g.cartoon.id) {
         print = oldPrint; adoptPrint(box, oldPrint);
         if (g.phase !== 'write') freezeCartoon(oldPrint);
@@ -721,7 +722,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
       if (real) act.appendChild(h('p', { class: 'keepsake' }, h('span', { class: 'sc' }, 'The real caption'), real.text,
         h('span', { class: 'by sc' }, foundSentences(real).map((t) => t.replace(/\.$/, '')).join(' · '))));
     }
-    const parts = ({ write: Write, read: Read, bets: Bets, drop: Drop, steal: Steal, stolen: Stolen, flip: Flip, late: Late, reveal: Reveal, scores: Scores }[g.phase] || Unknown)(g, moment);
+    const parts = ({ write: Write, read: Read, bets: Bets, drop: Drop, steal: Steal, stolen: Stolen, flip: Flip, late: Late, reveal: Reveal, frame: Frame, scores: Scores }[g.phase] || Unknown)(g, moment);
     for (const p of parts) if (p) act.appendChild(p);
     // F1: under the steal card the figure lives in the column, between the card and the dealer's Flip; fitPlay shows it when
     // the card leaves ≥ 170 px (fitCardPrint), hidden otherwise (360×640 with a long card)
@@ -1078,22 +1079,59 @@ function CaptionRow(g, c, opts) {
   li.appendChild(row);
   return li;
 }
-// The Bravo! control: the text control on Scores; on the reveal a hairline secondary button (C20), pressed in accent with
-// the count ("Bravo! · 2")
-function Bravo(c, big) {
-  const tap = () => once('bravo:' + c.key, () => {
-    const on = !c.bravoMine;
-    c.bravoMine = on; c.bravos = Math.max(0, (c.bravos || 0) + (on ? 1 : -1));
-    send({ type: 'bravo', key: c.key, on });
+// ---- The Frame moment (owner, Dec 27: "not sure anyone really understands the Bravo") ----
+// One clear moment after the real caption, before the Scores, on every phone (the dealer's too): "Frame one?", the round's
+// fakes as tappable rows (not your own), one tap = your frame vote ("Frame it" sends the wire's `bravo {key, on:true}`; a new
+// tap moves it), None at the foot (`frame_none`). A majority of the other players frames it on the spot: the full-width line
+// on every phone, "Your caption is framed." on the writer's. The engine ends the step when everyone has tapped or passed,
+// or at 20 s.
+function Frame(g) {
+  const m = me();
+  const fr = g.frame || { done: [], myVote: null };
+  const sitting = !!(m && m.sittingOut);
+  const fakes = (g.captions || []).filter((c) => !c.real && c.text);
+  const mineVote = fr.myVote || null;
+  const framedNow = fakes.filter((c) => c.framed);
+  const myFramed = framedNow.find((c) => c.mine || c.authorId === S.you);
+  const done = sitting || (fr.done || []).includes(S.you);
+  const vote = (c) => once('frame:' + c.key, () => {
+    for (const x of fakes) { if (x.bravoMine) { x.bravoMine = false; x.bravos = Math.max(0, (x.bravos || 0) - 1); } }
+    c.bravoMine = true; c.bravos = (c.bravos || 0) + 1;
+    g.frame = Object.assign({}, fr, { myVote: c.key, done: [...new Set([...(fr.done || []), S.you])] });
+    send({ type: 'bravo', key: c.key, on: true });
     refresh();
   });
-  const label = `Bravo for ${c.letter ? 'caption ' + c.letter : 'the Closed Caption'}`;
-  if (big) {
-    return h('button', { class: 'btn btn-secondary bravo-btn', 'aria-pressed': String(!!c.bravoMine), 'aria-label': label, onclick: tap },
-      h('span', { class: 'w' }, 'Bravo!'), c.bravos > 0 ? h('span', { class: 'n num' }, `\u2009·\u2009${c.bravos}`) : null);
-  }
-  return h('button', { class: 'bravo', 'aria-pressed': String(!!c.bravoMine), 'aria-label': label, onclick: tap },
-    h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos > 0 ? c.bravos : ''));
+  const none = () => once('frame:none', () => {
+    for (const x of fakes) { if (x.bravoMine) { x.bravoMine = false; x.bravos = Math.max(0, (x.bravos || 0) - 1); } }
+    g.frame = Object.assign({}, fr, { myVote: null, done: [...new Set([...(fr.done || []), S.you])] });
+    send({ type: 'frame_none' });
+    refresh();
+  });
+  const head = h('div', { class: 'frame-head' },
+    h('p', { class: 'headline' }, 'Frame one?'),
+    framedNow.length
+      ? h('p', { class: 'framed-now' + (myFramed ? ' ink' : '') }, myFramed ? 'Your caption is framed.' : 'Framed. It hangs in the Gallery.')
+      : h('p', { class: 'sub' }, sitting ? 'You deal in from the next round.' : 'If a fake beat the real caption, frame it. A majority hangs it in the Gallery.'));
+  const list = h('ul', { class: 'frame-list' + (fakes.length >= 6 ? ' many' : ''), 'aria-label': 'This round’s fakes' }, fakes.map((c) => {
+    const own = c.mine || c.authorId === S.you;
+    const picked = !own && mineVote === c.key;
+    const tappable = !own && !sitting;
+    const votes = c.bravos > 0 ? c.bravos : 0;
+    return h('li', { class: (own ? 'own ' : '') + (picked ? 'picked ' : '') + (c.framed ? 'framed' : '') },
+      h(tappable ? 'button' : 'div', { class: 'frame-tap', 'aria-pressed': tappable ? String(picked) : null, 'aria-label': tappable ? `Frame ${c.letter ? 'caption ' + c.letter : 'this one'}` : null, onclick: tappable ? () => vote(c) : null },
+        h('span', { class: 'cap-text' }, c.text),
+        h('span', { class: 'by sc' },
+          h('span', { class: 'by-text' }, own ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`,
+            c.beatReal ? h('span', { class: 'beat-line' }, ' ·\u00a0Beat the real one.') : null,
+            c.framed ? h('span', { class: 'framed-line' }, ' ·\u00a0Framed.') : null),
+          h('span', { class: 'pick num' }, picked ? 'Your frame' : '', votes ? h('span', { class: 'n' }, picked ? ` · ${votes}` : String(votes)) : null))));
+  }));
+  list.appendChild(h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
+  const others = g.players.filter((p) => !(fr.done || []).includes(p.id) && p.connected && !p.gone && !p.sittingOut && p.id !== S.you).map(shownName);
+  const foot = sitting ? waitLine(waitingFor(others))
+    : done ? h('div', { class: 'frame-foot' }, waitLine(others.length ? waitingFor(others) : 'Waiting.'), mineVote ? Secondary('None', none) : null)
+    : h('div', { class: 'frame-foot' }, Secondary('None', none));
+  return [head, list, foot];
 }
 
 // ---- Read ----
@@ -1438,10 +1476,14 @@ export function RevealBlock(g, c, opts = {}) {
   };
   block.appendChild(h('div', { class: 'pts num' }, (c.points || []).map((p) => { const w = whyOf(p);
     return h('span', null, h('b', null, (p.pts > 0 ? '+' : '') + p.pts), ' ', p.pid === S.you ? 'you' : nameOf(p.pid), w ? `, ${w}` : ''); })));
-  block.appendChild(h('div', { class: 'framed' }, c.framed ? h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.') : null));
+  // Two honors (owner, Dec 27): BEAT THE REAL ONE (ink, automatic: more of the table than the real caption) above the framed
+  // line (accent, the Bravo majority); both in the one reserved slot, each its own line
+  block.appendChild(h('div', { class: 'framed' },
+    c.beatReal ? h('span', { class: 'beat-line' }, 'Beat the real one.') : null,
+    c.framed ? h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.') : null));
   // C20: the wait line sits above the Bravo! button on the other phones; the dealer's Next follows the block
   if (opts.wait) block.appendChild(h('div', { class: 'wait' }, opts.wait));
-  block.appendChild(h('div', { class: 'foot' }, (!c.mine && !c.real && c.authorId !== S.you) ? Bravo(c, true) : null));
+  // (the Bravo! foot left the reveal, owner Dec 27: one Frame moment after the real caption instead)
   return block;
 }
 // M1: the one thing the slots cannot reserve is wrapping (a three-line caption, a chips line or a points line that wraps on a
@@ -1458,7 +1500,7 @@ function revealHeight(screen, g) {
   for (const c of g.captions) {
     const chips = c.chips || [];
     const points = c.revealed ? c.points : [...chips.map((ch) => ({ pid: ch.ownerId, pts: 2, why: ch.blind ? 'blind' : 'late' })), { pid: c.authorId || S.you, pts: 1, why: 'writer' }];
-    const stand = Object.assign({}, c, { revealed: true, text: c.text || '', authorId: c.authorId || S.you, real: !!c.real, points, framed: true });
+    const stand = Object.assign({}, c, { revealed: true, text: c.text || '', authorId: c.authorId || S.you, real: !!c.real, points, framed: true, beatReal: !c.real });   // both honors stood in, so the slot's two lines are reserved
     const b = RevealBlock(g, stand, isDealer() ? {} : { wait: waitLine(`${dealerName()} is revealing.`) }); probe.appendChild(b);
     max = Math.max(max, b.getBoundingClientRect().height); b.remove();
   }
@@ -1470,7 +1512,7 @@ function Reveal(g) {
   const c = shownCaption(g);
   if (!c) return [Line('')];
   const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-  if (isDealer()) return [RevealBlock(g, c), StepBtn(g, last ? 'Scores' : 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` })))];
+  if (isDealer()) return [RevealBlock(g, c), StepBtn(g, 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` })))];   // the last Next opens the Frame moment (Dec 27), so no "Scores" label
   return [RevealBlock(g, c, { wait: waitLine(`${dealerName()} is revealing.`) })];
 }
 
@@ -1504,8 +1546,8 @@ function Scores(g) {
         h('span', { class: 'by sc' }, h('span', { class: 'by-text' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, n > 0 ? fooledText(n) : '',
           // the stolen chip that paid this writer, named in ink (owner, Dec 26: the steal is a moment)
           ...(c.chips || []).filter((ch) => ch.stolen && ch.fromId).slice(0, 1).map((ch) => h('span', { class: 'stolen-from' }, ` · stolen from ${ch.fromId === S.you ? 'you' : nameOf(ch.fromId)}`)),
-          c.framed ? h('span', { class: 'framed-line' }, ' Framed.') : null),
-          own ? (c.bravos > 0 ? h('span', { class: 'bravo plain', 'aria-hidden': 'true' }, h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos)) : null) : Bravo(c)))); }),
+          c.beatReal ? h('span', { class: 'beat-line' }, ' ·\u00a0Beat the real one.') : null,   // two honors: automatic, in ink
+          c.framed ? h('span', { class: 'framed-line' }, ' ·\u00a0Framed.') : null)))); }),   // no frame control here (owner, Dec 27): the Frame moment came before
     h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }))) : null;
   const last = lastRound(g);
   const nd = nextDealerId(g);
@@ -1621,7 +1663,8 @@ function Ending(oldPrint) {
       const you = pid === S.you;   // D10: the reader's own row is marked, as on the scores
       const fooledN = st ? (typeof st.fooledPeople === 'number' ? st.fooledPeople : st.fooled) : 0;   // C32: people, not chips
       // F5: the per-player count is people summed over rounds, so it reads as events — "fooled 9 times", never "9 fooled" at a four-seat table
-      const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${fooledTimes(fooledN)}` : '';
+      const beat = st && st.beatReal > 0 ? ` · beat the real one ${timesWord(st.beatReal)}` : '';   // two honors: omitted at 0
+      const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${fooledTimes(fooledN)}${beat}` : '';
       return h('li', { class: you ? 'you' : '' },
         h('div', { class: 'row' },
           h('span', { class: 'name' }, h('span', { class: 'chipcell' }, Chip(pid)), nameOf(pid)),
@@ -1714,7 +1757,8 @@ function bestFake(e, pid) {
   const s = (e.standings || []).find((x) => x.pid === pid);
   return s && s.best && s.best.fooled > 0 ? s.best : null;
 }
-const fooledTimes = (n) => (n === 0 ? 'fooled nobody' : n === 1 ? 'fooled once' : n === 2 ? 'fooled twice' : `fooled ${n} times`);   // F5
+const timesWord = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const fooledTimes = (n) => (n === 0 ? 'fooled nobody' : `fooled ${timesWord(n)}`);   // F5
 const numWord = (n) => ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
 function FramedCard(f, label, size, opts = {}) {
   const best = opts.kind === 'best';   // C29: the ink frame, the ink label; the accent is for a frame

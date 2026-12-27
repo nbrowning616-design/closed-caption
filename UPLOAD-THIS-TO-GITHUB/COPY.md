@@ -1,6 +1,6 @@
 # Closed Caption — copy
 
-All strings for the client and server. Voice: short declaratives, names not roles, American spelling, no exclamation marks except the Bravo! control, no emoji. The word is "face-down" / "the Closed Caption", never envelope or sealed.
+All strings for the client and server. Voice: short declaratives, names not roles, American spelling, no exclamation marks, no emoji (the Bravo! control is gone since Dec 27: the word is "Frame it"). The word is "face-down" / "the Closed Caption", never envelope or sealed.
 
 ---
 
@@ -31,9 +31,10 @@ Scores: Dana +4 (writer, two chips on A), Sam +2 (writer, Nick's chip on the Clo
 | 3 | Blind bets | Two chips. Tap the caption you think is real. → (after one tap) One more. Same caption: a Double Down. The Closed Caption: a Blind one. → (after two) Place when ready. Bets stay secret until the clock ends. | Waits for your taps (your own is not tappable); a ghost ring per tap; the lesson line carries the words (the demo strip has no instruction row); moves on 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
 | 4 | The drop and the steal | Chips down. The dealer takes one: Nick takes Dana’s. If C is real, it pays Nick. | The steal card leads the screen (C2 b) and holds for the beat (C3): "Nick took Dana’s chip off C.", the caption, the dry line. |
 | 5 | The flip and the last chip | Then the Closed Caption turns over. A chip still in hand can go on now, for less. | Sam's fake face-up; the late clock (20 s); your hand is empty. |
-| 6 | The reveal, Bravo, Framed | Each fake pays its writer +2 a chip. Bravo! a good one. Most agree? Framed. | 2 of 4: the Closed Caption, "Sam wrote it. The Closed Caption.", Nick's chip, +2 Sam, Framed, Bravo! pressed. |
+| 6 | The reveal | Each fake pays its writer +2 a chip. Fool more people than the real one did? It beat the real one. | 2 of 4: the Closed Caption, "Sam wrote it. The Closed Caption.", Nick's chip, +2 Sam. |
 | 7 | The real caption | The real caption comes last. Chips on it: +2 blind, +5 face-down, +1 late. | 4 of 4: THE REAL CAPTION, ink frame, +4 you, +2 Nick. |
-| 8 | Scores | Scores, then the deal passes left. Nobody finds it? The dealer takes four. | The standings, the real caption as keepsake, This round with "You wrote it". |
+| 8 | The Frame moment (Dec 27) | Then: Frame one? Tap the fake that deserved to be real. A majority hangs it in the Gallery. | "Frame one?", the explainer, the four fakes as rows (yours muted), your frame on Sam's (YOUR FRAME · 3), Sam's row FRAMED., the 20 s clock in the strip. |
+| 9 | Scores | Scores, then the deal passes left. Nobody finds it? The dealer takes four. | The standings, the real caption as keepsake, This round with "You wrote it" and "Framed.". |
 
 Then: "That's it. Three to eight phones. The deal passes left after each round. Most points wins." · Host a game · Back.
 
@@ -120,7 +121,8 @@ step 1); tapping the left third goes back, the rest goes on; the demo also plays
 | Reveal | real, who found it (C11) | Found by Dana and Lee. / You found it. / Found by you and Lee. / Nobody found it. Nick takes four. (on the dealer's own phone: Nobody found it. You take four. — F6; the Scores keepsake by-line mirrors it) — then Sam’s chip, taken by Nick. (Your chip, taken by Nick.) |
 | Reveal | chips on a fake | Dana, Dana |
 | Reveal | points | +4 · a stolen chip on the real one: +2 Nick, Sam’s chip |
-| Reveal | bravo control (C20) | Bravo! — a hairline secondary button; pressed: Bravo! · 2 in accent |
+| Reveal | beat the real one (Dec 27) | BEAT THE REAL ONE. — small caps, ink, its own line above the framed line; automatic: the fake drew chips from more distinct players than the real caption did (strictly more; ties do not count) |
+| Reveal | frame control | none since Dec 27 — the Frame moment follows the real caption |
 | Reveal | framed line | Framed. It hangs in the Gallery. (a framed fake with no chips shows this line alone, never “Nobody fell for it.”, B35 f) |
 | Reveal | the real one, when it was face-down (B1) | The real caption. The Closed Caption. |
 | Reveal | others | Waiting for Nick. |
@@ -130,6 +132,14 @@ step 1); tapping the left third goes back, the rest goes on; the demo also plays
 | Scores | dealer button | Next round |
 | Scores | others | Waiting for Nick. |
 | Scores | fooled count (B9 a, C32) | Lee wrote it · fooled 3 (people, small caps; omitted at zero; an old server without the count: · 3 chips) |
+| Scores | beat the real one (Dec 27) | Lee wrote it · fooled 3 · Beat the real one. (ink) Framed. (accent) — no frame control on the Scores |
+| Frame moment | headline / subline | Frame one? / If a fake beat the real caption, frame it. A majority hangs it in the Gallery. (sitting out: You deal in from the next round.) |
+| Frame moment | row by-line | Sam wrote it · Beat the real one. · Framed. (your own: You wrote it, muted, not a button) |
+| Frame moment | your pick (right of the by-line) | Your frame · 2 (the count alone on the other rows: 2) |
+| Frame moment | framed on the spot | Framed. It hangs in the Gallery. (accent, under the headline, every phone) / the writer's phone, in ink: Your caption is framed. |
+| Frame moment | foot | None (secondary) · after your tap: Waiting for Sam and Dana. · the strip's right slot carries the 20 s clock |
+| Frame moment | refusals (server) | Nothing to frame now. · You are in from the next round. · Not your own. · Nothing to applaud yet. (the real caption, an unrevealed one) |
+| Verdicts | tally (Dec 27) | 22 points · fooled 9 times · beat the real one twice (once / 3 times; omitted at zero) |
 | Scores | stolen chip on a fake (Dec 26) | Lee wrote it · fooled 3 · stolen from Sam (the last part in ink) |
 | Scores | keepsake (Dec 26, C11 b) | THE REAL CAPTION (ink, 15 px) over the caption at 22 px, a hairline above and below; by-line FOUND BY DANA AND LEE · SAM’S CHIP, TAKEN BY NICK / NOBODY FOUND IT · NICK TAKES FOUR |
 | Scores | who deals next (C28 a) | Sam deals next. (on Sam's phone, in ink: You deal next.) |
@@ -153,7 +163,7 @@ step 1); tapping the left third goes back, the rest goes on; the demo also plays
 | Ending 4 | one Share (C30) | Share, on the card's by-line: the PNG with the night's four lines as its text — Closed Caption · December 26 / Nick 24 · Lee 22 · Sam 16 · Dana 8 / Caption of the Night: “…” — Dana / https://closed-caption.onrender.com/ (`share.js shareFramed(entry, { text })`; fakes only) |
 | Ending 4 | nothing framed (C29 a) | NICK TOOK IT. (small caps, ink) over the winner's best fake in an ink frame — the print, the caption, Nick · fooled four · Share (`share.js shareBest`; never "Framed") |
 | Gallery | heading | The Gallery |
-| Gallery | empty | Nothing framed yet. Beat the real caption and it hangs here. |
+| Gallery | empty | Nothing framed yet. Frame a fake and it hangs here. |
 | Gallery | caption credit | Dana · December 26 · with Nick, Sam and Lee (from `entry.table` + `entry.at`; older entries without a table: Dana · December 2026) — `share.js creditLine(entry)` |
 | Gallery | share | Share |
 | Gallery | copied (no share sheet, no download) | Link copied. |

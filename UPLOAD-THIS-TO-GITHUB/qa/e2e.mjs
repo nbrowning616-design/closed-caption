@@ -37,7 +37,7 @@ const LIVING_CARD = 143, PLAIN_CARD = 120;          // a card with layer data in
 const CARDS = JSON.parse(fs.readFileSync(path.join(root, 'cards.json'), 'utf8'));
 const realCaptionOf = (id) => { const c = (Array.isArray(CARDS) ? CARDS : CARDS.cards || []).find((x) => x.id === id); return c && (c.correct || c.real || c.caption); };
 const DEALER_AWAY_MS = 8000;                          // shortened for the test (default 120 s)
-const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'reveal', 'scores']);
+const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'reveal', 'frame', 'scores']);
 const COLORS = ['#7A1E1E', '#1F3A5F', '#3F5A36', '#9A6B1E', '#5A2E5A', '#3B4A54', '#A24A1F', '#1F5F5A'];
 const rgb = (hex) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
 
@@ -249,6 +249,56 @@ async function flipFromStolen(p) {
   await p.tapText('Flip the Closed Caption', { timeout: 8000 });
   await all((q) => q.until((g) => g.phase !== 'stolen', 'the flip follows the steal'));
 }
+// The Frame moment (owner, Dec 27): after the real caption's step every phone is asked "Frame one?". `target` = the fake two
+// of the others frame (a majority of three → framed on the spot), or null: everyone taps None. Ends at `scores`.
+async function frameMoment(target, label, opts = {}) {
+  await all((p) => p.until((g) => g.phase === 'frame', `${label}: the Frame moment`));
+  await settle(350);
+  for (const p of phones) {
+    assert((await p.text('.frame-head .headline')).trim() === 'Frame one?', `${p.name}: ${label} the headline reads "Frame one?"`);
+    assert(!(await p.page.locator('.figure .print').count()) || !(await p.page.locator('.figure .print').first().isVisible()), `${p.name}: ${label} no print on the Frame moment`);
+    const own = p.captions().filter((c) => !c.real && c.text && (c.mine || c.authorId === p.pid));
+    const rows = await p.page.locator('.frame-list li:not(.more-cue)').count();
+    const buttons = await p.page.locator('.frame-list button.frame-tap').count();
+    const fakesN = p.captions().filter((c) => !c.real && c.text).length;
+    assert(rows === fakesN && buttons === fakesN - own.length, `${p.name}: ${label} every fake is a row (${rows}/${fakesN}), every one but your own a button (${buttons})`);
+    // BEAT THE REAL ONE on exactly the rows the view marks, in ink
+    for (const c of p.captions().filter((x) => !x.real && x.text)) {
+      const row = p.page.locator('.frame-list li').filter({ hasText: c.text });
+      const beat = await row.locator('.beat-line').count();
+      assert((beat > 0) === !!c.beatReal, `${p.name}: ${label} "Beat the real one." on "${c.text.slice(0, 30)}" iff beatReal (${c.beatReal})`);
+      if (beat) assert((await row.locator('.beat-line').evaluate((e) => getComputedStyle(e).color)) === 'rgb(20, 20, 20)', `${p.name}: the beat-real line is ink`);
+    }
+  }
+  if (opts.shotBefore) await shot(opts.shotBefore, phones);
+  if (target) {
+    const voters = phones.filter((p) => p.pid !== target.authorId).slice(0, 2);
+    for (const p of voters) {
+      await p.page.locator('.frame-list li').filter({ hasText: target.text }).locator('button.frame-tap').click();
+      await p.until((g) => g.frame && g.frame.myVote === target.key && g.frame.done.includes(p.pid), `${p.name}: the frame vote is in`);
+      const pressed = await p.page.locator('.frame-list li').filter({ hasText: target.text }).locator('.frame-tap').getAttribute('aria-pressed');
+      assert(pressed === 'true' && /Your frame/.test(await p.text('.frame-list li.picked .pick')), `${p.name}: the picked row reads "Your frame"`);
+    }
+    await all((p) => p.until((g) => g.captions.find((c) => c.key === target.key).framed, `${label}: framed on the spot`));
+    await settle(250);
+    const writer = phones.find((p) => p.pid === target.authorId);
+    for (const p of phones) {
+      const line = (await p.text('.frame-head .framed-now')).trim();
+      assert(line === (p === writer ? 'Your caption is framed.' : 'Framed. It hangs in the Gallery.'), `${p.name}: ${label} the framed line ("${line}")`);
+      assert((await p.page.locator('.frame-list li.framed .framed-line').count()) === 1, `${p.name}: the row carries "Framed."`);
+    }
+    if (opts.shot) await shot(opts.shot, phones);
+    // the waiting line names who has not tapped
+    const left = phones.filter((p) => !voters.includes(p) && !(p.g.frame && p.g.frame.done.includes(p.pid)));
+    if (left.length) assert(new RegExp(`^Waiting for ${left.map((p) => p.name[0].toUpperCase() + p.name.slice(1)).join(' and ')}\.$`).test((await voters[0].text('.frame-foot .line')).trim()), `the waiting line names ${left.map((p) => p.name).join(' and ')} ("${(await voters[0].text('.frame-foot .line')).trim()}")`);
+  }
+  for (const p of phones) {
+    if (p.g.phase !== 'frame' || (p.g.frame && p.g.frame.done.includes(p.pid))) continue;
+    const none = p.page.locator('.frame-foot button:has-text("None")');
+    if (await none.count()) { await none.click(); await p.until((g) => g.phase !== 'frame' || (g.frame && g.frame.done.includes(p.pid)), `${p.name}: None is in`); }
+  }
+  await all((p) => p.until((g) => g.phase === 'scores', `${label}: scores`));
+}
 // B3: the reveal walks the fakes by chips on them, fewest first, the real caption last
 function checkRevealOrder(order, caps, label) {
   const chipsOn = (k) => (caps.find((c) => c.key === k).chips || []).length;
@@ -381,10 +431,14 @@ async function playEight() {
     order8.push(g.captions[g.step].key);
     await settle(250);
     if (guard === 0 || g.captions[g.step].real) await shot(`reveal8_${guard}`, [host, phones[5]]);
-    const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-    await host.tapText(last ? 'Scores' : 'Next');
+    await host.tapText('Next');
     await all((p) => p.until((gg) => gg.phase !== 'reveal' || gg.step !== g.step, 'reveal advances'));
   }
+  await all((p) => p.until((g) => g.phase === 'frame', 'the Frame moment (eight players)'));
+  await settle(300);
+  await shot('frame8', [host, phones[5]]);
+  assert((await host.page.locator('.frame-list li:not(.more-cue)').count()) === 8, 'the Frame moment lists eight fakes');
+  for (const p of phones) { await p.page.locator('.frame-foot button:has-text("None")').click(); }
   await all((p) => p.until((g) => g.phase === 'scores', 'scores'));
   checkRevealOrder(order8, host.g.captions, 'eight players');
   await settle(400);
@@ -843,7 +897,7 @@ try {
   await all((p) => p.until((g) => g.phase === 'reveal', 'reveal'));
 
   /* ── Reveal, with a frame ── */
-  let framedKey = null, framedAuthor = null;
+  let framedKey = null, framedAuthor = null, beatRealSeen = false;
   const revealBoxes = [];   // REVIEW5_DESIGN M1: the print's box on every reveal step, every phone
   const order1 = [];
   assert(await sam.textHas('Nick is revealing.'), 'D2: the others read "Nick is revealing."');
@@ -898,11 +952,14 @@ try {
         if (mine.length) assert(own.youFellForIt === true && who.includes(mine.length >= 2 ? 'You fell for it twice.' : mine.every((ch) => !ch.blind) ? 'You fell for it late.' : 'You fell for it.'), `${p.name}: C19 "You fell for it." ("${who}", ${mine.length} chips, youFellForIt ${own.youFellForIt})`);
         else assert(!who.includes('fell for it') && own.youFellForIt !== true, `${p.name}: C19 nothing when nothing of yours is there ("${who}")`);
       }
-      // C20: Bravo! is a hairline secondary button on the other phones, 48 px, under the wait line
+      // Dec 27: no frame control on the reveal any more (the Frame moment follows the real caption); BEAT THE REAL ONE in ink
+      // on exactly the fakes the view marks (more distinct placers than the real caption)
       const other = phones.find((p) => p.pid !== c.authorId && p !== nick);
-      const bb = await other.page.evaluate(() => { const b = document.querySelector('.reveal .bravo-btn'); if (!b) return null; const w = document.querySelector('.reveal .wait .line'); const r = b.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), shadow: getComputedStyle(b).boxShadow, below: w ? w.getBoundingClientRect().bottom <= r.top + 1 : null, text: b.textContent.trim() }; });
-      assert(bb && bb.h >= 48 && bb.w <= 14 * 17 + 2 && /inset/.test(bb.shadow) && bb.below === true && /^Bravo!/.test(bb.text), `C20: Bravo! as a secondary button under the wait line (${JSON.stringify(bb)})`);
+      assert(!(await other.page.locator('.reveal .bravo-btn, .reveal .bravo').count()), 'no frame control on a reveal step');
       assert(!(await nick.page.locator('.reveal .wait').count()) || !(await nick.text('.reveal .wait')).trim(), 'C20: the dealer has no wait line');
+      const beat = await other.page.locator('.reveal .framed .beat-line').count();
+      assert((beat > 0) === !!c.beatReal, `the reveal marks "Beat the real one." iff the view says so (${c.beatReal}, ${beat})`);
+      if (beat) { assert((await other.page.locator('.reveal .beat-line').evaluate((e) => getComputedStyle(e).color)) === 'rgb(20, 20, 20)' && /^Beat the real one\.$/.test((await other.text('.reveal .beat-line')).trim()), 'the beat-real line is ink and reads "Beat the real one."'); beatRealSeen = true; await shot('reveal_beat', phones); }
     }
     await shot(`reveal_${guard}`, phones);
     for (const p of phones) revealBoxes.push({ who: p.name, step: guard, box: await p.page.evaluate(() => { const r = document.querySelector('.figure .print').getBoundingClientRect(); return [r.top, r.left, r.width, r.height].map(Math.round); }) });
@@ -910,27 +967,20 @@ try {
       const pts = await nick.text('.reveal .pts');
       assert(/, (blind|late|writer|revenge|[^,]+ chip)/.test(pts) && !/returned/.test(pts), `points are labelled by reason on the reveal, never "returned" (C1) ("${pts}")`);
     }
-    if (!c.real && !framedKey) {
-      // two of the three others give it a Bravo: a majority → framed
-      const others = phones.filter((p) => p.pid !== c.authorId).slice(0, 2);
-      for (const p of others) await p.tap('.reveal .bravo-btn');
-      await all((p) => p.until((gg) => gg.captions[gg.step] && gg.captions[gg.step].framed, 'framed'));
-      framedKey = c.key; framedAuthor = c.authorId;
-      {
-        const pressed = await others[0].page.locator('.reveal .bravo-btn').evaluate((b) => ({ pressed: b.getAttribute('aria-pressed'), color: getComputedStyle(b).color, text: b.textContent.replace(/\s+/g, ' ').trim() }));
-        assert(pressed.pressed === 'true' && pressed.color === 'rgb(168, 50, 31)' && /Bravo! · \d/.test(pressed.text), `C20: pressed Bravo! reads "Bravo! · 2" in accent (${JSON.stringify(pressed)})`);
-      }
-      for (const p of phones) assert(await p.textHas('Framed.'), `${p.name}: "Framed." appears`);
-      if (!(c.chips || []).length) assert(!(await nick.textHas('Nobody fell for it.', 200)), 'B35(f): a framed fake with no chips keeps the framed line alone');
-      await shot('reveal_framed', phones);
-    }
-    const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-    await nick.tapText(last ? 'Scores' : 'Next');
+    await nick.tapText('Next');
     await all((p) => p.until((gg) => gg.phase !== 'reveal' || gg.step !== g.step, 'reveal advances'));
     tStep = Date.now();
   }
-  await all((p) => p.until((g) => g.phase === 'scores', 'scores'));
+  // The Frame moment: the first fake in the round's order (the beat-real one when there is one) is framed by two of the others
+  {
+    const caps = nick.g.captions.filter((c) => !c.real && c.text);
+    const target = caps.find((c) => c.beatReal) || caps[0];
+    await frameMoment(target, 'round 1', { shotBefore: 'frame', shot: 'frame_framed' });
+    framedKey = target.key; framedAuthor = target.authorId;
+    for (const p of phones) assert(await p.textHas('Framed.'), `${p.name}: "Framed." appears on the Scores`);
+  }
   must(!!framedKey, 'a caption was framed in round 1');
+  log(`beat the real one in round 1: ${beatRealSeen ? 'yes (asserted at the reveal and on the Frame moment)' : 'no — the fixture reveal_beat / frame_picked covers it'}`);
   checkRevealOrder(order1, nick.g.captions, 'round 1');
   {
     const drift = phones.map((p) => { const b = revealBoxes.filter((x) => x.who === p.name).map((x) => x.box); return { who: p.name, n: b.length, d: Math.max(...b.map((x) => Math.max(...x.map((v, i) => Math.abs(v - b[0][i]))))) }; });
@@ -964,8 +1014,12 @@ try {
     assert(counts.every((n, i) => i === 0 || counts[i - 1] >= n) && counts[0] > 0, `B9: This round runs by fooled, most first (${JSON.stringify(fooled)})`);
     // C32: the count is people — never more than the other players at the table, and the view's `fooled` ≤ `fooledChips`
     assert(counts.every((n) => n <= 3) && nick.g.captions.every((c) => c.real || (c.fooled <= (c.fooledChips != null ? c.fooledChips : 99))), `C32: fooled counts people (${JSON.stringify(counts)})`);
-    const bravoOnLine = await nick.page.evaluate(() => [...document.querySelectorAll('.round-list li')].every((li) => { const b = li.querySelector('.bravo'); const by = li.querySelector('.by'); if (!b) return true; const rb = b.getBoundingClientRect(), ry = by.getBoundingClientRect(); return rb.right >= ry.right - 2 && Math.abs((rb.top + rb.bottom) / 2 - (ry.top + ry.bottom) / 2) < 14; }));
-    assert(bravoOnLine, 'B20: Bravo! sits on the by-line, right-aligned');
+    assert(!(await nick.page.locator('.round-list .bravo, .round-list button').count()), 'Dec 27: no frame control on the Scores (the Frame moment came before)');
+    // the Scores by-line carries "Beat the real one." in ink on exactly the rows the view marks
+    for (const c of nick.g.captions.filter((x) => !x.real && x.text)) {
+      const row = nick.page.locator('.round-list li').filter({ hasText: c.text });
+      assert(((await row.locator('.beat-line').count()) > 0) === !!c.beatReal, `Scores: "Beat the real one." on "${c.text.slice(0, 30)}" iff beatReal (${c.beatReal})`);
+    }
   }
   // M1 (REVIEW3_DESIGN): with every fake's text on screen the cue says nothing — at four players the list must not scroll
   for (const p of [nick, dana]) {
@@ -1071,20 +1125,13 @@ try {
   assert(lateChips.length === 2 && lateChips.every((ch) => !ch.blind), 'both of Lee’s chips are late');
   for (let guard = 0; guard < 10 && sam.g.phase === 'reveal'; guard++) {
     const g = sam.g;
-    const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-    await sam.tapText(last ? 'Scores' : 'Next');
+    await sam.tapText('Next');
     await all((p) => p.until((gg) => gg.phase !== 'reveal' || gg.step !== g.step, 'reveal advances'));
   }
-  await all((p) => p.until((g) => g.phase === 'scores', 'scores 2'));
-  // Framing from the scores screen (R1): two others Bravo a fake by a third writer
+  // The Frame moment, round 2: a fake by a different writer than round 1's is framed (the dealer's phone votes too)
   const fake2 = nick.g.captions.find((c) => !c.real && c.text && !c.framed && c.authorId !== framedAuthor);
-  must(!!fake2, 'a fake to frame from the scores screen');
-  const bravoers = phones.filter((p) => p.pid !== fake2.authorId).slice(0, 2);
-  for (const p of bravoers) {
-    const row = p.page.locator('.round-list li').filter({ hasText: fake2.text });   // B9: the list runs by fooled, not list order
-    await row.locator('button.bravo').click();
-  }
-  await all((p) => p.until((g) => g.captions.find((c) => c.key === fake2.key).framed, 'framed from the scores screen'));
+  must(!!fake2, 'a fake to frame in round 2');
+  await frameMoment(fake2, 'round 2');
   assert(await dana.textHas('Framed.'), 'the framed line appears on the scores list on every phone');
   const framedAuthor2 = fake2.authorId;
   await settle(300);
@@ -1128,10 +1175,10 @@ try {
       const okText = await sam.textHas('<b>spoken</b>'), nB = await sam.page.locator('.reveal .big b').count();   // (.pts uses <b> for the numbers)
       assert(okText && nB === 0, `a caption with markup is shown as text on the reveal (text ${okText}, b elements ${nB}: ${(await sam.text('.reveal')).slice(0, 120)})`);
     }
-    const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-    await dana.tapText(last ? 'Scores' : 'Next');
+    await dana.tapText('Next');
     await all((p) => p.until((gg) => gg.phase !== 'reveal' || gg.step !== g.step, 'reveal advances'));
   }
+  await frameMoment(null, 'round 3');   // nobody frames anything this round
   await all((p) => p.until((g) => g.phase === 'scores' && g.round === 3, 'scores 3'));
   // Kill the server and start it again on the same port: the phones bring the room back from their sealed copies
   const scoresBefore = JSON.stringify(nick.g.players.map((p) => [p.id, p.score]));
@@ -1188,15 +1235,15 @@ try {
       assert(samWriter === 2 * othersOn, `Sam earns the writer’s +2 per other player’s chip on the merged real caption (${othersOn} chips, +${samWriter})`);
       await shot('reveal_merged', phones);
     }
-    if (!c.real && !framed4 && c.authorId !== framedAuthor && c.authorId !== framedAuthor2) {   // a different writer, so everyone has something to vote for
-      const others = phones.filter((p) => p.pid !== c.authorId).slice(0, 2);
-      for (const p of others) await p.tap('.reveal .bravo-btn');
-      await all((p) => p.until((gg) => gg.captions[gg.step] && gg.captions[gg.step].framed, 'framed 4'));
-      framed4 = true;
-    }
-    const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-    await lee.tapText(last ? 'Scores' : 'Next');
+    await lee.tapText('Next');
     await all((p) => p.until((gg) => gg.phase !== 'reveal' || gg.step !== g.step, 'reveal advances'));
+  }
+  {
+    // a third writer's fake is framed in the Frame moment, so everyone has something to vote for in the ending
+    const fake4 = lee.g.captions.find((c) => !c.real && c.text && c.authorId !== framedAuthor && c.authorId !== framedAuthor2 && c.authorId !== 'real');
+    must(!!fake4, 'a fake by a third writer in round 4');
+    await frameMoment(fake4, 'round 4');
+    framed4 = true;
   }
   await all((p) => p.until((g) => g.phase === 'scores' && g.round === 4, 'scores 4'));
   assert(await lee.has('button:has-text("See the results")'), 'on the last round the dealer’s button reads "See the results" (R10)');

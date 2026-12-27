@@ -15,7 +15,7 @@ const P = {
 function player(base, o = {}) {
   return Object.assign({
     score: 0, connected: true, away: false, wrote: false, placed: false,
-    chipsLeft: 2, skip: false, fooled: 0,
+    chipsLeft: 2, skip: false, fooled: 0, beatReal: 0,
   }, base, o);
 }
 
@@ -27,7 +27,7 @@ const CARTOON_1135 = { id: 1135, image: 'card_1135.jpg', video: null, living: nu
 function cap(key, letter, text, o = {}) {
   return Object.assign({
     key, letter, text, mine: false, faceDown: false, authorId: null, real: null,
-    chips: [], bravos: 0, bravoMine: false, framed: false, revealed: false, points: [],
+    chips: [], bravos: 0, bravoMine: false, framed: false, beatReal: false, revealed: false, points: [],
   }, o);
 }
 
@@ -368,6 +368,32 @@ export const fixtures = {
       return l;
     })(),
   })),
+  // Two honors: Dana's fake (A) drew chips from Nick, Sam, Lee and Mia — four people; the real one had one. BEAT THE REAL ONE
+  // in ink; not framed (yet). reveal_beat_framed: both honors, each on its own line.
+  reveal_beat: youNick(base({
+    phase: 'reveal', step: 0, flipped: true,
+    captions: (() => {
+      const l = roundCaptions('reveal');
+      const ch = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
+      l[0].chips = [ch('ch_1', 'p_sam'), ch('ch_2', 'p_nick'), ch('ch_4', 'p_lee'), ch('ch_6', 'p_mia', { blind: false })];
+      l[3].chips = [ch('ch_3', 'p_sam', { placedBy: 'p_dana', stolen: true, fromId: 'p_dana' })];
+      l[1].chips = []; l[4].chips = []; l[5].chips = [ch('ch_5', 'p_lee')];
+      Object.assign(l[0], { authorId: 'p_dana', real: false, revealed: true, fooled: 4, fooledChips: 4, beatReal: true, youFellForIt: true, points: [{ pid: 'p_dana', pts: 8, why: 'writer' }] });
+      return l;
+    })(),
+  })),
+  reveal_beat_framed: youNick(base({
+    phase: 'reveal', step: 0, flipped: true,
+    captions: (() => {
+      const l = roundCaptions('reveal');
+      const ch = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
+      l[0].chips = [ch('ch_1', 'p_sam'), ch('ch_2', 'p_nick'), ch('ch_4', 'p_lee'), ch('ch_6', 'p_mia', { blind: false })];
+      l[3].chips = [ch('ch_3', 'p_sam', { placedBy: 'p_dana', stolen: true, fromId: 'p_dana' })];
+      l[1].chips = []; l[4].chips = []; l[5].chips = [ch('ch_5', 'p_lee')];
+      Object.assign(l[0], { authorId: 'p_dana', real: false, revealed: true, fooled: 4, fooledChips: 4, beatReal: true, framed: true, bravos: 4, bravoMine: true, youFellForIt: true, points: [{ pid: 'p_dana', pts: 8, why: 'writer' }] });
+      return l;
+    })(),
+  })),
   reveal_real: youNick(base({
     phase: 'reveal', step: 3, flipped: true,
     captions: (() => {
@@ -416,10 +442,62 @@ export const fixtures = {
     })(),
   })),
 
+  // ---- the Frame moment (owner, Dec 27) ----
+  // Nick's phone, nothing tapped yet: the headline, the explainer, the round's fakes (C is his own, muted), None at the foot
+  frame: youNick(base({
+    phase: 'frame', flipped: true, clockEnd: T0 + 17000, frame: { done: ['p_lee'], myVote: null },
+    captions: scoresCaptions().map((c) => (c.key === 'k1' ? Object.assign({}, c, { beatReal: false }) : c)),
+  })),
+  // Nick picked Sam's (D); Lee and Mia have tapped; Sam's own row shows the count; a beat-real row
+  frame_picked: youNick(base({
+    phase: 'frame', flipped: true, clockEnd: T0 + 9000, frame: { done: ['p_nick', 'p_lee', 'p_mia'], myVote: 'k5' },
+    captions: (() => {
+      const l = scoresCaptions();
+      const ch = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
+      l[0].chips = [ch('ch_1', 'p_sam'), ch('ch_2', 'p_nick'), ch('ch_4', 'p_lee'), ch('ch_6', 'p_mia', { blind: false })];
+      Object.assign(l[0], { fooled: 4, fooledChips: 4, beatReal: true, bravos: 1, youFellForIt: true });
+      Object.assign(l[4], { framed: false, bravos: 2, bravoMine: true });
+      l[3].chips = [ch('ch_3', 'p_sam', { placedBy: 'p_dana', stolen: true, fromId: 'p_dana' })];
+      Object.assign(l[3], { foundBy: ['p_dana'] });
+      return l;
+    })(),
+  })),
+  // Framed on the spot: Sam's D reached the majority — the full-width line on Nick's phone …
+  frame_framed: youNick(base({
+    phase: 'frame', flipped: true, clockEnd: T0 + 6000, frame: { done: ['p_nick', 'p_lee', 'p_mia', 'p_dana'], myVote: 'k5' },
+    captions: scoresCaptions().map((c) => (c.key === 'k5' ? Object.assign({}, c, { bravos: 3, bravoMine: true }) : c)),
+  })),
+  // … and "Your caption is framed." on Sam's, who has not tapped yet (the waiting line names him on the others)
+  frame_writer: youSam(base({
+    phase: 'frame', flipped: true, clockEnd: T0 + 6000, frame: { done: ['p_nick', 'p_lee', 'p_mia', 'p_dana'], myVote: null },
+    captions: scoresCaptions().map((c) => Object.assign({}, c, { mine: c.key === 'k5' }, c.key === 'k5' ? { bravos: 3, bravoMine: false } : {})),
+  })),
+  frame_sitting_out: youDana(base({
+    phase: 'frame', flipped: true, clockEnd: T0 + 12000, frame: { done: ['p_nick'], myVote: null },
+    players: SEATS({ dana: { sittingOut: true } }),
+    captions: scoresCaptions().filter((c) => c.authorId !== 'p_dana').map((c) => Object.assign({}, c, { framed: false, bravos: 0, bravoMine: false })),
+  })),
+
   // ---- scores ----
   scores: youNick(base({
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, captions: scoresCaptions(), roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 2, p_mia: 1 },
     players: SEATS({ nick: { score: 16 }, sam: { score: 15 }, dana: { score: 20 }, lee: { score: 8 }, mia: { score: 10 } }),
+  })),
+  // Two honors on the Scores list: Dana's fake (A) beat the real one (4 people to 1) and is framed too; Sam's (D) is framed only
+  scores_beat: youNick(base({
+    phase: 'scores', nextDealerId: 'p_dana', lastRound: false, roundScores: { p_nick: 0, p_sam: 2, p_dana: 8, p_lee: 2, p_mia: 0 },
+    players: SEATS({ nick: { score: 14 }, sam: { score: 13 }, dana: { score: 25, beatReal: 1 }, lee: { score: 8 }, mia: { score: 9 } }),
+    captions: (() => {
+      const l = scoresCaptions();
+      const ch = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
+      l[0].chips = [ch('ch_1', 'p_sam'), ch('ch_2', 'p_nick'), ch('ch_4', 'p_lee'), ch('ch_6', 'p_mia', { blind: false })];
+      Object.assign(l[0], { fooled: 4, fooledChips: 4, beatReal: true, framed: true, bravos: 4, bravoMine: true, youFellForIt: true, points: [{ pid: 'p_dana', pts: 8, why: 'writer' }] });
+      l[3].chips = [ch('ch_3', 'p_sam', { placedBy: 'p_dana', stolen: true, fromId: 'p_dana' })];
+      Object.assign(l[3], { foundBy: ['p_dana'], points: [{ pid: 'p_sam', pts: 2, why: 'blind' }] });
+      l[1].chips = []; l[4].chips = []; l[5].chips = [ch('ch_5', 'p_lee')];
+      for (const c of l) if (!c.real) { c.fooledChips = c.chips.length; c.fooled = new Set(c.chips.map((x) => x.placedBy)).size; }
+      return l;
+    })(),
   })),
   scores_leave: Object.assign(youNick(base({
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, captions: scoresCaptions(), roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 2, p_mia: 1 },
@@ -464,12 +542,12 @@ export const fixtures = {
     const ending = {
       winnerIds: ['p_dana'],
       standings: [
-        { pid: 'p_dana', score: 31, fooled: 6, fooledPeople: 5, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4, chips: 5, cartoonId: 565, round: 7 } }, { pid: 'p_nick', score: 27, fooled: 5, finish: 2 },
+        { pid: 'p_dana', score: 31, fooled: 6, fooledPeople: 5, beatReal: 2, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4, chips: 5, cartoonId: 565, round: 7 } }, { pid: 'p_nick', score: 27, fooled: 5, beatReal: 1, finish: 2 },
         { pid: 'p_sam', score: 24, fooled: 4, finish: 3 }, { pid: 'p_mia', score: 18, fooled: 2, finish: 4 }, { pid: 'p_lee', score: 12, fooled: 1, finish: 5 },
       ],
       verdicts: [
-        { pid: 'p_dana', rating: 1412, delta: 24, title: 'Candidate', line: 'Dana is wasted on this table.', provisional: false },
-        { pid: 'p_nick', rating: 1312, delta: 6, title: null, line: 'Nick? Meh.', provisional: false },
+        { pid: 'p_dana', rating: 1420, delta: 32, title: 'Candidate', line: 'Dana is wasted on this table.', provisional: false },
+        { pid: 'p_nick', rating: 1316, delta: 10, title: null, line: 'Nick? Meh.', provisional: false },
         { pid: 'p_sam', rating: 1288, delta: -4, title: null, line: 'Sam peaked in round two.', provisional: false },
         { pid: 'p_mia', rating: 1190, delta: -11, title: null, line: 'Mia bet with her heart.', provisional: false },
         { pid: 'p_lee', rating: 1104, delta: -15, title: null, line: 'Lee was there.', provisional: true },

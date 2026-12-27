@@ -30,7 +30,7 @@ await new Promise((r) => server.listen(0, r));
 const port = server.address().port;
 
 const VIEWPORTS = [[360, 640], [375, 667], [390, 844], [430, 932]];
-const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'reveal', 'scores']);
+const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'reveal', 'frame', 'scores']);
 const filter = process.argv[2] || '';
 
 // Read fixture names from the module (it is plain ESM).

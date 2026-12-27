@@ -75,6 +75,13 @@ app.get('/stats', (req, res, next) => {
   if (!want || !crypto.timingSafeEqual(a, b)) return next();
   res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').json(Stats.report());
 });
+// Deck upgrades (owner, Dec 27): the framed-and-beat-the-real-one candidates, oldest first: /upgrades?k=<STATS_KEY>; without the key it does not exist
+app.get('/upgrades', (req, res, next) => {
+  const want = process.env.STATS_KEY || '', k = typeof req.query.k === 'string' ? req.query.k : '';
+  const a = crypto.createHash('sha256').update(want).digest(), b = crypto.createHash('sha256').update(k).digest();
+  if (!want || !crypto.timingSafeEqual(a, b)) return next();
+  res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').json(Store.allUpgrades());
+});
 // index.html is served through a tiny template: every literal __CC_BUILD__ (or __BUILD__) becomes the build token, and
 // window.CC_BUILD is set before the first script unless the page sets it itself, so the client can version its imports
 // (`?v=`). Re-read when the file changes (dev).
@@ -297,6 +304,10 @@ function syncFramed(room) {
     const f = list[room.framedSynced];
     Store.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table || [], at: f.at, sig: signFrame(f) });   // B29: the table travels
     log('room', room.code, 'framed', f.cartoonId);
+    if (f.beatReal) {   // two honors: framed AND beat the real one → a deck-upgrade candidate for the owner (never shown in the game)
+      Store.addUpgrade({ cartoonId: f.cartoonId, caption: f.caption, author: f.author, at: f.at, table: f.table || [], fooled: f.fooled || 0 });
+      log('room', room.code, 'upgrade', f.cartoonId);
+    }
   }
   if (room.framedSynced > list.length) room.framedSynced = list.length;   // a new game: the list started over
   const ws = (room.game.ending && room.game.ending.nightWinners) || [];
@@ -538,6 +549,7 @@ function onMessage(ws, raw) {
     case 'steal_eye': return act(room, ws, { type: 'steal_eye', pid, chipId: msg.chipId === null || msg.chipId === undefined || msg.chipId === '' ? null : String(msg.chipId) }, key);   // C7
     case 'next': return act(room, ws, { type: 'next', pid, from: String(msg.from || '') }, key);
     case 'pass': return act(room, ws, { type: 'pass', pid }, key);
+    case 'frame_none': return act(room, ws, { type: 'frame_none', pid }, key);   // the Frame moment: None
     case 'bravo': return act(room, ws, { type: 'bravo', pid, key: String(msg.key || ''), ...(typeof msg.on === 'boolean' ? { on: msg.on } : {}) }, key);
     case 'finale_vote': return act(room, ws, { type: 'finale_vote', pid, cartoonId: Number(msg.cartoonId), caption: String(msg.caption || '') }, key);
     case 'move_on': return act(room, ws, { type: 'move_on', pid }, key);
