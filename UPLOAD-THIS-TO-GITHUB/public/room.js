@@ -5,9 +5,14 @@
 //       or has no host yet); a root page gets null. Without the injection the code still comes from the address, so the
 //       Join screen greets a link arrival either way: heading "Nick’s table." (or "Room TLTT." when the host is unknown),
 //       the code shown as static text, the name field focused, note "Your first name is all it needs."
-//   coverCard()     → { id, image, title }
-//       One of six hand-picked detail-1 cards that deck.js keeps out of play (COPY.md lists them), rotating per visit:
+//   coverCard()     → { kind: 'gallery', id, image, caption, author, at, credit }   when this phone's Gallery has an entry
+//                     (C35: the newest framed caption, its caption set under the print, the credit "Dana · December 26";
+//                     a tap should open the Gallery)
+//                   → { kind: 'cover', id, image, title }   otherwise:
+//       one of six hand-picked detail-1 cards that deck.js keeps out of play (COPY.md lists them), rotating per visit:
 //       a visit counter in localStorage (cc.cover), so two phones at one table rarely show the same cover.
+import { galleryEntries } from './gallery.js';
+import { dateLine } from './share.js';
 
 const COVERS = [
   { id: 113, image: 'card_113.jpg', title: 'The High Dive' },
@@ -44,6 +49,13 @@ export function roomFromPage() {
 
 let pick = null;   // one cover per page load; the counter moves on the next visit
 export function coverCard() {
+  // C35: the night left something on this phone — the newest framed caption is the cover, never a real caption
+  let g = null;
+  try { g = galleryEntries()[0] || null; } catch (e) { g = null; }
+  if (g && g.caption) {
+    return { kind: 'gallery', id: g.cartoonId, image: g.image || `card_${g.cartoonId}.jpg`, caption: g.caption, author: g.author || 'Someone',
+      at: g.at || null, credit: `${g.author || 'Someone'} · ${typeof g.at === 'number' ? dateLine(g.at) : (g.month || dateLine())}` };
+  }
   if (pick) return pick;
   let n = 0;
   try {
@@ -51,6 +63,6 @@ export function coverCard() {
     if (!Number.isFinite(n) || n < 0) n = Math.floor(Math.random() * COVERS.length);
     localStorage.setItem('cc.cover', String((n + 1) % COVERS.length));
   } catch (e) { n = Math.floor(Math.random() * COVERS.length); }
-  pick = COVERS[n % COVERS.length];
+  pick = Object.assign({ kind: 'cover' }, COVERS[n % COVERS.length]);
   return pick;
 }

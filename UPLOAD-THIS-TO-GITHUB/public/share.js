@@ -6,13 +6,20 @@
 //                             share sheet (navigator.share with files); else downloads the PNG and copies the line;
 //                             else copies the line. Resolves 'shared' | 'downloaded' | 'copied' | null (user cancelled
 //                             or nothing worked). Call it from a tap: the share sheet needs the gesture.
+//                             opts.text replaces the line beside the picture (C30: the night's four lines); opts.kind
+//                             'best' renders the best-fake card instead (see shareBest).
+//   shareBest(entry, opts)    C29/C30: the night's best fake when nothing was framed. entry: { cartoonId, image?, caption,
+//                             author, at?, fooled? }. The same picture with an ink frame (never the accent) and the credit
+//                             "Lee · best fake of the night · December 27"; the line beside it "Fooled four at Closed
+//                             Caption." The word Framed never appears on this card. Same result values as shareFramed.
 //   shareNight(text)          the share sheet with plain text; clipboard fallback. 'shared' | 'copied' | null.
-//   creditLine(entry)         "Dana · December 26 · with Nick, Sam and Lee" (date form when the entry carries the table
-//                             or a time); "Dana · December 2026" for older entries that carry only the month.
+//   creditLine(entry, kind)   "Dana · December 26 · with Nick, Sam and Lee" (date form when the entry carries the table
+//                             or a time); "Dana · December 2026" for older entries that carry only the month;
+//                             kind 'best': "Lee · best fake of the night · December 27".
 //   prewarmShare(entry)       loads the fonts and decodes the image ahead of the tap, so the sheet opens inside the gesture.
-//   renderFramedPng(entry)    the PNG as a Blob, for a test or a preview.
+//   renderFramedPng(entry, kind)  the PNG as a Blob, for a test or a preview; kind 'framed' (default) | 'best'.
 //
-// Never a real caption: callers pass Gallery entries only (framed fakes). No styles are added to the page.
+// Never a real caption: callers pass Gallery entries (framed fakes) or a player's best fake. No styles are added to the page.
 
 const IMAGES = '/images/';
 const W = 1080, H = 1350;
@@ -31,17 +38,24 @@ export function dateLine(at) {
   const d = new Date(typeof at === 'number' ? at : Date.now());
   return d.toLocaleString('en-US', { month: 'long', day: 'numeric' });
 }
-export function creditLine(entry) {
+export function creditLine(entry, kind = 'framed') {
   const who = (entry && entry.author) || 'Someone';
+  if (kind === 'best') return `${who} · best fake of the night · ${dateLine(entry && entry.at)}`;
   const table = Array.isArray(entry && entry.table) ? entry.table.filter(Boolean) : [];
   // The table's night is dated ("December 26"); an older entry that carries only its month keeps the month form.
   if (table.length) return `${who} · ${dateLine(entry.at)} · with ${listNames(table)}`;
   return `${who} · ${(entry && entry.month) || dateLine(entry && entry.at)}`;
 }
 // The plain-text form, the last fallback and the text beside the picture.
-export function shareLine(entry) {
+export function shareLine(entry, kind = 'framed') {
+  if (kind === 'best') {
+    const n = Number(entry.fooled);
+    const tail = n > 0 ? `Fooled ${numWord(n)} at Closed Caption.` : 'Closed Caption.';
+    return `“${entry.caption}” — ${creditLine(entry, 'best')}. ${tail} ${location.origin}/`;
+  }
   return `“${entry.caption}” — ${creditLine(entry)}. Framed at Closed Caption. ${location.origin}/`;
 }
+const numWord = (n) => ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
 
 // ---------- fonts and the image ----------
 let fontsReady = null;
@@ -121,7 +135,8 @@ function smallCaps(ctx, text, cx, y, size, color) {
   chars.forEach((c, i) => { ctx.font = /[a-z]/.test(c) ? small : big; ctx.fillText(c.toUpperCase(), x, y); x += widths[i]; });
 }
 
-export async function renderFramedPng(entry) {
+export async function renderFramedPng(entry, kind = 'framed') {
+  const best = kind === 'best';
   await loadFonts();
   const img = await loadImage(srcOf(entry));
   const canvas = document.createElement('canvas');
@@ -154,7 +169,9 @@ export async function renderFramedPng(entry) {
   const px = (W - printW) / 2;
 
   ctx.fillStyle = PAPER; ctx.fillRect(px, top, printW, printH);
-  ctx.strokeStyle = RULE; ctx.lineWidth = 2; ctx.strokeRect(px + 1, top + 1, printW - 2, printH - 2);
+  // The frame: a hairline on a framed caption; the best fake wears an ink frame (C29) so nobody mistakes it for one
+  ctx.strokeStyle = best ? INK : RULE; ctx.lineWidth = best ? 3 : 2;
+  ctx.strokeRect(px + ctx.lineWidth / 2, top + ctx.lineWidth / 2, printW - ctx.lineWidth, printH - ctx.lineWidth);
   ctx.fillStyle = '#fff'; ctx.fillRect(px + pad, top + pad, pw, ph);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, px + pad, top + pad, pw, ph);
@@ -167,7 +184,7 @@ export async function renderFramedPng(entry) {
 
   // The credit, small caps, muted
   y += 22 - capLH + capSize * 0.35 + creditSize;
-  smallCaps(ctx, creditLine(entry), W / 2, y, creditSize, MUTED);
+  smallCaps(ctx, creditLine(entry, kind), W / 2, y, creditSize, MUTED);
 
   // The foot: a short rule and the wordmark, quiet
   ctx.strokeStyle = RULE; ctx.lineWidth = 2;
@@ -198,10 +215,12 @@ const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 
 export async function shareFramed(entry, opts = {}) {
   if (!entry || !entry.caption) return null;
-  const text = opts.text || shareLine(entry);
+  const kind = opts.kind === 'best' ? 'best' : 'framed';
+  const text = opts.text || shareLine(entry, kind);
   const title = opts.title || 'Closed Caption';
   let blob = null;
-  try { blob = await renderFramedPng(entry); } catch (e) { blob = null; }
+  try { blob = await renderFramedPng(entry, kind); } catch (e) { blob = null; }
+  let saved = false;
   if (blob) {
     const file = new File([blob], `closed-caption-${slug(entry.author)}.png`, { type: 'image/png' });
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -209,13 +228,18 @@ export async function shareFramed(entry, opts = {}) {
         if (e && e.name === 'AbortError') return null;   // the sheet was dismissed: not a failure, nothing else to do
       }
     }
-    if (download(blob, file.name)) { await copy(text); return 'downloaded'; }
+    // C30: where the picture cannot go through the sheet it is offered for download, and the text still goes through share
+    saved = download(blob, file.name);
   }
-  // No picture could be shared or saved: the sheet with text, then the clipboard
   if (navigator.share) {
     try { await navigator.share({ title, text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return null; }
   }
-  return (await copy(text)) ? 'copied' : null;
+  const copied = await copy(text);
+  return saved ? 'downloaded' : copied ? 'copied' : null;
+}
+// C29/C30: the best fake of a night with nothing framed. The same sheet, the ink-framed card, the best-fake credit.
+export function shareBest(entry, opts = {}) {
+  return shareFramed(entry, Object.assign({}, opts, { kind: 'best' }));
 }
 
 export async function shareNight(text) {

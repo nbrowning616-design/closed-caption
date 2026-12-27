@@ -96,9 +96,10 @@ test('R4: revenge fires only when no chip placed by another player sits on the r
   assert.equal(score(t, 0), 2 + 4);
   assert.equal(t.g.message.text, 'Nobody found it. Nick takes four.');
   assert.ok(real.points.every(p => ['blind', 'blind_fd', 'late', 'writer', 'revenge'].includes(p.why)));
-  // and a chip stolen off a fake pays its placer back ("returned")
+  // and a chip stolen off a fake pays its placer nothing (C1 cut the +1 "returned"); the writer is still paid for it
   const fake = t.view(sam).captions.find(c => c.authorId === dana);
-  assert.ok(fake.points.some(p => p.pid === sam && p.why === 'returned' && p.pts === 1));
+  assert.ok(!fake.points.some(p => p.why === 'returned'));
+  assert.ok(fake.points.some(p => p.pid === dana && p.why === 'writer'));
   assert.ok(fake.chips.some(ch => ch.placedBy === sam && ch.ownerId === nick && ch.stolen));
 });
 

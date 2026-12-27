@@ -4,7 +4,7 @@ import * as net from './net.js';
 import { renderGallery } from './gallery.js';
 import { startHowto, stopHowto } from './howto.js';
 import { openZoom } from './zoom.js';
-import { shareFramed, shareNight, prewarmShare } from './share.js';
+import { shareFramed, shareBest, shareNight, prewarmShare } from './share.js';
 import { roomFromPage, coverCard } from './room.js';
 
 const COLORS = ['#7A1E1E', '#1F3A5F', '#3F5A36', '#9A6B1E', '#5A2E5A', '#3B4A54', '#A24A1F', '#1F5F5A'];
@@ -55,7 +55,7 @@ export function listNames(names) {
 const poss = (f) => (f.endsWith('s') ? `${f}’` : `${f}’s`);
 const now = () => (S.demo ? S.demoNow || Date.now() : net.serverNow());
 
-function send(msg) { if (!S.demo) net.send(msg); }
+function send(msg) { if (!S.demo) return net.send(msg); return null; }
 const refresh = () => { if (S.route !== 'howto') render(); else if (S.demoTap) S.demoTap(); };
 function go(route) { S.route = route; if (route !== 'howto') stopHowto(); render(); }
 // A second tap on the same control within 400 ms is the same tap (REVIEW_ENG 3).
@@ -174,13 +174,14 @@ function pinWrite(pr) {
   const slack = fig.clientHeight - pr.offsetHeight;
   if (widthBound && slack > 24) { fig.style.flex = `0 1 ${pr.offsetHeight + 2}px`; screen.style.setProperty('--write-slack', `${slack - 2}px`); }
 }
-// Bets and Late: the strip's instruction may be two lines (three at 360 with a long waiting list), and it changes on every
-// tap. The strip's height is reserved once per screen for the tallest line the phase can show, measured in a hidden copy
-// of the strip with the right slot at its widest, so the instruction never moves the print or the list (the no-shift rule).
+// The two-row strip (Bets, Late, Drop, Steal, Flip): the instruction row changes with every tap and every phase. Its height
+// is reserved once per round for the tallest line any of those phases can show (C15: one line by construction; two at 360
+// for "One chip placed. Add another, or tap Place."), measured in a hidden copy of the strip, so the instruction never
+// moves the print or the list (the no-shift rule) and the drawing's top edge holds from the bets to the last chips (C33).
 function reserveStrip(screen, g) {
   const strip = screen.querySelector('.strip.two');
-  if (!strip || !g || !(g.phase === 'bets' || g.phase === 'late')) return;
-  const key = `${g.code}:${g.round}:${g.phase}:${window.innerWidth}x${window.innerHeight}`;
+  if (!strip || !g || !TWO_ROW.has(g.phase)) return;
+  const key = `${g.code}:${g.round}:${window.innerWidth}x${window.innerHeight}`;
   if (!(S.stripH && S.stripH.key === key)) {
     const probe = strip.cloneNode(false);
     probe.style.cssText = `position:absolute;left:0;top:0;width:${strip.clientWidth}px;visibility:hidden;pointer-events:none;min-height:0`;
@@ -188,11 +189,24 @@ function reserveStrip(screen, g) {
     probe.append(h('div', { class: 'strip-row' }, TextBtn('Leave', null, { class: 'btn-text leave' }), h('span', { class: 'sc strip-label' }, 'Sam deals'), h('span', { class: 'clock' }, '')), label);
     screen.appendChild(probe);
     let max = 0;
-    for (const line of betLines(g)) { label.textContent = line; max = Math.max(max, probe.getBoundingClientRect().height); }
+    for (const line of stripLines(g)) { label.textContent = line; max = Math.max(max, probe.getBoundingClientRect().height); }
     probe.remove();
     S.stripH = { key, h: Math.ceil(max) };
   }
   strip.style.minHeight = S.stripH.h + 'px';
+}
+const TWO_ROW = new Set(['bets', 'late', 'drop', 'steal', 'flip']);
+// C33: on a play phase whose print is width-bound (the drawing narrower than it is tall is height-bound and untouched), the
+// figure is pinned to the print's height so the drawing's top edge sits under the strip and the paper collects under the
+// action, as Write does. Betting screens keep their S3 pin; Reveal keeps its block.
+const TOP_PIN = new Set(['read', 'drop', 'steal', 'flip']);
+function pinTop(pr) {
+  const screen = pr.closest('.screen'); const fig = pr.closest('.figure');
+  if (!screen || !fig || !TOP_PIN.has(screen.dataset.phase) || screen.classList.contains('howto') || screen.classList.contains('full-list')) return;
+  if (!pr.offsetHeight || pr.style.visibility === 'hidden') return;
+  const widthBound = pr.offsetWidth >= fig.clientWidth - 2;
+  const slack = fig.clientHeight - pr.offsetHeight;
+  if (widthBound && slack >= 24) { fig.style.flex = `0 0 ${pr.offsetHeight + 2}px`; screen.classList.add('pinned-top'); fitLists(screen); }
 }
 export function fitPlay(screen) {
   autosize(screen.querySelector('textarea#caption'));
@@ -205,6 +219,9 @@ export function fitPlay(screen) {
     if (pr && !pr._pinWired) { pr._pinWired = true; pr.addEventListener('fit', () => pinWrite(pr)); }
     if (pr) pinWrite(pr);
   }
+  // C33: the same for every width-bound print from Read to the flip (after the list decisions below; see the end of fitPlay)
+  const topPr = TOP_PIN.has(screen.dataset.phase) ? screen.querySelector('.figure .print') : null;
+  if (topPr && !topPr._topWired) { topPr._topWired = true; topPr.addEventListener('fit', () => pinTop(topPr)); }
   // Scores (C5): the print shows only when it is a print (≥ 170 px tall: a spot illustration over the keepsake, not a stamp);
   // it is the first thing to go, the keepsake the last.
   const loose = screen.querySelector('.figure.loose .box');
@@ -243,6 +260,8 @@ export function fitPlay(screen) {
   // The keepsake is the real caption (owner, Dec 26: "make sure the real one is prominent"): before it goes, the list is held
   // at three rows (it scrolls, with the cue); the keepsake leaves only when the column still cannot hold the three rows
   if (squeezed() && keep && rl && fakesN > 3) { rl.style.maxHeight = threeRows() + 'px'; fitLists(screen); if (squeezed()) rl.style.maxHeight = ''; fitLists(screen); }
+  // C11(b): the keepsake's by-line (who found it) goes before the keepsake itself does
+  if (squeezed() && keep && keep.querySelector('.by')) { keep.querySelector('.by').remove(); fitLists(screen); }
   if (squeezed() && keep) { keep.remove(); fitLists(screen); }
   if (squeezed() && rl && fakesN >= 3) {
     // Still under three rows: give the list what three rows need (the column, not the list, takes the squeeze)
@@ -323,10 +342,10 @@ export function fitPlay(screen) {
     if (mem) mem.cls = cls;
     fitLists(screen);   // the cue follows the new layout
   }
-  // S3: while the list takes taps, the figure is pinned at the height the first render gave it, so a tap that changes the
-  // column (the tray's line, a late chip arriving) is absorbed by the list, never by the print.
-  // Once the bet is placed there is nothing left to tap: the figure is free again and takes the room the Place button leaves.
-  if (mem && betting && !screen.classList.contains('full-list') && caps.querySelector('button.cap-tap:not([disabled])')) {
+  // S3 / C14: on Bets and Late the figure is pinned at the height the first render gave it for the whole phase, placed or
+  // not, so a tap that changes the column (the tray's line, a late chip arriving, the Place button going) is absorbed by
+  // the column, never by the print. Nothing moves on Place.
+  if (mem && betting && !screen.classList.contains('full-list')) {
     const fig = screen.querySelector('.figure'); const pr = fig && fig.querySelector('.print');
     if (fig && pr && pr.offsetHeight) {
       if (mem.figH == null) { settlePrint(pr); mem.figH = Math.round(fig.getBoundingClientRect().height); }
@@ -334,6 +353,55 @@ export function fitPlay(screen) {
       if (pr._refit) pr._refit();
       fitLists(screen);
     }
+  }
+  if (topPr) pinTop(topPr);
+  fitCardPrint(screen);
+  narrowWait(screen);
+  // D4: a list that scrolls is clipped at the last whole row's rule, so the cue's paper band never slices a by-line; the
+  // remainder goes to the column (on Scores, above "deals next")
+  if (rl && !howto) clipToRows(rl);
+}
+// F1: the print under the steal card. The card is first and pinned; the Flip's 48 px slot is in the column from the start
+// (hidden until 2.5 s), so the figure is measured against the room both leave and nothing moves when the Flip appears. Under
+// 170 px the drawing would be a stamp (LOOSE_MIN, the Scores rule) and the figure stays hidden. Decided once per phase at a
+// viewport (S.cardFig), as the list decisions are, so a tick or a state update never resizes it.
+function fitCardPrint(screen) {
+  if (!screen.classList.contains('stolen-card')) return;
+  const act = screen.querySelector('.action'); const card = act && act.querySelector(':scope > .steal-card');
+  const fig = screen.querySelector('.figure'); const pr = fig && fig.querySelector('.print');
+  if (!act || !card || !fig || !pr) return;
+  const g = G();
+  const key = g && !screen.classList.contains('howto') ? `${g.code}:${g.round}:stolen:${window.innerWidth}x${window.innerHeight}` : null;
+  let hgt = key && S.cardFig && S.cardFig.key === key ? S.cardFig.h : null;
+  if (hgt == null) {
+    screen.classList.remove('card-print');
+    const cs = getComputedStyle(act);
+    const gap = parseFloat(cs.rowGap || cs.gap) || 12;
+    const btn = act.querySelector(':scope > .btn');
+    const room = act.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    hgt = Math.floor(room - card.offsetHeight - gap - (btn ? btn.offsetHeight + gap : 0));
+    if (key && !(document.fonts && document.fonts.status !== 'loaded')) S.cardFig = { key, h: hgt };   // measured in the real face, or not kept
+  }
+  if (hgt >= LOOSE_MIN) {
+    screen.style.setProperty('--card-print', hgt + 'px');
+    screen.classList.add('card-print');
+    if (pr._refit) pr._refit();
+  } else screen.classList.remove('card-print');
+}
+function clipToRows(ul) {
+  const cue = ul.querySelector('.more-cue');
+  if (!cue || ul.scrollHeight <= ul.clientHeight + 1) return;
+  const box = ul.getBoundingClientRect();
+  const rows = [...ul.querySelectorAll('li:not(.more-cue)')];
+  if (!rows.some((li) => rowBottom(li) > box.bottom + 1)) return;   // a hairline of sub-pixel overflow is not a cut row (the honest test, M1)
+  const cueH = cue.offsetHeight || 24;
+  const whole = rows.filter((li) => li.getBoundingClientRect().bottom <= box.bottom - cueH + 1);
+  if (whole.length < 1 || whole.length === rows.length) return;
+  const want = Math.floor(whole[whole.length - 1].getBoundingClientRect().bottom - box.top + ul.scrollTop + cueH);
+  if (want < ul.clientHeight - 1) {
+    const min = parseFloat(ul.style.minHeight) || 0;
+    ul.style.maxHeight = Math.max(want, min) + 'px';
+    fitLists(ul.closest('.screen') || ROOT);
   }
 }
 
@@ -416,7 +484,7 @@ function Chip(pid, cls = '', extra = {}) {
 // inline — "Leave the table? Leave · Stay" — for 4 s; the second Leave sends `leave`, clears the seat and goes Home.
 // A host leaving passes the host (the server); a dealer leaving is the dealer-away flow. Not in the How to play.
 const LEAVE_ASK_MS = 4000;
-function leaveTable() { clearTimeout(S.leaveTimer); S.leaveAsk = 0; net.leaveRoom(); S.view = null; S.error = null; go('home'); }
+function leaveTable() { clearTimeout(S.leaveTimer); clearTimeout(S.returnTimer); S.leaveAsk = 0; S.returning = null; net.leaveRoom(); S.view = null; S.error = null; go('home'); }
 function LeaveCtl() {
   if (S.route === 'howto' || !G()) return null;
   if (S.leaveAsk && now() - S.leaveAsk < LEAVE_ASK_MS) {
@@ -453,10 +521,14 @@ function Home() {
   }
   const returning = !!S.returning;   // C10: while "Back to room WXYZ." shows, Host and Join are not live; Leave is
   // B17: one still print between the tagline and the buttons — a cover card deck.js keeps out of play (room.js), rotating per visit
+  // C35: when this phone's Gallery has an entry, the cover is the newest framed caption — its caption under the print, the
+  // credit in small caps, a tap opens the Gallery (room.js decides; a framed fake, never a real caption)
   const cover = coverCard();
-  const coverEl = cover ? h('figure', { class: 'print poster cover', role: 'button', tabindex: '0', 'aria-label': 'Cartoon. Tap to enlarge.',
-    onclick: () => openZoom(imageUrl({ image: cover.image }), cover.title) },
-  h('img', { src: imageUrl({ image: cover.image }), alt: cover.title ? `Cartoon: ${cover.title}` : 'Cartoon', decoding: 'async' })) : null;
+  const fromGallery = !!(cover && cover.kind === 'gallery' && cover.caption);
+  const coverEl = cover ? h('figure', { class: 'print poster cover' + (fromGallery ? ' remembered' : ''), role: 'button', tabindex: '0', 'aria-label': fromGallery ? 'The newest framed caption. Tap to open the Gallery.' : 'Cartoon. Tap to enlarge.',
+    onclick: () => (fromGallery ? go('gallery') : openZoom(imageUrl({ image: cover.image }), cover.title)) },
+  h('img', { src: imageUrl({ image: cover.image }), alt: cover.title ? `Cartoon: ${cover.title}` : 'Cartoon', decoding: 'async' }),
+  fromGallery ? h('figcaption', null, h('span', { class: 'caption' }, cover.caption), h('span', { class: 'sc credit' }, cover.credit || cover.author || '')) : null) : null;
   return h('main', { class: 'screen home' + (returning ? ' returning' : '') },
     h('div', null,
       h('h1', { class: 'wordmark' }, 'Closed', h('br'), 'Caption'),
@@ -523,7 +595,7 @@ function Gallery() {
 // ---------- How to play ----------
 function Howto() {
   const wrap = h('main', { class: 'screen play howto' });
-  startHowto(wrap, { h, renderPlay, go, listNames });
+  startHowto(wrap, { h, renderPlay, go, listNames }, { returnTo: S.view ? 'game' : 'home' });   // C24(b): from a room, every way out is the table
   return wrap;
 }
 
@@ -536,8 +608,9 @@ function Game(oldPrint) {
 }
 
 // The message of the moment: the server's plain line or this phone's refusal, for four seconds, never from an earlier step.
-// B1: the flip itself is silent. "The Closed Caption was the real one." is said on the real caption's reveal step, when the
-// view marks it `wasFaceDown` (the strip's line for 6 s from that step's start; the who line mirrors it in the body).
+// B1: the flip itself is silent. That the Closed Caption was the real one is said once, in the body of the real caption's
+// reveal step (the who line, "The Closed Caption.", when the view marks it `wasFaceDown`); the strip says nothing there (F7:
+// the 37-character line truncated beside Leave, and the body already says it). An old server's flip line is suppressed.
 const FD_REAL_LINE = 'The Closed Caption was the real one.';
 function momentLine(g, demoOpts) {
   const msg = g.message && typeof g.message === 'object' ? g.message : g.message ? { text: g.message, at: g.messageAt || g.phaseAt } : null;
@@ -546,10 +619,6 @@ function momentLine(g, demoOpts) {
   // ("Nobody found it.") is the body of the real caption's step, so the strip stays quiet there. An old server's flip line
   // is never shown (B1).
   const dup = msg && (msg.text === FD_REAL_LINE || ((g.phase === 'reveal' || g.phase === 'scores') && (/^Framed\./.test(msg.text || '') || (g.phase === 'reveal' && /^Nobody found it\./.test(msg.text || '')))));
-  if (g.phase === 'reveal') {
-    const c = shownCaption(g);
-    if (c && c.real && c.wasFaceDown && now() - g.phaseAt < 6000) return { text: FD_REAL_LINE, at: g.phaseAt + 2000, error: false };   // data-hide-at = at + 4000 → 6 s
-  }
   if (msg && msg.text && !stale && !dup && g.phase !== 'stolen' && now() - (msg.at || g.phaseAt) < 4000) {
     return { text: msg.text, at: msg.at || g.phaseAt, error: false };
   }
@@ -574,18 +643,27 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
   try {
     const dealerSteal = g.phase === 'steal' && isDealer();
     const dealerRead = g.phase === 'read' && isDealer();
+    const cardShown = g.phase === 'stolen' && !!g.stolen;   // C2(b): the steal card leads the screen; the figure steps back
     // B19: Scores has no print on any phone; the keepsake carries the round's wit. B18: the dealer's Read is set for reading aloud.
-    const screen = h('main', { class: 'screen play' + (g.phase === 'scores' ? ' no-print' : '') + (dealerRead ? ' read-dealer' : ''), 'data-phase': g.phase });
+    const screen = h('main', { class: 'screen play' + (g.phase === 'scores' ? ' no-print' : '') + (dealerRead ? ' read-dealer' : '') + (cardShown ? ' stolen-card' : ''), 'data-phase': g.phase });
     const moment = momentLine(g, demoOpts);
     const stripMoment = moment && !(g.phase === 'write' && moment.error);
     S.stripText = stripMoment ? moment.text : null;
     // Strip: what this screen is · the writing clock. "Reconnecting…" while the socket has been down > 2 s (S10).
     let left;
     const down = !S.demo && S.netDown && Date.now() - S.netDown > 2000;
-    if (stripMoment) left = h('span', { class: 'message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text);
+    const betting = (g.phase === 'bets' || g.phase === 'late') && !demoOpts;
+    const bi = betting ? betInfo(g) : null;
+    // F2: in a two-row phase the 4 s line takes the instruction row (which reserves two lines), not the label slot, where
+    // at 360 it wrapped into the instruction beneath; the instruction returns when the line's time is up (data-hide-at)
+    const twoRow = !demoOpts && TWO_ROW.has(g.phase);
+    const rowMoment = stripMoment && twoRow;
+    if (stripMoment && !rowMoment) left = h('span', { class: 'message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text);
     else if (down) left = h('span', { class: 'net' }, 'Reconnecting…');
-    else if (g.phase === 'drop') left = h('span', { class: 'message' }, 'The chips are down.');   // D8: the drop's line, for the beat
-    else if (g.phase === 'write' || g.phase === 'read' || g.phase === 'scores') left = h('span', { class: 'sc' }, `Round ${g.round}`);
+    // C15: on Bets and Late the dealer is irrelevant — the label slot holds the round until you have placed, then the
+    // waiting list ("Waiting for Sam and Dana." · "Waiting for Sam and 3 more.")
+    else if (betting && bi.done && !bi.sittingOut) left = h('span', { class: 'sc', 'data-waiting': bi.others.length }, waitingShort(bi.others));   // F4: narrowWait may shorten it
+    else if (g.phase === 'write' || g.phase === 'read' || g.phase === 'scores' || betting) left = h('span', { class: 'sc' }, `Round ${g.round}`);
     else left = h('span', { class: 'sc' }, `${dealerName()} deals`);
     // The confirm takes the whole left slot for its 4 s; otherwise Leave sits left of the label (the label moves right of it).
     // The label stays the strip's first child when there is no Leave (the How to play writes its own title into it).
@@ -607,11 +685,13 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     let right = rightParts.length === 1 ? rightParts[0] : h('span', { class: 'strip-right' }, rightParts.length ? rightParts : h('span', { class: 'clock' }, ''));
     if (asking) right = h('span', { class: 'strip-right' });   // the question has the row to itself for its 4 s
     // Betting (owner, Dec 26): the instruction, big and in ink, by the state of the bet, on a full-width line of its own under
-    // the strip's first row (Leave · "Sam deals" · the held chip / See the cartoon); fitPlay reserves its tallest height
-    // The dealer's steal has the same two rows: "Take a chip. Choose your enemy." (owner, Dec 26: the steal is a moment)
-    const betting = (g.phase === 'bets' || g.phase === 'late') && !demoOpts;
-    screen.appendChild(betting || dealerSteal
-      ? h('div', { class: 'strip two' }, h('div', { class: 'strip-row' }, leftParts, right), h('p', { class: 'headline instruct' }, betting ? betLine(g) : STEAL_HEADLINE))
+    // the strip's first row (Leave · the label · the held chip / See the cartoon); fitPlay reserves its tallest height once
+    // per round. The same two rows carry the drop ("The chips are down."), the dealer's steal ("Take a chip. Choose your
+    // enemy."), the table's steal (C7: "Nick is eyeing Sam’s chip.") and the flip, so the drawing's top edge holds (C33).
+    if (twoRow) screen.classList.add('two-row');   // F2: the one-row wrap rule (full-list) does not apply here
+    screen.appendChild(twoRow
+      ? h('div', { class: 'strip two' }, h('div', { class: 'strip-row' }, leftParts, right),
+        rowMoment ? h('p', { class: 'headline instruct message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text) : h('p', { class: 'headline instruct' }, instructLine(g, bi)))
       : h('div', { class: 'strip' }, leftParts, right));
 
     // Figure: the print takes every pixel the action column does not need (none on Scores, B19)
@@ -637,10 +717,15 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
       // The keepsake lives in the column, not the figure, so dropping the print never drops the real caption (C5)
       const real = (g.captions || []).find((c) => c.real && c.text);
       // Set apart (owner, Dec 26): a hairline above and below, the label in ink, the caption at 22 px — never confusable with a fake
-      if (real) act.appendChild(h('p', { class: 'keepsake' }, h('span', { class: 'sc' }, 'The real caption'), real.text));
+      // C11(b): a small-caps by-line under it — FOUND BY DANA AND LEE · SAM’S CHIP, TAKEN BY NICK / NOBODY FOUND IT · NICK TAKES FOUR
+      if (real) act.appendChild(h('p', { class: 'keepsake' }, h('span', { class: 'sc' }, 'The real caption'), real.text,
+        h('span', { class: 'by sc' }, foundSentences(real).map((t) => t.replace(/\.$/, '')).join(' · '))));
     }
     const parts = ({ write: Write, read: Read, bets: Bets, drop: Drop, steal: Steal, stolen: Stolen, flip: Flip, late: Late, reveal: Reveal, scores: Scores }[g.phase] || Unknown)(g, moment);
     for (const p of parts) if (p) act.appendChild(p);
+    // F1: under the steal card the figure lives in the column, between the card and the dealer's Flip; fitPlay shows it when
+    // the card leaves ≥ 170 px (fitCardPrint), hidden otherwise (360×640 with a long card)
+    if (cardShown) { const card = act.querySelector('.steal-card'); if (card) card.after(fig); }
     // C6: one accent, one meaning — the accent frame marks a framed fake; the real caption's step gets an ink frame
     if (print) {
       const c = g.phase === 'reveal' ? shownCaption(g) : null;
@@ -723,6 +808,13 @@ function lastGameLine(g) {
   const night = lg.nightWinner && lg.nightWinner.author ? ` ${lg.nightWinner.author} took Caption of the Night.` : '';
   return `Last game: ${won}${night}`;
 }
+const TIMER_WORD = { 60: '1 min', 120: '2 min', 180: '3 min', 0: 'No timer' };
+const LENGTH_WORD = { once: 'Once around', twice: 'Twice around', to20: 'First to 20' };
+const DECK_WORD = { family: 'Family', standard: 'Standard', everything: 'Everything' };
+function settingsLine(g) {
+  const s = g.settings || {};
+  return [TIMER_WORD[s.timer] || `${s.timer} s`, LENGTH_WORD[s.length] || s.length, DECK_WORD[s.deck] || s.deck, lengthEstimate(g)].filter(Boolean).join(' · ');
+}
 function Lobby() {
   const g = G();
   const hostMe = isHost();
@@ -761,7 +853,11 @@ function Lobby() {
     h('header', { class: 'head' },
       ask,
       h('span', { class: 'wordmark' }, asking ? '' : 'Closed Caption'),
-      h('a', { class: 'btn-text', href: '#/gallery', style: 'display:inline-flex;align-items:center', onclick: (e) => { e.preventDefault(); go('gallery'); } }, 'Gallery')),
+      // C24(b): a guest who arrived by the link never passed the Home — the demo is one tap away while they wait (it returns here)
+      h('nav', { class: 'head-links' },
+        hostMe ? null : h('a', { class: 'btn-text', href: '#/howto', onclick: (e) => { e.preventDefault(); go('howto'); } }, 'How to play'),
+        hostMe ? null : h('span', { class: 'sep' }, '·'),
+        h('a', { class: 'btn-text', href: '#/gallery', onclick: (e) => { e.preventDefault(); go('gallery'); } }, 'Gallery'))),
     h('div', { class: 'lobby-body' },
     // B15(b): the host's phone keeps the QR and the printed link under the code, with "Send the link" (the share sheet) or
     // "Copy link"; a guest's lobby is the code, one Invite control and who is here.
@@ -770,8 +866,7 @@ function Lobby() {
       h('p', { class: 'code-big num' }, g.code),
       hostMe
         ? h('div', { class: 'invite' },
-          QR(net.joinLink(g.code, 'qr')),
-          h('p', { class: 'link num' }, `${location.host}/g/${g.code}`),
+          QR(net.joinLink(g.code, 'qr')),   // C27: no printed URL — the QR, the big code and the share control say it
           h('div', { class: 'row' }, TextBtn(S.flash || (canShare ? 'Send the link' : 'Copy link'), canShare ? invite : copy)))
         : h('div', { class: 'invite' }, h('div', { class: 'row' }, TextBtn(S.flash || 'Invite', invite)))),
     h('ul', { class: 'seats', 'aria-label': 'Seats' }, seated(g).map((p) => h('li', null,
@@ -785,11 +880,13 @@ function Lobby() {
       h('p', { class: 'note' }, `${nameOf(g.hostId)} deals first.`),
       lastGameLine(g) ? h('p', { class: 'note last-game' }, lastGameLine(g)) : null,
       n < 3 ? h('p', { class: 'note' }, 'Three to play. Eight at most.') : null),
-    h('section', { class: 'settings after-note' },
+    hostMe ? h('section', { class: 'settings after-note' },
       seg('Timer', [[60, '1 min'], [120, '2 min'], [180, '3 min'], [0, 'None']], g.settings.timer, 'timer'),
       seg('Length', [['once', 'Once around'], ['twice', 'Twice around'], ['to20', 'First to 20']], g.settings.length, 'length'),
       h('p', { class: 'seg-note num' }, lengthEstimate(g)),
-      seg('Cartoons', [['family', 'Family'], ['standard', 'Standard'], ['everything', 'Everything']], g.settings.deck, 'deck'))),
+      seg('Cartoons', [['family', 'Family'], ['standard', 'Standard'], ['everything', 'Everything']], g.settings.deck, 'deck'))
+      // C26: a guest's lobby has one job, who is here — the host's settings are one muted line, live as the host changes them
+      : h('p', { class: 'note settings-line num' }, settingsLine(g))),
     // D4: the code, seats and settings scroll in their own box; Start stays at the foot, so it never sits below the fold at a full table
     h('div', { class: 'lobby-foot' },
       hostMe ? Primary('Start', () => once('start', () => send({ type: 'start' })), { disabled: n < 3 })
@@ -815,6 +912,12 @@ function tidyDraft(text, typos = []) {
   if (t && /\p{L}/u.test(t[0])) t = t[0].toUpperCase() + t.slice(1);
   if (t && !/[.!?…"’”)\]]$/.test(t)) t += '.';
   return t;
+}
+function firstGame(g) {
+  if (typeof g.firstGame === 'boolean') return g.firstGame;
+  if (S.demo) return false;
+  const career = net.store.get('cc.career', null);
+  return !career || !(career.games > 0);
 }
 function Write(g, moment) {
   const m = me();
@@ -849,9 +952,9 @@ function Write(g, moment) {
   };
   if (m && m.wrote) {
     const waiting = g.players.filter((p) => !p.wrote && p.connected && !p.gone && !p.sittingOut).map(shownName);
+    // C23: the caption leads — what the player made, as the table will see it — then the waiting line, then the skip control
+    if (S.sentDraft) parts.push(h('p', { class: 'sent-caption lead' }, S.sentDraft));
     parts.push(Line(waiting.length ? `Sent. Waiting for ${listNames(waiting)}.` : 'Sent.'));
-    // The writer's own caption stays readable while waiting (REVIEW2_DESIGN 23); the skip control sits centred under it (24)
-    if (S.sentDraft) parts.push(h('p', { class: 'sent-caption' }, S.sentDraft));
     parts.push(h('div', { class: 'write-foot sent' }, skipCtl()));
     return parts;
   }
@@ -866,8 +969,8 @@ function Write(g, moment) {
   };
   const left = 100 - cpLen(S.draft);
   parts.push(h('form', { onsubmit: submit, style: 'display:flex;flex-direction:column;gap:8px' },
-    h('label', { class: 'sr', for: 'caption' }, 'Your caption'),
-    h('textarea', { class: 'field', id: 'caption', name: 'caption', rows: '2', maxlength: '100', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Write the caption.', enterkeyhint: 'send',
+    h('label', { class: 'sr', for: 'caption' }, 'Write a fake caption.'),
+    h('textarea', { class: 'field', id: 'caption', name: 'caption', rows: '2', maxlength: '100', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Write a fake caption.', enterkeyhint: 'send',
       onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } },
       oninput: (e) => {
         S.draft = e.target.value.replace(/\n/g, ' ');
@@ -877,6 +980,8 @@ function Write(g, moment) {
         const b = document.getElementById('send'); if (b) b.disabled = n < 0 || !S.draft.trim();
       } }, S.draft),
     Primary('Send', submit, { type: 'submit', id: 'send', disabled: left < 0 || !S.draft.trim() })));
+  // C22: a first game's first round, one line under Send — the whole game in a sentence (gone from round 2 and for any phone with a game behind it)
+  if (firstGame(g) && g.round === 1) parts.push(h('p', { class: 'note first-note' }, 'Make it sound like the real one. The table bets on it.'));
   parts.push(h('div', { class: 'write-foot' }, footMoment || skipCtl(), h('span', { class: 'count num' + (left < 0 ? ' over' : ''), id: 'count' }, countText(left))));
   return parts;
 }
@@ -899,7 +1004,8 @@ function CaptionRow(g, c, opts) {
   const body = h('span', { class: 'cap-body' });
   if (c.faceDown) {
     const flipping = opts.flipAt != null && c.text && now() - opts.flipAt < 2400;
-    const flipper = h('span', { class: 'cap-text flipper' }, h('span', { class: 'fd-label' }, 'The Closed Caption'));
+    // C16: your own face-down caption is marked on the label line — THE CLOSED CAPTION · YOURS — not on a line of its own
+    const flipper = h('span', { class: 'cap-text flipper' }, h('span', { class: 'fd-label' }, 'The Closed Caption', c.mine ? h('span', { class: 'you-tag' }, ' · yours') : null));
     if (c.text && !flipping) flipper.appendChild(h('span', { class: 'cap-text', style: 'display:block' }, c.text));
     else if (flipping) {
       flipper.appendChild(h('span', { class: 'fd-bar turning', style: `animation-delay:${-(now() - opts.flipAt)}ms` }));
@@ -911,7 +1017,7 @@ function CaptionRow(g, c, opts) {
   }
   // Chips: staged (ghost rings), then the dropped chips grouped by owner
   const meta = h('span', { class: 'cap-meta' });
-  if (c.mine) meta.appendChild(h('span', { class: 'you-tag' }, 'yours'));
+  if (c.mine && !c.faceDown) meta.appendChild(h('span', { class: 'you-tag' }, 'yours'));
   const staged = (opts.staged || []).filter((k) => k === c.key).length;
   let stage = null;
   if (opts.stage) {
@@ -927,10 +1033,11 @@ function CaptionRow(g, c, opts) {
   if (opts.showChips && c.chips && c.chips.length) {
     // C2: chips stay in the server's order; only *runs* of one owner share a name. A stolen chip changes color where it
     // sits ("● NICK ● SAM · ● NICK"), it never moves to the dealer's group.
+    // C10: on the dealer's steal screen every chip carries its owner's name — no run-sharing where the dealer is choosing a person
     const groups = [];
     for (const ch of c.chips) {
       const last = groups[groups.length - 1];
-      if (last && last.owner === ch.ownerId) last.chips.push(ch);
+      if (last && last.owner === ch.ownerId && !opts.stealable) last.chips.push(ch);
       else groups.push({ owner: ch.ownerId, chips: [ch] });
     }
     meta.classList.add('chips');   // B23: dropped chips always start a line of their own under the caption
@@ -949,12 +1056,17 @@ function CaptionRow(g, c, opts) {
         // B6: on the dealer's steal list every chip is its own 44 px target; a tap stages it (the dealer's ghost ring where it
         // sits), a second tap on the staged chip clears it; the button under the list commits.
         if (canSteal) {
+          // D12: the staged chip stays the owner's filled chip, inside a ring in the dealer's color
           const stagedHere = opts.stagedChip === ch.id;
-          if (stagedHere) { style = `--c:${colorOf(S.you)}`; extra.class = 'chip ghost ' + cls; }
+          if (stagedHere) style += `;--ring:${colorOf(S.you)}`;
           extra.style = style;
           set.appendChild(h('button', { class: 'chip-tap' + (stagedHere ? ' staged' : ''), 'aria-pressed': String(stagedHere), 'aria-label': `${stagedHere ? 'Put back' : 'Take'} ${poss(nameOf(gr.owner))} chip`,
             onclick: () => opts.steal(ch) }, h('i', extra)));   // staging is local: a second tap on the staged chip clears it
-        } else { extra.style = style; set.appendChild(h('i', extra)); }
+        } else {
+          // C7: the chip the dealer is eyeing, ringed in the dealer's color on every other phone
+          if (opts.eyeChip && opts.eyeChip === ch.id) { style += `;--ring:${colorOf(G().dealerId)}`; extra.class += ' eyed'; }
+          extra.style = style; set.appendChild(h('i', extra));
+        }
       }
       set.appendChild(h('span', { class: 'who' }, nameOf(gr.owner)));
       meta.appendChild(set);
@@ -966,20 +1078,27 @@ function CaptionRow(g, c, opts) {
   li.appendChild(row);
   return li;
 }
-function Bravo(c) {
-  return h('button', { class: 'bravo', 'aria-pressed': String(!!c.bravoMine), 'aria-label': `Bravo for ${c.letter ? 'caption ' + c.letter : 'the Closed Caption'}`,
-    onclick: () => once('bravo:' + c.key, () => {
-      const on = !c.bravoMine;
-      c.bravoMine = on; c.bravos = Math.max(0, (c.bravos || 0) + (on ? 1 : -1));
-      send({ type: 'bravo', key: c.key, on });
-      refresh();
-    }) },
-  h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos > 0 ? c.bravos : ''));
+// The Bravo! control: the text control on Scores; on the reveal a hairline secondary button (C20), pressed in accent with
+// the count ("Bravo! · 2")
+function Bravo(c, big) {
+  const tap = () => once('bravo:' + c.key, () => {
+    const on = !c.bravoMine;
+    c.bravoMine = on; c.bravos = Math.max(0, (c.bravos || 0) + (on ? 1 : -1));
+    send({ type: 'bravo', key: c.key, on });
+    refresh();
+  });
+  const label = `Bravo for ${c.letter ? 'caption ' + c.letter : 'the Closed Caption'}`;
+  if (big) {
+    return h('button', { class: 'btn btn-secondary bravo-btn', 'aria-pressed': String(!!c.bravoMine), 'aria-label': label, onclick: tap },
+      h('span', { class: 'w' }, 'Bravo!'), c.bravos > 0 ? h('span', { class: 'n num' }, `\u2009·\u2009${c.bravos}`) : null);
+  }
+  return h('button', { class: 'bravo', 'aria-pressed': String(!!c.bravoMine), 'aria-label': label, onclick: tap },
+    h('span', { class: 'w' }, 'Bravo!'), h('span', { class: 'n num' }, c.bravos > 0 ? c.bravos : ''));
 }
 
 // ---- Read ----
 function Read(g) {
-  if (!isDealer()) return [CaptionList(g), waitLine(`${dealerName()} is reading.`)];
+  if (!isDealer()) return [CaptionList(g), waitLine(`${dealerName()} reads them aloud.`)];   // C12: look up from the phone
   // B11: the dealer's job in one line, in the hint style; B18: the list is set at reading size (`.read-dealer`, style.css)
   return [CaptionList(g), h('p', { class: 'note dealer-hint' }, 'Read them aloud. Then open the betting.'),
     StepBtn(g, 'Open the betting', () => once('next:read', () => send({ type: 'next', from: 'read' })))];
@@ -1006,45 +1125,85 @@ function betInfo(g) {
   return { m, late, max, placed, sittingOut, done, others, staged };
 }
 const waitingFor = (names) => (names.length ? `Waiting for ${listNames(names)}.` : 'Waiting.');
-// The instruction in the strip, state-driven: what to do now, in one sentence
+// C15: the waiting list in the strip's label slot — two names in full, past two "Sam and 3 more"
+// F4: at ≤ 375 with the list on the screen (full-list: the chip and See the cartoon beside the slot) the names would truncate
+// ("WAITING FOR DANA …"), so from two names it is the count: "Waiting for 2."
+const waitingShort = (names) => (names.length <= 2 ? waitingFor(names) : `Waiting for ${names[0]} and ${names.length - 1} more.`);
+const waitingCount = (n) => `Waiting for ${n}.`;
+function narrowWait(screen) {   // after fitPlay has decided full-list (measured), so the label is rewritten, never re-rendered
+  if (window.innerWidth > 375 || !screen.classList.contains('full-list')) return;
+  const el = screen.querySelector('.strip-row > .strip-label[data-waiting]');
+  if (el && Number(el.dataset.waiting) >= 2) el.textContent = waitingCount(Number(el.dataset.waiting));
+}
+// The instruction in the strip, state-driven: what to do now, in one sentence, one line (C15; C12 leads with the goal,
+// C13 says what the last chip pays)
 export function betLine(g, b = betInfo(g)) {
   if (b.sittingOut) return 'You deal in from the next round.';
   if (b.done) {
     const n = b.placed ? ((g.myBet && g.myBet.chips) || []).length : 0;
-    return n ? `Placed. ${waitingFor(b.others)}` : waitingFor(b.others);
+    if (n) return 'Placed.';
+    return b.placed ? 'Passed.' : 'No chips in hand.';
   }
   const s = b.staged;
-  if (s.length === 0) return b.late ? (b.max === 1 ? 'Last chip. Place it, or pass.' : 'Last chips. Place them, or pass.') : 'Place one or two chips.';
+  if (s.length === 0) return b.late ? (b.max === 1 ? 'Last chip. It pays one. Place it, or pass.' : 'Last chips. One each. Place them, or pass.') : 'Which one is real? Place one or two chips.';
   if (s.length >= 2) {
     if (s[0] === s[1]) return g.captions.find((c) => c.key === s[0] && c.faceDown) ? 'Blind Double Down. Tap Place.' : 'Double Down. Tap Place.';
     return 'Both chips placed. Tap Place.';
   }
   return b.max === 1 ? 'Last chip placed. Tap Place.' : 'One chip placed. Add another, or tap Place.';
 }
-// Every instruction the strip can show in this phase, for the height reserved once per screen (fitPlay: no shift on a tap)
-function betLines(g) {
-  const b = betInfo(g);
-  const all = g.players.filter((p) => p.connected && !p.gone && !p.sittingOut && p.id !== S.you && (!b.late || p.chipsLeft > 0)).map(shownName);
-  const lines = [`Placed. ${waitingFor(all)}`, waitingFor(all)];
-  if (b.late) lines.push('Last chip. Place it, or pass.', 'Last chips. Place them, or pass.', 'Last chip placed. Tap Place.');
-  else lines.push('Place one or two chips.');
-  lines.push('One chip placed. Add another, or tap Place.', 'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Both chips placed. Tap Place.');
-  return lines;
+// C7: the chip the dealer has staged, as every other phone sees it (`eye` in the view during the steal; cleared by the steal)
+function eyeChipId(g) {
+  if (g.phase !== 'steal') return null;
+  const e = g.eye != null ? g.eye : g.stealEye;
+  if (!e) return null;
+  return typeof e === 'string' ? e : e.chipId || null;
+}
+function eyeLine(g) {
+  const id = eyeChipId(g);
+  const ch = id ? g.captions.flatMap((c) => c.chips || []).find((x) => x.id === id) : null;
+  if (!ch) return `${dealerName()} is choosing a chip.`;
+  return ch.ownerId === S.you ? `${dealerName()} is eyeing your chip.` : `${dealerName()} is eyeing ${poss(nameOf(ch.ownerId))} chip.`;
+}
+// The instruction row of the two-row strip, by phase
+function instructLine(g, b) {
+  if (g.phase === 'bets' || g.phase === 'late') return betLine(g, b || betInfo(g));
+  if (g.phase === 'drop') return 'The chips are down.';   // D8: the drop's line, for the beat
+  if (g.phase === 'steal') {
+    if (isDealer()) return STEAL_HEADLINE;
+    if (g.dealerAway && S.stripText !== quietLine()) return quietLine();   // R12, never twice (C7 of R2)
+    return eyeLine(g);
+  }
+  if (g.phase === 'flip' && !g.flipped) return isDealer() ? '' : (g.dealerAway && S.stripText !== quietLine() ? quietLine() : `${dealerName()} is flipping the Closed Caption.`);
+  return '';   // the flip's turn-over says nothing (B1); the row keeps its height so the drawing holds
+}
+// Every instruction the two-row strip can show this round, for the height reserved once per round (fitPlay: no shift)
+function stripLines(g) {
+  const longest = g.players.map(shownName).sort((a, b) => b.length - a.length)[0] || 'Someone';
+  return ['Placed.', 'Passed.', 'No chips in hand.', 'You deal in from the next round.',
+    'Which one is real? Place one or two chips.', 'One chip placed. Add another, or tap Place.',
+    'Last chip. It pays one. Place it, or pass.', 'Last chips. One each. Place them, or pass.', 'Last chip placed. Tap Place.',
+    'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Both chips placed. Tap Place.',
+    'The chips are down.', STEAL_HEADLINE, `${longest} is eyeing ${poss(longest)} chip.`, `${longest} is flipping the Closed Caption.`];
 }
 function BetUI(g) {
   const b = betInfo(g);
   const { late, max, placed, staged } = b;
   const clock = g.clockEnd ? h('span', { class: 'clock num', 'data-clock': g.clockEnd }, '') : null;
   const more = g.phase === 'bets' && !g.moreTimeUsed ? TextBtn('+20 s', () => once('more_time', () => send({ type: 'more_time' })), { class: 'btn-text plain' }) : null;
-  // The tray carries the chips, the clock and +20 s; the words are in the strip (owner, Dec 26)
+  // The tray carries the chips, the clock and +20 s; the words are in the strip (owner, Dec 26). C14: the row is constant
+  // through the phase — the hand on the left (spent chips as ghost rings once placed), +20 s, the clock at the right end.
+  const slot = h('div', { class: 'btn-slot', 'aria-hidden': 'true' });   // C14: the Place button's room, kept once it is gone
   if (b.sittingOut) {
-    return [h('div', { class: 'tray' }, clock), CaptionList(g, { showChips: late, stage: true })];
+    return [h('div', { class: 'tray' }, h('span', { class: 'hand' }), more, clock), CaptionList(g, { showChips: late, stage: true }), slot];
   }
   if (b.done) {
     const mineKeys = placed ? ((g.myBet && g.myBet.chips) || []) : [];
     return [
-      h('div', { class: 'tray' }, clock, more),
+      // F3: a chip still in hand stays filled; only the spent ones are ghost rings (one chip placed of two: ● ◯)
+      h('div', { class: 'tray' }, h('span', { class: 'hand spent', 'aria-label': mineKeys.length < max ? 'Your chips: one placed, one in hand' : 'Your chips, placed' }, Array.from({ length: max }, (_, i) => Chip(S.you, i < max - mineKeys.length ? '' : 'ghost'))), more, clock),
       CaptionList(g, { staged: mineKeys, placed: true, showChips: late, stage: true }),
+      slot,
     ];
   }
   // Tap a caption to stage a chip; tap your chip (or the caption, once your hand is empty) to take it back (§3).
@@ -1064,8 +1223,8 @@ function BetUI(g) {
     h('div', { class: 'tray' },
       h('button', { class: 'hand', 'aria-label': 'Your chips. Tap to take the last one back.', onclick: staged.length ? liftLast : null },
         Array.from({ length: max }, (_, i) => Chip(S.you, i < left ? '' : 'ghost'))),
-      clock,
-      more),
+      more,
+      clock),
     CaptionList(g, { staged, tap, lift, tappable: (c) => !c.mine, showChips: late, stage: true }),
     late
       ? h('div', { class: 'btn-row' },
@@ -1089,19 +1248,25 @@ function stealStaged(g) {
   if (!S.stealStage || S.stealStage.key !== key) S.stealStage = { key, chipId: null };
   return S.stealStage;
 }
+// C4 / C9: under the list, two reserved rows — a muted note and the button's 48 px slot. Nothing staged: the note is empty
+// and the slot carries "Any chip but your own. On the real caption it pays you."; staged: the note says the stakes
+// ("Real: the points are yours. Fake: nothing.") and the slot holds the one button, "Take Sam’s chip". No question, no
+// disabled button. C7: staging tells the table (`steal_eye`), so every other phone sees the ring and the line.
+const STEAL_NOTE = 'Any chip but your own. On the real caption it pays you.';
+const STEAL_STAKES = 'Real: the points are yours. Fake: nothing.';
 function Steal(g) {
   if (isDealer()) {
     const st = stealStaged(g);
     const chip = st.chipId ? g.captions.flatMap((c) => c.chips || []).find((ch) => ch.id === st.chipId) : null;
     if (!chip) st.chipId = null;
     const owner = chip ? poss(nameOf(chip.ownerId)) : null;
-    const stage = (ch) => { st.chipId = st.chipId === ch.id ? null : ch.id; refresh(); };
+    const stage = (ch) => { st.chipId = st.chipId === ch.id ? null : ch.id; send({ type: 'steal_eye', chipId: st.chipId }); refresh(); };
     const take = () => once('steal', () => { if (st.chipId) send({ type: 'steal', chipId: st.chipId }); });
     return [CaptionList(g, { showChips: true, stealable: true, stagedChip: st.chipId, steal: stage }),
-      Line(chip ? `Take ${owner} chip?` : 'Any chip but your own.', !!chip),
-      Primary(chip ? `Take ${owner} chip` : 'Take the chip', take, chip ? {} : { disabled: true })];
+      h('p', { class: 'line steal-note' }, chip ? STEAL_STAKES : ''),
+      chip ? Primary(`Take ${owner} chip`, take) : h('p', { class: 'line steal-slot' }, STEAL_NOTE)];
   }
-  return [CaptionList(g, { showChips: true }), waitLine(`${dealerName()} is choosing a chip.`)];
+  return [CaptionList(g, { showChips: true, eyeChip: eyeChipId(g) })];   // the line is the strip's instruction row (C7)
 }
 // B2: one tap after the steal — the held button (after the 2.5 s glide) is the flip itself; the server turns the Closed
 // Caption over on `next { from: "stolen" }`.
@@ -1110,12 +1275,28 @@ function Steal(g) {
 // "You took Sam’s chip." — the caption it sat on, and one dry line. The lines rotate by round (the same line on every phone
 // at the table); the dealer's Flip waits the 4 s. No exclamation marks, the house voice.
 const STEAL_HEADLINE = 'Take a chip. Choose your enemy.';
-const STEAL_MS = 4000;
+const STEAL_MS = 2500;   // the dealer's Flip appears under the card after 2.5 s (the server's own hold); the card itself stays until the flip (C3)
 const STEAL_VICTIM = [
   'You were using that.', '{dealer} will be hearing about this.', 'It was a good chip.', 'Nobody saw anything.',
-  'Consider it a loan.', 'Dealers. Honestly.', 'You get one back if it was a fake.', 'Remember this when you deal.',
-  'The chip knew too much.', 'Let it go. Or don’t.', '{dealer} has a type.', 'There is no appeals process.',
+  'Consider it a loan.', 'Dealers. Honestly.', 'It is not coming back.', 'Remember this when you deal.',
+  'The chip knew too much.', 'Let it go. Or don’t.', 'Breathe.', 'There is no appeals process.',
 ];
+// C8: lines with memory, from `steals` (every steal this game: { round, dealerId, fromId }); they come before the pool
+const STEAL_MEMORY = {
+  payback: { victim: 'You had this coming.', table: 'Payback. {victim} started this.' },
+  type: { victim: '{dealer} has a type. It is you.', table: '{dealer} has a type.' },
+  again: { victim: 'Again. {dealer} has a favorite.', table: '{dealer}, again. {victim}, again.' },
+  marked: { victim: 'Again. The table has found its mark.', table: '{victim}, again. Different dealer, same idea.' },
+};
+function stealMemory(g, dealerId, victimId) {
+  const hist = (g.steals || []).filter((s) => s && s.round < g.round);
+  if (hist.some((s) => s.dealerId === victimId && s.fromId === dealerId)) return 'payback';
+  const same = hist.filter((s) => s.dealerId === dealerId && s.fromId === victimId).length;
+  if (same >= 2) return 'type';
+  if (same === 1) return 'again';
+  if (hist.some((s) => s.fromId === victimId)) return 'marked';
+  return null;
+}
 const STEAL_TABLE = [
   '{victim} had plans for that one.', 'A word with {dealer}, later.', 'The table notes it.', '{victim} is taking it well. Outwardly.',
   'Somebody check on {victim}.', 'The deal passes left. So does the grudge.', '{dealer} chose {victim}. Draw your own conclusions.',
@@ -1128,23 +1309,34 @@ export function stealLine(pool, g, dealer, victim) {
   const line = pool[(seed + (g.gameNo || 0) * 5 + (g.round || 0)) % pool.length];
   return line.replace(/\{dealer\}/g, dealer).replace(/\{victim\}/g, victim);
 }
-function StealCard(g) {
+// The card (C2 b): it leads the screen on every phone, the print stepped back; the headline names the letter (C6), the
+// caption the chip sat on ("yours" when it is the reader's own fake, D10), the victim's stakes (C5 a), one dry line.
+export function StealCard(g) {
   const st = g.stolen; if (!st) return null;
   const dealer = dealerName(), victim = nameOf(st.fromId);
   const on = g.captions.find((c) => c.key === st.captionKey || (c.chips || []).some((ch) => ch.id === st.chipId));
+  const chip = on ? (on.chips || []).find((ch) => ch.id === st.chipId) : null;
   const role = st.fromId === S.you ? 'victim' : isDealer() ? 'dealer' : 'table';
-  const big = role === 'victim' ? `${dealer} took your chip.` : role === 'dealer' ? `You took ${poss(victim)} chip.` : `${dealer} took ${poss(victim)} chip.`;
-  const dry = role === 'victim' ? stealLine(STEAL_VICTIM, g, dealer, victim) : role === 'dealer' ? STEAL_DEALER : stealLine(STEAL_TABLE, g, dealer, victim);
-  return h('section', { class: 'steal-card ' + role, 'data-hide-at': g.phaseAt + STEAL_MS, role: 'status' },
+  const off = on ? (on.faceDown ? ' off the Closed Caption' : on.letter ? ` off ${on.letter}` : '') : '';
+  const big = role === 'victim' ? `${dealer} took your chip${off}.` : role === 'dealer' ? `You took ${poss(victim)} chip${off}.` : `${dealer} took ${poss(victim)} chip${off}.`;
+  const mem = stealMemory(g, g.dealerId, st.fromId);
+  const fill = (s) => s.replace(/\{dealer\}/g, dealer).replace(/\{victim\}/g, victim);
+  const dry = role === 'dealer' ? STEAL_DEALER
+    : mem ? fill(STEAL_MEMORY[mem][role]) : stealLine(role === 'victim' ? STEAL_VICTIM : STEAL_TABLE, g, dealer, victim);
+  // C5(a): what the victim stands to lose — the chip's price on the real caption
+  const pts = chip && chip.blind === false ? 'that point is' : chip && on && on.faceDown && chip.blind ? 'those five points are' : 'those two points are';
+  const stakes = role === 'victim' ? `If that one is real, ${pts} ${poss(dealer)} now.` : null;
+  return h('section', { class: 'steal-card ' + role, role: 'status' },
     h('p', { class: 'big' }, big),
-    on && on.text ? h('p', { class: 'on' }, on.text) : on && on.faceDown ? h('p', { class: 'on sc' }, 'The Closed Caption') : null,
+    on && on.text ? h('p', { class: 'on' }, on.text, on.mine ? h('span', { class: 'you-tag' }, 'yours') : null) : on && on.faceDown ? h('p', { class: 'on sc' }, 'The Closed Caption') : null,
+    stakes ? h('p', { class: 'stakes' }, stakes) : null,
     h('p', { class: 'dry' }, dry));
 }
+// C3: the card holds on every phone until the dealer flips; the dealer's Flip comes under it after 2.5 s (B2: it is the
+// flip itself). The list with the recolored chip returns at the flip, where the last chips need it.
 function Stolen(g) {
   const st = g.stolen;
-  const line = st ? `${dealerName()} takes ${poss(nameOf(st.fromId))} chip.` : '';
-  const card = st && now() - g.phaseAt < STEAL_MS ? StealCard(g) : null;
-  const parts = card ? [card] : [CaptionList(g, { showChips: true, glide: st ? { chipId: st.chipId, fromId: st.fromId, at: g.phaseAt } : null }), Line(line, true)];
+  const parts = st ? [StealCard(g)] : [CaptionList(g, { showChips: true })];
   if (isDealer()) {
     const ready = now() - g.phaseAt >= STEAL_MS;
     parts.push(Primary('Flip the Closed Caption', () => once('next:stolen', () => send({ type: 'next', from: 'stolen' })), { class: 'btn btn-primary appear' + (ready ? ' shown' : ''), disabled: !ready, 'data-enable-at': ready ? null : g.phaseAt + STEAL_MS }));
@@ -1162,7 +1354,37 @@ function Flip(g) {
 }
 
 // ---- Reveal ----
-const WHY = { blind: 'blind', blind_fd: 'blind, face-down', 'blind-face-down': 'blind, face-down', late: 'late', writer: 'writer', returned: 'returned', consolation: 'returned', revenge: 'revenge' };
+const WHY = { blind: 'blind', blind_fd: 'blind, face-down', 'blind-face-down': 'blind, face-down', late: 'late', writer: 'writer', revenge: 'revenge' };   // C1: no `returned`
+// C11: who found the real caption (by original placer) and whose chip was taken from whom — from the view, else from the chips
+function foundBy(c) {
+  if (Array.isArray(c.foundBy) && (c.foundBy.length || !(c.chips || []).length)) return c.foundBy;
+  const seen = [];
+  for (const ch of c.chips || []) { const p = ch.placedBy || (ch.stolen ? ch.fromId : ch.ownerId); if (p && !seen.includes(p)) seen.push(p); }
+  return seen;
+}
+function takenFrom(c) {
+  if (Array.isArray(c.takenFrom) && c.takenFrom.length) return c.takenFrom;
+  return (c.chips || []).filter((ch) => ch.stolen && ch.fromId).map((ch) => ({ chipId: ch.id, fromId: ch.fromId, byId: ch.ownerId }));
+}
+const youFirst = (pids) => { const names = pids.filter((p) => p !== S.you).map(nameOf); if (pids.includes(S.you)) names.unshift('you'); return names; };
+// The sentences: "Found by Dana and Lee." · "You found it." · "Nobody found it. Nick takes four." · "Sam’s chip, taken by Nick."
+function foundSentences(c) {
+  const out = [];
+  const f = foundBy(c);
+  // F6: on the dealer's own phone, second person — "Nobody found it. You take four." (beside "+4 you, revenge")
+  if (!f.length) out.push((c.points || []).some((p) => p.why === 'revenge') ? (isDealer() ? 'Nobody found it. You take four.' : `Nobody found it. ${dealerName()} takes four.`) : 'Nobody found it.');
+  else if (f.length === 1 && f[0] === S.you) out.push('You found it.');
+  else out.push(`Found by ${listNames(youFirst(f))}.`);
+  for (const t of takenFrom(c)) out.push(`${t.fromId === S.you ? 'Your' : poss(nameOf(t.fromId))} chip, taken by ${t.byId === S.you ? 'you' : nameOf(t.byId)}.`);
+  return out;
+}
+// C19: this phone's own chips on a fake, by the chips placed by it (the view's flag says so; the count is in `chips[]`)
+function fellForIt(c) {
+  if (c.real || !c.revealed) return { n: 0, late: false };
+  const mine = (c.chips || []).filter((ch) => (ch.placedBy ? ch.placedBy === S.you : (ch.stolen ? ch.fromId === S.you : ch.ownerId === S.you)));
+  if (!mine.length && c.youFellForIt !== true) return { n: 0, late: false };
+  return { n: Math.max(1, mine.length), late: mine.length > 0 && mine.every((ch) => ch.blind === false) };
+}
 function shownCaption(g) {
   let c = g.captions[g.step];
   if (!c || !c.revealed) { const rev = g.captions.filter((x) => x.revealed); c = rev[rev.length - 1] || c; }
@@ -1173,30 +1395,53 @@ function chipLabel(ch) {
   if (ch.stolen && ch.fromId) return `${ch.fromId === S.you ? 'yours' : poss(nameOf(ch.fromId))}, now ${owner}`;
   return ch.ownerId === S.you ? 'you' : nameOf(ch.ownerId);
 }
-export function RevealBlock(g, c) {
+export function RevealBlock(g, c, opts = {}) {
   const shown = g.captions.filter((x) => x.revealed).length;
   const total = g.captions.length;
   const also = c.alsoBy || (c.real && c.authorId && c.authorId !== 'real' ? c.authorId : null);
-  // C6: the real caption's step is marked by the small-caps label (ink), not the accent; the frame goes ink too.
-  // A fake that was the Closed Caption says so (REVIEW2_GAME 10).
-  const who = c.real
-    ? h('p', { class: 'who real' }, h('span', { class: 'sc' }, 'The real caption'), also ? h('span', { class: 'also' }, ` ${also === S.you ? 'You' : nameOf(also)} wrote it too.`) : null)
-    : h('p', { class: 'who' }, c.authorId === S.you ? 'You wrote it.' : `${nameOf(c.authorId)} wrote it.`, c.faceDown ? ' The Closed Caption.' : '');
-  // B1: the real caption that was the Closed Caption says so where the fake would ("The real caption. The Closed Caption.")
-  if (c.real && c.wasFaceDown) who.appendChild(h('span', { class: 'also' }, 'The Closed Caption.'));
+  // C17(a) / C18: the kicker names the letter on every step ("C · 4 of 5"; the face-down one "The Closed Caption · 2 of 5");
+  // the real caption's step carries THE REAL CAPTION there, in ink, with no counter (it is always last).
+  const kicker = c.real ? 'The real caption' : `${c.faceDown ? 'The Closed Caption' : c.letter || ''} · ${shown} of ${total}`;
+  // The who line keeps only what is new: a fake's writer (C19: "You fell for it." on the phone whose chip sits on it); on the
+  // real caption's step "The Closed Caption." (B1) and "Sam wrote it too." (R3)
+  let who;
+  if (c.real) {
+    const bits = [];
+    if (c.wasFaceDown) bits.push('The Closed Caption.');
+    if (also) bits.push(`${also === S.you ? 'You' : nameOf(also)} wrote it too.`);
+    who = h('p', { class: 'who real' }, bits.join(' '));
+  } else {
+    const fell = fellForIt(c);
+    const second = fell.n >= 2 ? ' You fell for it twice.' : fell.n === 1 ? (fell.late ? ' You fell for it late.' : ' You fell for it.') : '';
+    who = h('p', { class: 'who' + (fell.n ? ' ink' : '') }, (c.authorId === S.you ? 'You wrote it.' : `${nameOf(c.authorId)} wrote it.`) + second);
+  }
   // REVIEW5_DESIGN M1: every slot is rendered on every step (empty when unused, each with its min-height in CSS), the framed
   // line in a slot of its own, so the block's height does not depend on the step and the print above it never moves.
   const block = h('section', { class: 'reveal' + (c.real ? ' real' : '') },   // the real caption's step is set heavier (owner, Dec 26)
-    h('p', { class: 'progress sc' }, `${shown} of ${total}`),
+    h('p', { class: 'progress sc' + (c.real ? ' ink' : '') }, kicker),
     h('p', { class: 'big' }, c.text),
     who);
-  if (c.chips && c.chips.length) {
+  if (c.real) {
+    // C11: who found it, and whose chip was taken from whom, in ink, in place of the chips
+    block.appendChild(h('div', { class: 'chips-line found' }, foundSentences(c).join(' ')));
+  } else if (c.chips && c.chips.length) {
     block.appendChild(h('div', { class: 'chips-line' }, c.chips.map((ch) => h('span', { class: 'chipset' }, Chip(ch.ownerId, ch.blind ? '' : 'late'), h('span', { class: 'who' }, chipLabel(ch))))));
-  } else block.appendChild(h('div', { class: 'chips-line' }, c.framed && !c.real ? null : h('span', { class: 'muted' }, c.real ? 'Nobody found it.' : 'Nobody fell for it.')));   // B35(f): a framed fake keeps its framed line alone
-  block.appendChild(h('div', { class: 'pts num' }, (c.points || []).map((p) =>
-    h('span', null, h('b', null, (p.pts > 0 ? '+' : '') + p.pts), ' ', p.pid === S.you ? 'you' : nameOf(p.pid), WHY[p.why] ? `, ${WHY[p.why]}` : ''))));
+  } else block.appendChild(h('div', { class: 'chips-line' }, c.framed ? null : h('span', { class: 'muted' }, 'Nobody fell for it.')));   // B35(f): a framed fake keeps its framed line alone
+  // Points by reason; a stolen chip's points on the real caption read "+2 Nick, Sam’s chip" (C11)
+  const taken = c.real ? takenFrom(c).slice() : [];
+  const whyOf = (p) => {
+    if (c.real && ['blind', 'blind_fd', 'late'].includes(p.why)) {
+      const i = taken.findIndex((t) => t.byId === p.pid);
+      if (i >= 0) { const t = taken.splice(i, 1)[0]; return `${t.fromId === S.you ? 'your' : poss(nameOf(t.fromId))} chip`; }
+    }
+    return WHY[p.why] || '';
+  };
+  block.appendChild(h('div', { class: 'pts num' }, (c.points || []).map((p) => { const w = whyOf(p);
+    return h('span', null, h('b', null, (p.pts > 0 ? '+' : '') + p.pts), ' ', p.pid === S.you ? 'you' : nameOf(p.pid), w ? `, ${w}` : ''); })));
   block.appendChild(h('div', { class: 'framed' }, c.framed ? h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.') : null));
-  block.appendChild(h('div', { class: 'foot' }, (!c.mine && !c.real && c.authorId !== S.you) ? Bravo(c) : null));
+  // C20: the wait line sits above the Bravo! button on the other phones; the dealer's Next follows the block
+  if (opts.wait) block.appendChild(h('div', { class: 'wait' }, opts.wait));
+  block.appendChild(h('div', { class: 'foot' }, (!c.mine && !c.real && c.authorId !== S.you) ? Bravo(c, true) : null));
   return block;
 }
 // M1: the one thing the slots cannot reserve is wrapping (a three-line caption, a chips line or a points line that wraps on a
@@ -1214,7 +1459,7 @@ function revealHeight(screen, g) {
     const chips = c.chips || [];
     const points = c.revealed ? c.points : [...chips.map((ch) => ({ pid: ch.ownerId, pts: 2, why: ch.blind ? 'blind' : 'late' })), { pid: c.authorId || S.you, pts: 1, why: 'writer' }];
     const stand = Object.assign({}, c, { revealed: true, text: c.text || '', authorId: c.authorId || S.you, real: !!c.real, points, framed: true });
-    const b = RevealBlock(g, stand); probe.appendChild(b);
+    const b = RevealBlock(g, stand, isDealer() ? {} : { wait: waitLine(`${dealerName()} is revealing.`) }); probe.appendChild(b);
     max = Math.max(max, b.getBoundingClientRect().height); b.remove();
   }
   probe.remove();
@@ -1225,8 +1470,8 @@ function Reveal(g) {
   const c = shownCaption(g);
   if (!c) return [Line('')];
   const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-  return [RevealBlock(g, c),
-    isDealer() ? StepBtn(g, last ? 'Scores' : 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` }))) : waitLine(`${dealerName()} is revealing.`)];
+  if (isDealer()) return [RevealBlock(g, c), StepBtn(g, last ? 'Scores' : 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` })))];
+  return [RevealBlock(g, c, { wait: waitLine(`${dealerName()} is revealing.`) })];
 }
 
 // ---- Scores ----
@@ -1242,8 +1487,11 @@ function Scores(g) {
       h('td', null, h('span', { class: 'name' }, Chip(p.id), shownName(p), inline ? h('span', { class: 'rp num' }, rp(p)) : null)),
       inline ? null : h('td', { class: 'r muted' }, rp(p)),
       h('td', { class: 'r' }, p.score)))));
-  // B9(a): the fakes by chips fooled, most first (ties: framed first, then Bravo count, then list order); the count on the by-line
+  // B9(a) / C32: the fakes by people fooled, most first (ties: framed first, then Bravo count, then list order); the count on
+  // the by-line. An old server sends no `fooled`: then the by-line counts chips and says so (D13).
+  const people = (g.captions || []).some((c) => typeof c.fooled === 'number');
   const fooledOf = (c) => (typeof c.fooled === 'number' ? c.fooled : (c.chips || []).length);
+  const fooledText = (n) => (people ? ` · fooled ${n}` : ` · ${n} ${n === 1 ? 'chip' : 'chips'}`);
   const fakes = (g.captions || []).filter((c) => !c.real && c.text)
     .map((c, i) => ({ c, i })).sort((a, b) => fooledOf(b.c) - fooledOf(a.c) || (b.c.framed ? 1 : 0) - (a.c.framed ? 1 : 0) || (b.c.bravos || 0) - (a.c.bravos || 0) || a.i - b.i).map((x) => x.c);
   const list = fakes.length ? h('div', { class: 'round-list' + (fakes.length >= 6 ? ' many' : '') },
@@ -1253,7 +1501,7 @@ function Scores(g) {
     h('ul', null, fakes.map((c) => { const own = c.mine || c.authorId === S.you; const n = fooledOf(c); return h('li', null,
       h('span', { class: 'cap' },
         h('span', { class: 'cap-text' }, c.text),
-        h('span', { class: 'by sc' }, h('span', { class: 'by-text' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, n > 0 ? ` · fooled ${n}` : '',
+        h('span', { class: 'by sc' }, h('span', { class: 'by-text' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, n > 0 ? fooledText(n) : '',
           // the stolen chip that paid this writer, named in ink (owner, Dec 26: the steal is a moment)
           ...(c.chips || []).filter((ch) => ch.stolen && ch.fromId).slice(0, 1).map((ch) => h('span', { class: 'stolen-from' }, ` · stolen from ${ch.fromId === S.you ? 'you' : nameOf(ch.fromId)}`)),
           c.framed ? h('span', { class: 'framed-line' }, ' Framed.') : null),
@@ -1262,7 +1510,7 @@ function Scores(g) {
   const last = lastRound(g);
   const nd = nextDealerId(g);
   return [table, list,
-    !last && nd ? h('p', { class: 'deals-next' }, `${nameOf(nd)} deals next.`) : null,
+    !last && nd ? h('p', { class: 'deals-next' + (nd === S.you ? ' ink' : '') }, nd === S.you ? 'You deal next.' : `${nameOf(nd)} deals next.`) : null,   // C28(a)
     isDealer() ? StepBtn(g, last ? 'See the results' : 'Next round', () => once('next:scores', () => send({ type: 'next', from: 'scores' }))) : waitLine(`Waiting for ${dealerName()}.`)].filter(Boolean);
 }
 function Unknown() { return [Line('One moment.')]; }
@@ -1321,13 +1569,19 @@ async function shareFramedEntry(entry, opts, btn) {
 async function shareNightText(text, btn) {
   let r = null;
   try { r = await shareNight(text); } catch (e) { r = null; }
-  if (r === 'copied' && btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Share the night'; }, 2000); }
+  if (r === 'copied' && btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
 }
 function ShareBtn(entry, opts) {
   const b = TextBtn('Share', () => once('share:' + (entry.cartoonId || '') + entry.caption, () => shareFramedEntry(entry, opts, b)), { class: 'btn-text share' });
   return b;
 }
+async function shareBestEntry(entry, opts, btn) {
+  let r = null;
+  try { r = await shareBest(entry, opts); } catch (e) { r = null; }
+  if ((r === 'copied' || r === 'downloaded') && btn) { btn.textContent = r === 'copied' ? 'Copied' : 'Saved'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
+}
 const fmtRating = (v) => v.rating.toLocaleString('en-US');
+const fmtDelta = (d) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '0');   // D2: the house minus (U+2212), never a hyphen
 function Ending(oldPrint) {
   const g = G(); const e = g.ending || {}; const step = g.step || 0;
   const hostMe = isHost();
@@ -1339,7 +1593,8 @@ function Ending(oldPrint) {
   const last = kind === 'final';
   // the picture is warm by the time the control is tapped (the share sheet needs the gesture)
   for (const w of winners.slice(0, 2)) { try { prewarmShare(framedFor(e, w)); } catch (er) { /* a picture that will not warm still shares */ } }
-  const screen = h('main', { class: 'screen ending ' + (last ? 'fixed' : 'scrolls') });
+  const vote = kind === 'framed' && framed.length > 1;
+  const screen = h('main', { class: 'screen ending ' + (last ? 'fixed' : vote ? 'fixed vote' : 'scrolls') });   // D11: the vote's body scrolls, Next stays at the foot
   const title = kind === 'verdicts' ? 'The verdicts' : kind === 'framed' ? (framed.length > 1 ? 'Caption of the Night' : 'Framed tonight') : 'Closed Caption';
   const ask = LeaveCtl();   // Leave on the ending too (owner, Dec 26); Done below leaves without the question
   const asking = ask && ask.classList.contains('leave-confirm');
@@ -1348,7 +1603,7 @@ function Ending(oldPrint) {
   screen.appendChild(body);
 
   if (kind === 'verdicts') {
-    // B33: the winner line, then one row per player — name with "30 points · 12 fooled" beneath, rating and delta on the right,
+    // B33: the winner line, then one row per player — name with "30 points · fooled 12 times" beneath, rating and delta on the right,
     // the verdict line under — winner first, then by finish. B32(b): the winner's best fake, quoted, under the winner line.
     const w = (e.winnerIds || []).map(nameOf);
     const winnerBlock = h('div', { class: 'winner' },
@@ -1364,15 +1619,19 @@ function Ending(oldPrint) {
     body.appendChild(h('ul', { class: 'verdicts' }, order.map((pid) => {
       const v = vOf(pid); const st = sOf(pid);
       const you = pid === S.you;   // D10: the reader's own row is marked, as on the scores
-      const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${st.fooled} fooled` : '';
+      const fooledN = st ? (typeof st.fooledPeople === 'number' ? st.fooledPeople : st.fooled) : 0;   // C32: people, not chips
+      // F5: the per-player count is people summed over rounds, so it reads as events — "fooled 9 times", never "9 fooled" at a four-seat table
+      const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${fooledTimes(fooledN)}` : '';
       return h('li', { class: you ? 'you' : '' },
         h('div', { class: 'row' },
           h('span', { class: 'name' }, h('span', { class: 'chipcell' }, Chip(pid)), nameOf(pid)),
-          v ? h('span', { class: 'rating num' }, h('b', null, fmtRating(v)), v.provisional ? ' · provisional ' : v.title ? ` · ${v.title} ` : ' ', h('span', { class: 'delta' + (v.delta > 0 ? ' up' : '') }, v.delta > 0 ? `+${v.delta}` : String(v.delta))) : null),
+          // C31(a): "1,212 +12" while provisional (the footnote says so once); "1,412 · Candidate +24" once settled with a title
+          v ? h('span', { class: 'rating num' }, h('b', null, fmtRating(v)), !v.provisional && v.title ? ` · ${v.title} ` : ' ', h('span', { class: 'delta' + (v.delta > 0 ? ' up' : '') }, fmtDelta(v.delta))) : null),
         tally ? h('p', { class: 'tally num' }, tally) : null,
         v ? h('p', { class: 'vline' }, v.line) : null,
         v && v.extra ? h('p', { class: 'note' }, v.extra) : null);
     })));
+    if ((e.verdicts || []).some((v) => v.provisional)) body.appendChild(h('p', { class: 'note provisional-note' }, 'Ratings are provisional for the first three games.'));
   } else if (kind === 'framed') {
     if (framed.length === 1) body.appendChild(FramedCard(framed[0], null, null, { share: true }));
     else {
@@ -1382,32 +1641,47 @@ function Ending(oldPrint) {
       const meLeft = pendingIds.includes(S.you);
       const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
       body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' }, 'Pick one. Not your own.'));
-      body.appendChild(h('ul', { class: 'vote-list' }, framed.map((f) => {
+      body.appendChild(h('ul', { class: 'vote-list' + (framed.length >= 3 ? ' three' : '') }, framed.map((f) => {
         const own = f.authorId === S.you;
         const src = imageUrl(f.image || `card_${f.cartoonId}.jpg`);
         return h('li', null, h('button', { class: own ? 'own' : null, 'aria-pressed': String(!!f.myVote), disabled: own, 'aria-label': own ? 'Your caption' : `Vote for ${poss(f.author || 'Someone')} caption`,
           onclick: () => once('vote', () => { framed.forEach((x) => { x.myVote = false; }); f.myVote = true; send({ type: 'finale_vote', cartoonId: f.cartoonId, caption: f.caption }); render(); }) },
         h('span', { class: 'print poster' }, h('img', { src, alt: 'Cartoon' })),
         h('span', { class: 'caption' }, f.caption),
-        h('span', { class: 'by' }, own ? 'yours' : (f.author || 'Someone'))));
+        h('span', { class: 'by' }, own ? 'yours' : f.myVote ? `${f.author || 'Someone'} · your vote` : (f.author || 'Someone'))));   // D8: the vote is marked in ink and words, never the accent
       })));
       body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
     }
   } else {
+    // C30: one Share on the last screen — the picture with the night's four lines as its text
     const cast = framed.reduce((a, f) => a + (f.votes || 0), 0);
+    const night = nightText(g);
+    const w = (e.winnerIds || []).map(nameOf);
+    const took = w.length > 1 ? `${listNames(w)} shared it.` : `${w[0] || 'Someone'} took it.`;
     if (winners.length === 1) {
       // B30(a): the tally rides on the by-line, winner only — "Dana · 3 of 4 votes"; a single frame (B31) was never voted on
       const f = framedFor(e, winners[0]);
       const by = framed.length > 1 && cast > 0 ? `${f.author || 'Someone'} · ${f.votes != null ? f.votes : cast} of ${cast} ${cast === 1 ? 'vote' : 'votes'}` : null;
-      body.appendChild(FramedCard(f, 'Caption of the Night', null, { share: true, by }));
+      body.appendChild(FramedCard(f, 'Caption of the Night', null, { share: true, by, text: night }));
     } else if (winners.length > 1) {
-      const each = winners.map((w) => framedFor(e, w)); const n = each[0].votes;
+      const each = winners.map((w2) => framedFor(e, w2)); const n = each[0].votes;
       body.appendChild(h('p', { class: 'sc accent', style: 'text-align:center;margin-bottom:4px' }, 'Caption of the Night · Shared'));
       body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:10px' }, `${listNames(each.map((f) => f.author || 'Someone'))}${n ? ` · ${n} each` : ''}`));
-      body.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden' }, each.map((f) => FramedCard(f, null, 'small', { share: true }))));
+      body.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden' }, each.map((f, i) => FramedCard(f, null, 'small', { share: i === 0, text: night }))));
     } else {
-      const w = (e.winnerIds || []).map(nameOf);
-      body.appendChild(h('p', { class: 'headline', style: 'text-align:center' }, w.length > 1 ? `${listNames(w)} shared it.` : `${w[0] || 'Someone'} took it.`));
+      // C29(a): nothing framed tonight — the winner's best fake closes the show, in an ink frame (never "Framed"), with its
+      // print, the caption, "Nick · fooled four" and the one Share; "Nick took it." is the small-caps label over the card
+      const best = bestFake(e, (e.winnerIds || [])[0]);
+      if (best && best.caption && best.cartoonId != null) {
+        const entry = { cartoonId: best.cartoonId, image: best.image || `card_${best.cartoonId}.jpg`, caption: best.caption, author: w[0] || 'Someone', at: now(), fooled: best.fooled,
+          table: seated(g).filter((p) => p.id !== (e.winnerIds || [])[0]).map(shownName) };
+        try { prewarmShare(entry); } catch (er) { /* shares anyway */ }
+        body.appendChild(FramedCard(entry, took, null, { share: true, kind: 'best', by: `${entry.author} · fooled ${numWord(best.fooled || 0)}`, text: night }));
+      } else {
+        body.appendChild(h('p', { class: 'headline', style: 'text-align:center' }, took));
+        const sb = TextBtn('Share', () => once('share:night', () => shareNightText(night, sb)));
+        body.appendChild(h('p', { class: 'by with-share lone', style: 'text-align:center' }, sb));
+      }
       if (framed.length > 1) body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-top:10px' }, noVotesLine(framed.length)));
     }
   }
@@ -1424,10 +1698,9 @@ function Ending(oldPrint) {
   } else {
     if (hostMe) foot.appendChild(Primary('Play again', () => once('play_again', () => send({ type: 'play_again' }))));
     else foot.appendChild(Line(`${nameOf(g.hostId)} has the deck.`));   // B35(a)
-    foot.appendChild(Secondary('Done', () => { net.leaveRoom(); S.view = null; go('home'); }));
-    // B28: the night, pasteable, and the Gallery (the framed line pointed to it with no way there)
-    const sn = TextBtn('Share the night', () => once('share:night', () => shareNightText(nightText(g), sn)));
-    foot.appendChild(h('div', { class: 'links sc text-row' }, sn, h('span', { class: 'sep' }, '·'),
+    foot.appendChild(Secondary('Done', () => leaveTable()));   // D14: the same path as Leave — the returning beat and its timer cleared
+    // C30: the foot's text row is the Gallery alone (the one Share is on the card's by-line)
+    foot.appendChild(h('div', { class: 'links sc text-row' },
       h('a', { class: 'btn-text', href: '#/gallery', onclick: (ev) => { ev.preventDefault(); go('gallery'); } }, 'The Gallery')));
   }
   screen.appendChild(foot);
@@ -1441,16 +1714,23 @@ function bestFake(e, pid) {
   const s = (e.standings || []).find((x) => x.pid === pid);
   return s && s.best && s.best.fooled > 0 ? s.best : null;
 }
+const fooledTimes = (n) => (n === 0 ? 'fooled nobody' : n === 1 ? 'fooled once' : n === 2 ? 'fooled twice' : `fooled ${n} times`);   // F5
 const numWord = (n) => ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
 function FramedCard(f, label, size, opts = {}) {
+  const best = opts.kind === 'best';   // C29: the ink frame, the ink label; the accent is for a frame
   const img = h('img', { src: imageUrl(f.image || `card_${f.cartoonId}.jpg`), alt: 'Cartoon' });
-  const print = h('figure', { class: 'print poster accent', role: 'button', tabindex: '0', onclick: () => openZoom(imageUrl(f.image || `card_${f.cartoonId}.jpg`)) }, img);
-  return h('div', { class: 'framed-card' + (size ? ' ' + size : '') },
-    label ? h('p', { class: 'sc', style: 'color:var(--accent);margin-bottom:10px' }, label) : null,
+  const print = h('figure', { class: 'print poster ' + (best ? 'real' : 'accent'), role: 'button', tabindex: '0', onclick: () => openZoom(imageUrl(f.image || `card_${f.cartoonId}.jpg`)) }, img);
+  let share = null;
+  if (opts.share) {
+    share = best ? TextBtn('Share', () => once('share:best', () => shareBestEntry(f, { text: opts.text }, share)), { class: 'btn-text share' })
+      : ShareBtn(f, { label, text: opts.text });
+  }
+  return h('div', { class: 'framed-card' + (size ? ' ' + size : '') + (best ? ' best' : '') },
+    label ? h('p', { class: 'sc', style: (best ? 'color:var(--ink);' : 'color:var(--accent);') + 'margin-bottom:10px' }, label) : null,
     print,
     h('p', { class: 'caption' }, f.caption),
-    // B27: the by-line carries the Share control, so Play again / Done stay in view on a short phone
-    h('p', { class: 'by' + (opts.share ? ' with-share' : '') }, h('span', null, opts.by || f.author || 'Someone'), opts.share ? ShareBtn(f, { label }) : null));
+    // B27: the by-line carries the Share control, so Play again / Done stay in view on a short phone (D3: the dot is a span)
+    h('p', { class: 'by' + (opts.share ? ' with-share' : '') }, h('span', null, opts.by || f.author || 'Someone'), share ? h('span', { class: 'sep', 'aria-hidden': 'true' }, '·') : null, share));
 }
 
 // ---------- network wiring ----------
@@ -1473,6 +1753,13 @@ function wire() {
       }
       S.returning = null;
     }
+    // C24 / D9: a phone in the Gallery stays there; a phone in the How to play stays in the demo while the room is in the
+    // lobby (the demo re-reads nothing), and is brought to the game through go() the moment the phase moves on, so the
+    // demo's timers stop. render() is never called under the demo.
+    if (S.route === 'howto') {
+      if (m.game.phase === 'lobby') { autoAdvance(m.game); return; }
+      go('game'); autoAdvance(m.game); return;
+    }
     if (S.route !== 'gallery') S.route = 'game';
     autoAdvance(m.game);
     render();
@@ -1486,7 +1773,7 @@ function wire() {
     render();
   });
   net.on('ack', (m) => { if (m && m.text && S.captionCid && m.cid === S.captionCid) { S.sentDraft = m.text; if (S.route === 'game') render(); } });
-  net.on('kicked', () => { S.view = null; S.error = 'The host removed you from the table.'; go('join'); });
+  net.on('kicked', () => { S.view = null; S.error = 'The host removed you from the table.'; go('join'); });   // go(): a demo under it stops (D9)
   net.on('caption_check', (m) => { S.typo = m; render(); });
   net.on('gallery', () => { if (S.route === 'gallery') render(); });
   // S10: a quiet "Reconnecting…" in the strip once the socket has been down for 2 s; it clears on the next state
@@ -1515,6 +1802,8 @@ export function boot() {
     import('./dev/fixtures.js').then(({ fixtures }) => {
       const f = fixtures[fixture];
       if (!f) { ROOT.textContent = `No fixture named ${fixture}.`; return; }
+      // C35: a Home that remembers the Gallery — the harness seeds one framed entry
+      if (params.get('gallery')) net.store.set('cc.gallery', [{ cartoonId: 565, image: 'card_565.jpg', caption: 'We lost the dog to a rival show.', author: 'Dana', at: f.now || Date.now(), table: ['Nick', 'Sam', 'Lee'] }]);
       if (f.screen) { S.route = f.screen; render(); return; }
       S.view = f.game; S.you = f.you; S.demoNow = f.now; S.route = 'game';
       // Fixtures carry a frozen clock; let it run from there.

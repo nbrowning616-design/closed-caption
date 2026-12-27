@@ -49,7 +49,7 @@ test('a game replays from its seed', () => {
 });
 
 /* ── scoring, hand-computed (BRIEF §2) ── */
-test('scoring A: blind double down on the real one, steal on a fake (consolation + writer), late chip', () => {
+test('scoring A: blind double down on the real one, steal on a fake (no consolation — C1; the writer is still paid), late chip', () => {
   const t = tableWhere(faceDownIsFake);
   const [nick, sam, dana] = [t.pid(0), t.pid(1), t.pid(2)];
   assert.equal(t.dealer, nick);
@@ -73,10 +73,11 @@ test('scoring A: blind double down on the real one, steal on a fake (consolation
   assert.equal(t.g.phase, 'reveal');
   t.revealAll();
   assert.equal(score(t, 1), 4 + 2);   // Sam: two blind chips on the real (+4), writer +2 for Nick's chip on Sam's fake
-  assert.equal(score(t, 2), 1);       // Dana: consolation for the stolen chip
+  assert.equal(score(t, 2), 0);       // Dana: nothing — C1 cut the +1 consolation for a chip stolen off a fake
   assert.equal(score(t, 0), 2 + 1);   // Nick: writer +2 (Dana's chip stays on his fake), late +1; nothing for the stolen chip
   assert.equal(fooled(t, 0), 1); assert.equal(fooled(t, 1), 1); assert.equal(fooled(t, 2), 0);
-  assert.deepEqual(t.view(nick).roundScores, { [nick]: 3, [sam]: 6, [dana]: 1 });
+  assert.deepEqual(t.view(nick).roundScores, { [nick]: 3, [sam]: 6, [dana]: 0 });
+  assert.ok(t.view(nick).captions.every(c => c.points.every(p => p.why !== 'returned')), 'C1: `returned` is never sent');
 });
 
 test('scoring B: the Closed Caption is the real one: +5 per blind chip, a stolen one pays the dealer +5', () => {
@@ -115,7 +116,7 @@ test("scoring C: dealer's revenge +4 when no other player's chip ends on the rea
   for (const p of [nick, sam, dana]) t.do({ type: 'pass', pid: p });
   t.revealAll();
   assert.equal(score(t, 0), 2 + 4);
-  assert.equal(score(t, 1), 1 + 2);
+  assert.equal(score(t, 1), 2);       // writer only: Sam's stolen chip sat on Dana's fake and pays Sam nothing (C1)
   assert.equal(score(t, 2), 2);
   assert.ok(t.view(sam).captions.find(c => c.real).points.some(p => p.why === 'revenge' && p.pts === 4));
 });

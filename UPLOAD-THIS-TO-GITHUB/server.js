@@ -535,6 +535,7 @@ function onMessage(ws, raw) {
     case 'bet': return act(room, ws, { type: 'bet', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [] }, key);
     case 'more_time': return act(room, ws, { type: 'more_time', pid }, key);
     case 'steal': return act(room, ws, { type: 'steal', pid, chipId: String(msg.chipId || '') }, key);
+    case 'steal_eye': return act(room, ws, { type: 'steal_eye', pid, chipId: msg.chipId === null || msg.chipId === undefined || msg.chipId === '' ? null : String(msg.chipId) }, key);   // C7
     case 'next': return act(room, ws, { type: 'next', pid, from: String(msg.from || '') }, key);
     case 'pass': return act(room, ws, { type: 'pass', pid }, key);
     case 'bravo': return act(room, ws, { type: 'bravo', pid, key: String(msg.key || ''), ...(typeof msg.on === 'boolean' ? { on: msg.on } : {}) }, key);

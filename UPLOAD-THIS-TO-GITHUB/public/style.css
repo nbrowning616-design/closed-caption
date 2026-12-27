@@ -180,10 +180,15 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
   min-height: 24px; margin-bottom: 10px; color: var(--muted);
 }
 .strip > .strip-label, .strip-row > .strip-label { min-width: 0; flex: 1 1 auto; }
+.strip-row > .sc.strip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* C15: the waiting list in the label slot */
 .strip .headline { color: var(--ink); font-size: 22px; line-height: 1.1; white-space: nowrap; }
 /* The dealer's "Take a chip." beside Leave, the held chip and "See the cartoon" at 360: the chip stands alone there (its word
    would push the headline onto three lines) */
-@media (max-width: 375px) { .screen.full-list .strip .in-hand .sc { display: none; } }
+@media (max-width: 375px) {
+  .screen.full-list .strip .in-hand .sc { display: none; }
+  .screen.full-list .strip-row > .sc.strip-label { font-size: 12px; letter-spacing: 0.03em; }   /* C15: "Waiting for Dana." beside the chip and See the cartoon */
+  .screen.full-list .strip .strip-right { gap: 10px; }
+}
 /* Leave (owner, Dec 26): top-left of every in-room screen, small caps, muted, a 44 px target whose box reaches up into the
    screen's top padding rather than down over the print */
 .strip > .leave, .strip-row > .leave { flex: none; align-self: flex-start; min-height: 44px; margin: -14px 2px -6px -8px; }   /* the box ends at the strip's margin edge, never over the print */
@@ -200,7 +205,7 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 /* Bets and Late: the strip is two rows — the usual row (Leave · who deals · the held chip / See the cartoon), then the instruction */
 .strip.two { flex-direction: column; align-items: stretch; gap: 6px; }   /* 6 px: Leave's 44 px box ends above the instruction */
 .strip-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 24px; }
-.strip .instruct { flex: 1 1 100%; color: var(--ink); font-size: 21px; line-height: 1.15; letter-spacing: -0.005em; text-wrap: balance; }
+.strip .instruct { flex: 1 1 100%; color: var(--ink); font-size: 21px; line-height: 1.15; letter-spacing: -0.005em; text-wrap: balance; min-height: 1.15em; }   /* an empty row keeps its height: the drawing's top edge holds (C33) */
 @media (max-width: 375px) { .strip .instruct { font-size: 20px; } }
 .strip .clock { color: var(--ink); font-size: 15px; font-weight: 400; min-width: 3.2em; text-align: right; flex: none; }
 .strip .clock.urgent { color: var(--accent); }
@@ -208,8 +213,11 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 /* One plain line (server message / refusal), in the strip's left slot for four seconds; nothing moves. */
 .strip .message { color: var(--ink); font-size: 15px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: fade-in var(--fast) var(--ease); }
 .strip .message.error { color: var(--accent); }
-/* With "See the cartoon" beside it (full-list) the flip's one sentence wraps rather than ending in an ellipsis (REVIEW3_DESIGN M4) */
-.screen.full-list .strip .message { white-space: normal; overflow: visible; text-overflow: clip; }
+/* With "See the cartoon" beside it (full-list) a one-row strip's sentence wraps rather than ending in an ellipsis (REVIEW3_DESIGN M4).
+   F2: one-row phases only — under the two-row strip a wrapped label landed on the instruction; there the line takes the instruction row */
+.screen.full-list:not(.two-row) .strip .message { white-space: normal; overflow: visible; text-overflow: clip; }
+.strip .instruct.message { font-size: 21px; line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-width: 375px) { .strip .instruct.message { font-size: 20px; } }
 .strip .net { color: var(--muted); font-size: 13px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-weight: 500; flex: none; }
 .strip .see { flex: none; min-height: 44px; margin: -10px -8px -10px 0; }
 .strip .strip-right { flex: none; display: inline-flex; align-items: baseline; gap: 14px; }
@@ -234,6 +242,9 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 /* The keepsake on Scores (owner, Dec 26): set apart by a hairline above and below, the label THE REAL CAPTION in ink, 22 px */
 .keepsake { flex: none; font-style: italic; font-size: 22px; line-height: 1.25; text-align: center; max-width: 24em; margin: 0 auto; width: 100%; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 8px 0 10px; text-wrap: balance; }
 .keepsake .sc { display: block; font-style: normal; color: var(--ink); font-size: 15px; margin-bottom: 3px; }
+.keepsake .by { color: var(--muted); font-size: 13px; margin: 5px 0 0; line-height: 1.3; }   /* C11(b): FOUND BY DANA AND LEE · SAM’S CHIP, TAKEN BY NICK */
+.keepsake .by:empty { display: none; }
+.deals-next.ink { color: var(--ink); }   /* C28(a): "You deal next." */
 .print {
   position: relative;
   border: 1px solid var(--rule); padding: 12px; background: var(--paper);
@@ -248,6 +259,11 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 .print.appear { animation: fade-in 240ms var(--ease) both; }   /* first sight of a cartoon only; the print never moves (Dec 26) */
 .print.poster img { width: 100%; height: 100%; object-fit: contain; }
 
+/* C33: a width-bound print is pinned under the strip (fitPlay pinTop); the column takes the rest and the paper collects under the action */
+.screen.play.pinned-top .action { flex: 1 1 auto; justify-content: flex-start; }
+.screen.play.pinned-top .action > .btn:last-child, .screen.play.pinned-top .action > .line:last-child, .screen.play.pinned-top .action > .btn-row:last-child,
+.screen.play.pinned-top .action > .steal-slot:last-child, .screen.play.pinned-top .action > .dealer-hint { margin-top: auto; }
+.screen.play.pinned-top .action > .caps + .steal-note { margin-top: auto; }
 /* Below the figure: the action column takes only what it needs; the list shrinks first. */
 .action { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding-top: 12px; }
 .action > * { flex: none; }
@@ -272,6 +288,10 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 .sent-caption { font-style: italic; font-size: 16px; color: var(--muted); text-align: center; max-width: 28em; margin: 0 auto; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .sent-caption .typo { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .sent-caption.asking { color: var(--ink); font-size: 18px; line-height: 1.35; -webkit-line-clamp: 4; }
+/* C23: after Send the caption leads, in the list's caption style — ink, 20 px, no clamp; the waiting line beneath it at 17 px */
+.sent-caption.lead { color: var(--ink); font-size: 20px; line-height: 1.3; display: block; -webkit-line-clamp: none; overflow: visible; text-wrap: balance; }
+.sent-caption.lead + .line { font-size: 17px; }
+.first-note { text-align: center; }   /* C22 */
 .line { text-align: center; color: var(--muted); font-size: 16px; min-height: 24px; }
 .line.ink { color: var(--ink); }
 .lede { font-size: 18px; line-height: 1.35; }
@@ -333,6 +353,7 @@ li.mine .cap-letter { color: var(--muted); }
 .facedown .flipper { font-style: normal; flex: 1 1 100%; }
 .facedown .flipper .cap-text { font-style: italic; }
 .fd-label { font-weight: 500; font-size: 12px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--ink); display: block; margin-bottom: 7px; }
+.fd-label .you-tag { font-size: 12px; }   /* C16: THE CLOSED CAPTION · YOURS on one line */
 .fd-bar { display: block; height: 2px; width: 100%; max-width: 100%; background: var(--ink); margin: 8px 0 8px; }
 
 /* Chips: three honest states — ghost ring (staged, or spent in the hand), filled (placed), ring-with-core (late). */
@@ -354,7 +375,8 @@ li.mine .cap-letter { color: var(--muted); }
 .chipset.stealable .chip-tap:first-child { margin-left: -15px; }
 .chipset.stealable .who { color: var(--ink); margin-left: -6px; }
 .chipset.stealable .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ink); }
-.chipset.stealable .chip-tap.staged .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--c); }
+.chipset.stealable .chip-tap.staged .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ring, var(--c)); }   /* D12: the owner's chip inside the dealer's ring */
+.chip.eyed { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ring, var(--ink)); }   /* C7: the chip the dealer is eyeing, on every other phone */
 .chipset.stealable .chip-tap:active { background: rgba(20,20,20,0.06); }
 /* The dealer's steal list: the 44 px targets reach 10 px past their line, so wrapped lines of them need the room; the row
    clips them so a cut row's rings never rise over the sticky cue (D16) */
@@ -371,8 +393,12 @@ li.mine .cap-letter { color: var(--muted); }
 .tray .hand .chip { width: 18px; height: 18px; transition: box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .tray .clock { font-size: 24px; line-height: 1; color: var(--ink); min-width: 1.6em; }
 .tray .clock.urgent { color: var(--accent); }
-.tray .clock { margin-right: auto; }   /* the clock hugs the hand; +20 s keeps the right (the words are in the strip, Dec 26) */
-.tray .btn-text { flex: none; margin-right: -8px; }
+.tray .clock { margin-left: auto; text-align: right; }   /* C14: the clock at the right end, always; +20 s to its left */
+.tray .btn-text { flex: none; margin-left: auto; margin-right: 8px; }
+.tray .btn-text + .clock { margin-left: 0; }
+.tray .hand.spent { min-width: 44px; min-height: 44px; display: inline-flex; gap: 10px; align-items: center; padding: 0 4px; margin-left: -4px; }
+.btn-slot { height: 48px; flex: none; }   /* C14: the Place button's room once it is gone — nothing moves on Place */
+.screen.play.full-list .action > .btn-slot { margin-top: auto; }
 
 /* Bravo! */
 .bravo {
@@ -390,13 +416,27 @@ li.mine .cap-letter { color: var(--muted); }
 .bravo:active { color: var(--ink); }
 .bravo:active .w { text-decoration-color: var(--ink); }
 
-/* ---------- The steal card (owner, Dec 26): full width, in place of the list for 4 s ---------- */
-.steal-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 0 6px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); animation: fade-in var(--fast) var(--ease); overflow: hidden; }
-.steal-card .big { font-size: 28px; line-height: 1.1; letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
-.steal-card .on { font-style: italic; font-size: 20px; line-height: 1.3; max-width: 28em; }
-.steal-card .on.sc { font-style: normal; }
-.steal-card .dry { font-size: 17px; color: var(--ink); }
-@media (max-width: 375px) { .steal-card .big { font-size: 26px; } }
+/* The dealer's steal (C4 / C9): a muted note row and the button's 48 px slot, both reserved, so staging moves nothing */
+.steal-note { min-height: 20px; font-size: 15px; line-height: 20px; }
+.steal-slot { min-height: 48px; display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1.3; }
+.action > .steal-note { margin-bottom: -4px; }
+
+/* ---------- The steal card (C2 b, C3): it leads the screen, the print stepped back, until the dealer flips ---------- */
+/* F1: the figure sits in the column under the card (renderPlay moves it there); fitPlay shows it at the slack the card and
+   the Flip's reserved slot leave when that is ≥ 170 px (`card-print`, the height in --card-print), else it stays hidden. The
+   card is first and pinned; the Flip already holds its 48 px, so nothing moves when it appears. */
+.screen.stolen-card .figure { display: none; }
+.screen.stolen-card.card-print .figure { display: flex; flex: 0 0 var(--card-print, 0px); min-height: 0; height: var(--card-print, 0px); }
+.screen.stolen-card .action { flex: 1 1 auto; justify-content: flex-start; padding-top: 8px; }
+.screen.stolen-card .action > .btn { margin-top: auto; }
+.steal-card { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 6px; border-top: 1px solid var(--rule); animation: fade-in var(--fast) var(--ease); text-align: left; }
+.steal-card .big { font-size: 34px; line-height: 1.05; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
+.steal-card .on { font-style: italic; font-size: 22px; line-height: 1.3; max-width: 28em; }
+.steal-card .on .you-tag { display: block; font-style: normal; margin-top: 2px; }
+.steal-card .on.sc { font-style: normal; font-size: 15px; }
+.steal-card .stakes { font-size: 19px; line-height: 1.3; color: var(--ink); }   /* C5(a): the victim's stakes */
+.steal-card .dry { font-size: 19px; line-height: 1.3; color: var(--ink); }
+@media (max-width: 375px) { .steal-card .big { font-size: 30px; } }
 .round-list .stolen-from { color: var(--ink); }
 
 /* ---------- The flip ---------- */
@@ -409,12 +449,22 @@ li.mine .cap-letter { color: var(--muted); }
 /* ---------- Reveal: a fixed block under the print; the caption's baseline does not move between taps ---------- */
 .reveal { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 0 0; min-height: 250px; }   /* the slot sum: 16+68+22+20+20+20+44, six 6 px gaps, 4 px top (REVIEW5_DESIGN M1); revealHeight measures the round's tallest */
 .reveal .progress { color: var(--muted); font-size: 13px; min-height: 16px; }
+.reveal .progress.ink { color: var(--ink); font-size: 15px; }   /* C18: THE REAL CAPTION on top */
+.reveal .who.ink { color: var(--ink); }
+.reveal .chips-line.found { display: block; color: var(--ink); font-size: 16px; line-height: 1.3; text-wrap: balance; }   /* C11 */
+.reveal .wait { min-height: 22px; }
+.reveal .wait .line { min-height: 0; }
+.reveal .foot { min-height: 48px; }
+.reveal .bravo-btn { max-width: 14em; width: 100%; gap: 0; }
+.reveal .bravo-btn .n { font-size: 15px; font-variant-caps: normal; letter-spacing: 0; margin-left: 2px; }
+.reveal .bravo-btn[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 /* The caption on its step: 26 px (24 at 360); the real caption's step heavier — 28 px (26 at 360), the label at 15 px in ink (owner, Dec 26) */
 .reveal .big { font-style: italic; font-size: 26px; line-height: 1.25; max-width: 24em; min-height: 68px; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
 .reveal.real .big { font-size: 28px; }
 .reveal .who { font-size: 16px; min-height: 22px; }
 .reveal .who.real { color: var(--ink); display: flex; align-items: baseline; justify-content: center; gap: 6px; }
 .reveal .who.real .sc { font-size: 15px; color: var(--ink); }
+.reveal .who.real:empty { min-height: 22px; }
 @media (max-width: 375px) {
   .reveal .big { font-size: 24px; }
   .reveal.real .big { font-size: 26px; }
@@ -480,6 +530,16 @@ li.mine .cap-letter { color: var(--muted); }
 .invite .qr { width: 104px; height: 104px; display: block; }
 .seat-notes { margin: 8px 0 0; display: flex; flex-direction: column; gap: 2px; }
 .seat-notes:empty { display: none; }
+.head .head-links { display: inline-flex; align-items: center; gap: 0; }   /* C24(b): How to play · Gallery */
+.head .head-links .sep { color: var(--rule); }
+.head .head-links .btn-text { display: inline-flex; align-items: center; padding: 0 6px; white-space: nowrap; }
+.head .head-links .btn-text:last-child { margin-right: -6px; }
+.head .wordmark { white-space: nowrap; }
+@media (max-width: 375px) {
+  .lobby .head:has(.head-links a + .sep) .wordmark { font-size: 19px; }   /* the guest's header: Leave · the title · How to play · Gallery */
+  .lobby .head:has(.head-links a + .sep) .head-links .btn-text { font-size: 12px; padding: 0 4px; letter-spacing: 0.04em; }
+}
+.lobby .settings-line { text-align: center; margin: 14px 0 0; font-size: 15px; }   /* C26 */
 /* D4: the code, seats and settings scroll in a box of their own; Start stays at the lobby's foot */
 .screen.lobby { height: 100vh; height: 100dvh; flex: none; overflow: hidden; }
 .lobby-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; }
@@ -496,11 +556,16 @@ li.mine .cap-letter { color: var(--muted); }
 /* B17: the cover print — hairline frame, 12 px margin, no caption; at most 34vh tall (26vh on a short phone) */
 .home .print.cover { display: block; margin: 0 auto; width: fit-content; max-width: 100%; }
 .home .print.cover img { max-height: 34vh; width: auto; max-width: 100%; object-fit: contain; }
+.home .print.cover.remembered img { max-height: 26vh; margin: 0 auto; }
+.home .print.cover figcaption { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.home .print.cover figcaption .caption { display: block; max-width: 24em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: balance; }
+.home .print.cover figcaption .credit { color: var(--muted); }
 .code-static { font-size: 40px; letter-spacing: 0.22em; padding-left: 0.22em; text-align: center; line-height: 1.3; min-height: 48px; border-bottom: 1px solid var(--rule); }
 @media (max-height: 700px) {
   .home { gap: 16px; }
   .home .wordmark { font-size: 44px; }
   .home .print.cover img { max-height: 26vh; }
+  .home .print.cover.remembered img { max-height: 19vh; }
 }
 .home .tag { font-size: 19px; font-style: italic; color: var(--ink); }
 .home .links { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
@@ -554,7 +619,10 @@ li.mine .cap-letter { color: var(--muted); }
 .ending .foot .text-row .sep { color: var(--rule); }
 .framed-card .by.with-share { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 2px; min-height: 32px; }
 .framed-card .by.with-share .btn-text { min-height: 44px; margin: -6px 0; }
-.framed-card .by.with-share .btn-text::before { content: "·"; color: var(--rule); margin-right: 10px; }
+.framed-card .by.with-share .sep, .by.with-share.lone .sep { color: var(--rule); margin: 0 4px 0 8px; }   /* D3: a span on the baseline, not a ::before inside the control */
+.by.with-share.lone { color: var(--muted); margin-top: 10px; }
+.framed-card.best .print { border-color: var(--ink); }   /* C29: the ink frame, never the accent */
+.ending .provisional-note { text-align: center; margin-top: 12px; }   /* C31(a) */
 .framed-card { text-align: center; display: flex; flex-direction: column; align-items: center; min-height: 0; }
 .framed-card .print { display: inline-block; max-width: 100%; min-height: 0; }
 .framed-card .print img { max-height: 42vh; width: auto; max-width: 100%; }
@@ -575,8 +643,14 @@ li.mine .cap-letter { color: var(--muted); }
 .ending .vote-line .clock { flex: none; font-size: 20px; line-height: 1; color: var(--ink); min-width: 1.6em; text-align: right; }
 .ending .vote-line .clock.urgent { color: var(--accent); }
 .vote-list .by { display: block; color: var(--muted); font-size: 14px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-weight: 500; }
-.vote-list button[aria-pressed="true"] .caption { color: var(--accent); }
-.vote-list button[aria-pressed="true"] .print { border-color: var(--accent); }
+.vote-list button[aria-pressed="true"] .caption { font-weight: 500; }   /* D8: your vote in ink and words; the accent is for FRAMED */
+.vote-list button[aria-pressed="true"] .print { border-color: var(--ink); }
+.vote-list button[aria-pressed="true"] .by { color: var(--ink); }
+.vote-list.three .print { width: 28%; }   /* D11: three or more entries, smaller thumbnails */
+.vote-list.three button { padding: 12px 0 10px; gap: 6px; }
+.ending.vote .body { overflow-y: auto; scrollbar-width: none; min-height: 0; }
+.ending.vote .body::-webkit-scrollbar { display: none; }
+.ending.fixed .foot { margin-top: 14px; }
 .vote-list .votes { color: var(--muted); }
 .vote-list .won .print { border-color: var(--accent); }
 

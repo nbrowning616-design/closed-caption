@@ -157,7 +157,7 @@ test('B1: no line at the flip; captions[].wasFaceDown is true on the face-down r
 });
 
 /* ── B9(a): fooled per caption ── */
-test('B9(a): captions[].fooled is the chips on a fake from its reveal onward, 0 before and 0 on the real one', () => {
+test('B9(a)/C32: captions[].fooled is the people a fake fooled from its reveal onward (fooledChips the chips), 0 before and 0 on the real one', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam, dana, lee] = t.pids;
   t.next('read');
@@ -165,11 +165,13 @@ test('B9(a): captions[].fooled is the chips on a fake from its reveal onward, 0 
   toReveal(t, (p) => plan[p.id]);
   const samKey = fakeBy(t, 1);
   const vf = (key) => t.view(nick).captions.find(c => c.key === key).fooled;
-  if (!t.g.captions.find(c => c.key === samKey).revealed) assert.equal(vf(samKey), 0);
+  const vc = (key) => t.view(nick).captions.find(c => c.key === key).fooledChips;
+  if (!t.g.captions.find(c => c.key === samKey).revealed) { assert.equal(vf(samKey), 0); assert.equal(vc(samKey), 0); }
   t.revealAll();
-  assert.equal(vf(samKey), 3);                       // Nick's two and Dana's one (one of them may now be the dealer's by the steal; it still counts)
+  assert.equal(vf(samKey), 2);                       // C32: Nick and Dana — two people, though Nick put two chips there
+  assert.equal(vc(samKey), 3);                       // the chips: Nick's two and Dana's one (one may now be the dealer's by the steal; it still counts)
   assert.equal(vf(fakeBy(t, 2)), 1);
-  assert.equal(vf(t.realKey()), 0);
+  assert.equal(vf(t.realKey()), 0); assert.equal(vc(t.realKey()), 0);
   assert.equal(vf(fakeBy(t, 3)), 0);
 });
 
@@ -323,15 +325,15 @@ test('B32(b): ending.standings[].best is each player’s most-fooling fake this 
       betFor: (p) => [t.fakeKeyNotBy(p.id)],
       onReveal: (t) => {
         t.revealAll();
-        for (const c of t.g.captions) if (c.authorId !== 'real') (seen[c.authorId] = seen[c.authorId] || []).push({ text: c.text, fooled: t.g.chips.filter(ch => ch.key === c.key).length, round: t.g.round, cartoonId: t.g.cartoon.id });
+        for (const c of t.g.captions) if (c.authorId !== 'real') (seen[c.authorId] = seen[c.authorId] || []).push({ text: c.text, fooled: new Set(t.g.chips.filter(ch => ch.key === c.key).map(ch => ch.placedBy)).size, chips: t.g.chips.filter(ch => ch.key === c.key).length, round: t.g.round, cartoonId: t.g.cartoon.id });
       },
     });
     t.next('scores');
   }
   for (const pid of t.pids) {
-    const want = seen[pid].reduce((b, x) => (!b || x.fooled >= b.fooled ? x : b), null);
+    const want = seen[pid].reduce((b, x) => (!b || x.fooled > b.fooled || (x.fooled === b.fooled && x.chips >= b.chips) ? x : b), null);   // C32: people, then chips, then the later round
     const got = t.view(nick).ending.standings.find(s => s.pid === pid).best;
-    assert.deepEqual(got, { caption: want.text, fooled: want.fooled, cartoonId: want.cartoonId, round: want.round });
+    assert.deepEqual(got, { caption: want.text, fooled: want.fooled, chips: want.chips, cartoonId: want.cartoonId, round: want.round });
   }
   assert.ok(t.view(nick).ending.standings.some(s => s.best.fooled > 0));
   // a player who never wrote: null

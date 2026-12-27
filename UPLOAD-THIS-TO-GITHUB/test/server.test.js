@@ -556,3 +556,33 @@ test('B12(b)/D5: /g/<code> serves the room’s OG tags and window.CC_ROOM; / get
   hostile.close();
   phones.forEach(p => p.close());
 });
+
+/* ── Panel round 2, C7: steal_eye over the socket ── */
+test('C7: steal_eye from the dealer reaches every phone as view.eye; null clears; a non-dealer is refused; the steal clears it', async () => {
+  const { phones, host } = await table(3);
+  await host.ack(host.send({ type: 'start' }));
+  for (const p of phones) assert.equal((await p.ack(p.send({ type: 'caption', text: `Caption by ${pidOf(p)}.`, keep: true }))).type, 'ack');
+  await host.stateWhere(g => g.phase === 'read');
+  await host.ack(host.send({ type: 'next', from: 'read' }));
+  await phones[2].stateWhere(g => g.phase === 'bets');
+  for (const p of phones) { const g = p.state.game; await p.ack(p.send({ type: 'bet', chips: [g.captions.find(c => !c.mine && !c.faceDown).key] })); }
+  const st = await phones[1].stateWhere(g => g.phase === 'steal', 4000);
+  const sams = st.game.captions.flatMap(c => c.chips).find(ch => ch.ownerId === pidOf(phones[1]));
+  assert.equal(st.game.eye, null);
+  const e = await phones[1].ack(phones[1].send({ type: 'steal_eye', chipId: sams.id }));
+  assert.equal(e.type, 'error'); assert.equal(e.message, 'The dealer takes the chip.');
+  assert.equal((await host.ack(host.send({ type: 'steal_eye', chipId: sams.id }))).type, 'ack');
+  const seen = await phones[2].stateWhere(g => g.eye && g.eye.chipId === sams.id);
+  assert.deepEqual(seen.game.eye, { chipId: sams.id, fromId: pidOf(phones[1]), captionKey: sams.key || seen.game.captions.find(c => c.chips.some(ch => ch.id === sams.id)).key });
+  assert.equal((await host.ack(host.send({ type: 'steal_eye', chipId: null }))).type, 'ack');
+  await phones[1].stateWhere(g => g.phase === 'steal' && g.eye === null && phones[1].msgs.indexOf(seen) < phones[1].msgs.length - 1);
+  assert.equal((await host.ack(host.send({ type: 'steal_eye', chipId: sams.id }))).type, 'ack');
+  await phones[2].stateWhere(g => g.eye && g.eye.chipId === sams.id);
+  assert.equal((await host.ack(host.send({ type: 'steal', chipId: sams.id }))).type, 'ack');
+  const stolen = await phones[2].stateWhere(g => g.phase === 'stolen');
+  assert.equal(stolen.game.eye, null);
+  assert.deepEqual(stolen.game.steals, [{ round: 1, dealerId: pidOf(host), fromId: pidOf(phones[1]) }]);
+  assert.equal(host.state.game.firstGame, false);   // the host's hello carried games: 5
+  assert.equal(phones[1].state.game.firstGame, true);   // Sam's hello carried no career
+  phones.forEach(p => p.close());
+});

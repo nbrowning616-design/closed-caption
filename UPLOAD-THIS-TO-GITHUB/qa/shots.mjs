@@ -13,7 +13,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const pub = path.join(root, 'public');
 const out = path.join(here, 'shots');
+if (!filterArg()) fs.rmSync(out, { recursive: true, force: true });   // F10: a full run starts clean, so no stale shot outlives the fixture that made it
 fs.mkdirSync(out, { recursive: true });
+function filterArg() { return process.argv[2] || ''; }
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
 const server = http.createServer((req, res) => {
@@ -154,7 +156,7 @@ for (const name of names) {
           const stamp = !pr || pr.getBoundingClientRect().height < 200;
           if (fig && fig.offsetHeight > 0 && caps.scrollHeight > caps.clientHeight + 1 && (window.innerHeight <= 700 || stamp)) lists.push('the list scrolls while a stamp-sized print still shows');
           if (pr && pr.offsetHeight > 0 && pr.getBoundingClientRect().height < 100) lists.push(`a ${Math.round(pr.getBoundingClientRect().height)} px print`);
-          if (fig && fig.offsetHeight === 0 && !(see && see.offsetHeight > 0)) lists.push('the print is hidden with no "See the cartoon"');
+          if (fig && fig.offsetHeight === 0 && !(see && see.offsetHeight > 0) && !document.querySelector('.leave-confirm')) lists.push('the print is hidden with no "See the cartoon"');   // the Leave question has the row to itself for its 4 s
         }
         // Dec 26 (owner): caption type — 20 px base, 18 px dense (≥ 6), 16 px only in the nine-row compact tier under 700 px;
         // 22 px on the dealer's Read; the reveal's caption ≥ 24 px (≥ 26 on the real caption's step); the keepsake 20+ px

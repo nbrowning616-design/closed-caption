@@ -40,3 +40,13 @@ Order by impact. Include at least two proposals that cut something rather than a
 rules exclude. No defect-hunting for its own sake: a bug you find goes in a short "Defects" list at the end (those are
 fixed regardless of the vote). End with a 5-line verdict: what this game already does better than Jackbox-style party
 games, and the single change that matters most.
+
+## Round 2 (Dec 26, evening)
+Round 1's 29 adopted changes are live (see qa/round1/). The owner then played with two table-mates and asked for: bigger
+caption type, the real caption unmistakable, a plain betting instruction, Leave on every screen, and a steal that
+"should piss someone off" — all built (CLIENT_NOTES.md "Owner's night"). Round 2 reviews the game as it is now. Don't
+re-propose round-1 items that failed the vote (qa/round1/PANEL_RESULT.md). Look hardest at: the first five minutes of a
+first-time guest (link → joined → first round), the betting and steal moments as now built, the reveal and Scores as
+the banter moments, the ending and what leaves the phone, and anything that has become cluttered. Same output shape;
+write `/home/claude/cc2/qa/PANEL2_<yourname>.md`. Also run `node qa/e2e.mjs 390x844` yourself only if the screenshot
+set in qa/e2e/390x844 is older than today; otherwise read it.

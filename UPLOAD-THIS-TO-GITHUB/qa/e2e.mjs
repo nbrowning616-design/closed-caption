@@ -357,20 +357,22 @@ async function playEight() {
   const before = await host.page.locator('.caps > li').nth(targetRow).locator('.chip').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).backgroundColor));
   await steal(host, target);
   await all((p) => p.until((g) => g.phase === 'stolen', 'stolen'));
-  await sleep(4300);   // the steal card holds the list back for 4 s (Dec 26)
-  const after = await host.page.locator('.caps > li').nth(targetRow).locator('.chip').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).backgroundColor));
-  assert(after.length === before.length, `the stolen chip stays in its row (${before.length} chips before, ${after.length} after)`);
-  const changed = after.map((c, i) => c !== before[i]).filter(Boolean).length;
-  assert(changed === 1 && after.includes(rgb(COLORS[0])), `exactly one chip changed color, to the dealer’s, where it sat (${JSON.stringify({ before, after })})`);
+  await settle(400);
+  // C3: the card holds until the flip; the recolored chip is on the list that comes back with the flip
+  assert(await phones[4].has('.steal-card') && !(await phones[4].has('.caps')), 'the steal card holds on the table’s phones until the flip');
   await shot('stolen8', phones);
   await flipFromStolen(host);
   await all((p) => p.until((g) => g.phase === 'late', 'late'));
   await settle(400);
+  const after = await host.page.locator('.caps > li').nth(targetRow).locator('.chip').evaluateAll((cs) => cs.map((c) => getComputedStyle(c).backgroundColor));
+  assert(after.length === before.length, `the stolen chip stays in its row (${before.length} chips before, ${after.length} after)`);
+  const changed = after.map((c, i) => c !== before[i]).filter(Boolean).length;
+  assert(changed === 1 && after.includes(rgb(COLORS[0])), `exactly one chip changed color, to the dealer’s, where it sat (${JSON.stringify({ before, after })})`);
   // B1: the flip is silent — no "The Closed Caption was the real one." on the late-chips screen
   assert(!(await phones[4].textHas('The Closed Caption was the real one.', 300)), 'B1: the flip says nothing on the late-chips screen');
   await shot('late8', phones);
   // Lee holds one chip: "Last chip. It pays one." (he passes)
-  assert((await instruction(phones[3])).includes('Last chip. Place it, or pass.'), 'one chip in hand: the strip reads "Last chip. Place it, or pass." (Dec 26)');
+  assert((await instruction(phones[3])).includes('Last chip. It pays one. Place it, or pass.'), 'one chip in hand: the strip reads "Last chip. It pays one. Place it, or pass." (C13 a)');
   await phones[3].tapText('Pass');
   await all((p) => p.until((g) => g.phase === 'reveal', 'reveal', 30000));
   const order8 = [];
@@ -437,9 +439,22 @@ try {
   // The invite: a QR of /g/<CODE>?via=qr, the link, a Copy (D6)
   const qrPath = await nick.page.locator('.invite .qr svg path').first().getAttribute('d').catch(() => null);
   assert(qrPath && qrPath.length > 200, 'the lobby renders the invite QR code');
-  assert((await nick.text('.invite .link')).includes(`/g/${CODE}`), 'the invite shows the /g/<CODE> link');
+  assert(!(await nick.has('.invite .link')), 'C27: no printed URL under the host’s QR');
   // B15(b): the guest lobby has no QR, URL or Copy link — one Invite control; B11 / B14: the dealer line and the server's estimate
   assert(!(await sam.has('.invite .qr')) && !(await sam.has('.invite .link')) && (await sam.has('button:has-text("Invite")')), 'B15: a guest lobby shows one Invite control and no QR or link');
+  // C24(b): the guest's header has How to play · Gallery; the demo returns to the lobby. C26: the settings are one muted line.
+  assert((await sam.has('header .head-links a:has-text("How to play")')) && (await sam.has('header .head-links a:has-text("Gallery")')), 'C24(b): the guest lobby header reads How to play · Gallery');
+  assert(!(await nick.has('header .head-links a:has-text("How to play")')), 'the host’s header keeps Gallery alone');
+  assert((await sam.has('.settings-line')) && !(await sam.has('.seg')) && /min · .+ around · .+ · About \d+ minutes\./.test(await sam.text('.settings-line')), `C26: a guest sees the settings as one line ("${(await sam.text('.settings-line')).trim()}")`);
+  await sam.tap('header .head-links a:has-text("How to play")');
+  await sam.page.waitForSelector('main.howto', { timeout: 5000 });
+  assert(await sam.has('main.howto'), 'C24: How to play opens from the lobby');
+  await sleep(1200);
+  assert(await sam.has('main.howto'), 'C24: a state message while the room is in the lobby does not pull the phone out of the demo');
+  await sam.tap('main.howto .howto-foot button:has-text("Back")').catch(() => {});   // disabled on step 1: the left third goes back from step 2; use the route instead
+  await sam.page.evaluate(() => { location.hash = '#/'; });
+  await sam.page.waitForSelector('main.lobby', { timeout: 5000 });
+  assert(await sam.has('main.lobby'), 'C24: the way out of the demo is the lobby');
   assert((await nick.has('button:has-text("Copy link")')) || (await nick.has('button:has-text("Send the link")')), 'B15: the host has Send the link / Copy link');
   assert(await nick.textHas('Nick deals first.'), 'B11: the lobby says who deals first');
   assert(typeof nick.g.estimateMin === 'number' && (await nick.text('.seg-note')).includes(`About ${nick.g.estimateMin} minutes.`), `B14: the lobby shows the server’s estimate (${nick.g.estimateMin})`);
@@ -461,7 +476,7 @@ try {
   await nick.tap('.seg-opts button:has-text("1 min")');
   await nick.until((g) => g.settings.timer === 60, 'timer 60');
   await lee.until((g) => g.settings.timer === 60 && g.settings.length === 'once', 'settings reach the others');
-  assert((await lee.text('.seg-static')).includes('1 min'), 'a guest sees the settings as static text');
+  assert((await lee.text('.settings-line')).includes('1 min') && (await lee.text('.settings-line')).includes('Once around'), 'C26: the guest’s settings line follows the host live');
   await shot('lobby_set', [nick, lee]);
   // Names are text, never HTML: a fifth phone joins with markup in its name, then leaves
   const max = new Phone('max');
@@ -520,6 +535,12 @@ try {
   {
     const clock = (await nick.text('.strip .clock')).trim();
     assert(/^\d:\d\d$/.test(clock), `B25: the writing clock reads m:ss ("${clock}")`);
+    assert((await nick.page.getAttribute('#caption', 'placeholder')) === 'Write a fake caption.', 'C21: the field asks for a fake');
+    // C22: first game, first round — every phone here is new (no cc.career) and the view says so
+    assert(nick.g.firstGame === true && (await nick.textHas('Make it sound like the real one. The table bets on it.')), 'C22: the first-game line under Send');
+    // C23: Sam has sent — his caption leads, 20 px ink, then the waiting line
+    const sent = await sam.page.evaluate(() => { const c = document.querySelector('.sent-caption.lead'), l = document.querySelector('.action .line'); if (!c || !l) return null; return { fs: parseFloat(getComputedStyle(c).fontSize), color: getComputedStyle(c).color, order: c.getBoundingClientRect().top < l.getBoundingClientRect().top, line: l.textContent }; });
+    assert(sent && sent.fs >= 20 && sent.color === 'rgb(20, 20, 20)' && sent.order && /^Sent\. Waiting for /.test(sent.line), `C23: the caption leads after Send (${JSON.stringify(sent)})`);
   }
   // Nick: a typo → "Fix the spelling?" → Fix it (B24: the caption stays in view, the word underlined)
   await nick.page.fill('#caption', 'He said teh proof would be short');
@@ -565,7 +586,7 @@ try {
   assert(caps.every((c) => c.authorId === null && c.real === null && c.chips.length === 0), 'read: no authors, no reals, no chips in the view');
   const shownLetters = await sam.page.locator('.caps .cap-letter').allInnerTexts();
   assert(shownLetters.filter(Boolean).join('') === faceUp.map((c) => c.letter).join(''), `the list shows the letters continuously (${shownLetters.join('|')})`);
-  assert(await sam.textHas('Nick is reading.'), 'Sam sees "Nick is reading."');
+  assert(await sam.textHas('Nick reads them aloud.'), 'C12: Sam sees "Nick reads them aloud."');
   await settle();
   await shot('read', phones);
 
@@ -576,7 +597,13 @@ try {
   await shot('bets', phones);
   // Dec 26 (owner): the strip's instruction is the state of the bet, big and in ink; the caption type is ≥ 20 px (≥ 18 in the
   // dense metric on a short phone); the Place button says what it places
-  for (const p of phones) assert((await instruction(p)).trim() === 'Place one or two chips.', `${p.name}: the strip reads "Place one or two chips." ("${(await instruction(p)).trim()}")`);
+  for (const p of phones) assert((await instruction(p)).trim() === 'Which one is real? Place one or two chips.', `${p.name}: the strip reads "Which one is real? Place one or two chips." (C12) ("${(await instruction(p)).trim()}")`);
+  assert(!(await sam.textHas('Nick deals', 200)), 'C15: no "Nick deals" on the bets');
+  {
+    // C16: the face-down row of the phone whose caption it is reads THE CLOSED CAPTION · YOURS on the label line
+    const fdOwner = phones.find((p) => p.captions().find((c) => c.faceDown && c.mine));
+    if (fdOwner) assert(/yours/i.test(await fdOwner.page.locator('.caps li.facedown .fd-label').innerText()) && !(await fdOwner.page.locator('.caps li.facedown .cap-meta .you-tag').count()), 'C16: THE CLOSED CAPTION · YOURS on one line');
+  }
   {
     const t = await sam.page.locator('.caps .cap-text').first().evaluate((e) => ({ fs: parseFloat(getComputedStyle(e).fontSize), color: getComputedStyle(e.closest('.screen').querySelector('.strip .instruct')).color, ifs: parseFloat(getComputedStyle(e.closest('.screen').querySelector('.strip .instruct')).fontSize), dense: e.closest('.caps').classList.contains('dense') }));
     const want = H <= 700 || t.dense ? 18 : 20;
@@ -671,8 +698,13 @@ try {
   await dana.rowOf(dana.notMine(1).key).locator('.cap-tap').click();
   await dana.page.locator('button.btn-primary:has-text("Place")').click();
   await dana.until((g) => g.myBet.placed && g.myBet.chips.length === 1, 'Dana placed one');
-  assert(/^Placed\. Waiting for .+\.$/.test((await instruction(dana)).trim()), `Dana (placed, one held back) reads "Placed. Waiting for Nick." ("${(await instruction(dana)).trim()}")`);
+  assert((await instruction(dana)).trim() === 'Placed.' && /^Waiting for .+\.$/.test((await dana.text('.strip-row .strip-label')).trim()), `C15: Dana reads "Placed." with the waiting list in the label slot ("${(await instruction(dana)).trim()}" / "${(await dana.text('.strip-row .strip-label')).trim()}")`);
   assert((await dana.page.locator('.strip .in-hand .chip').count()) === 1, 'B22: the held chip is in the strip');
+  {
+    // C14: nothing moved on Place — the print, the tray's row and every caption row hold their boxes; the clock is at the right end
+    const danaBoxes = await dana.page.evaluate(() => { const r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }; const pr = document.querySelector('.figure .print'); const tray = document.querySelector('.tray'); const clock = tray && tray.querySelector('.clock'); return { print: pr ? r(pr) : null, tray: r(tray), rows: [...document.querySelectorAll('.caps > li:not(.more-cue)')].map(r), clockRight: clock ? Math.abs(clock.getBoundingClientRect().right - tray.getBoundingClientRect().right) : null, spent: document.querySelectorAll('.tray .hand.spent .chip.ghost').length, held: document.querySelectorAll('.tray .hand.spent .chip:not(.ghost)').length }; });
+    assert(danaBoxes.tray[1] - danaBoxes.tray[0] >= 40 && danaBoxes.clockRight != null && danaBoxes.clockRight <= 1 && danaBoxes.spent === 1 && danaBoxes.held === 1, `C14 / F3: after Place the tray keeps its row, the spent chip a ghost ring and the held one filled, the clock at the right (${JSON.stringify(danaBoxes)})`);
+  }
   await shot('bets_placed', [dana, nick]);
   // Nick (dealer): one chip
   await nick.rowOf(nick.notMine(0).key).locator('.cap-tap').click();
@@ -685,27 +717,48 @@ try {
   assert((await dana.page.locator('.strip .in-hand .chip').count()) === 1, 'B22: the held chip stays in the strip through the drop');
   await shot('drop', phones);
   await all((p) => p.until((g) => g.phase === 'steal', 'steal'));
-  assert(await sam.textHas('Nick is choosing a chip.'), 'Sam sees "Nick is choosing a chip."');
+  assert((await instruction(sam)).trim() === 'Nick is choosing a chip.', `C7: Sam’s instruction row reads "Nick is choosing a chip." ("${(await instruction(sam)).trim()}")`);
   assert((await instruction(nick)).trim() === 'Take a chip. Choose your enemy.', `Nick sees "Take a chip. Choose your enemy." ("${(await instruction(nick)).trim()}")`);
   await settle(300);
   await shot('steal', phones);
   // B6: Nick stages one of Sam's chips, restages Dana's, clears it, stages Sam's again and takes it with the button
-  assert(await nick.textHas('Any chip but your own.'), 'B35(c): the steal body line');
+  assert((await nick.text('.steal-slot')).trim() === 'Any chip but your own. On the real caption it pays you.' && !(await nick.has('.action .btn-primary')), 'C4(a) / C9: the stakes line in the button’s slot, no disabled button');
+  {
+    // C10: every chip on the dealer's steal list carries its owner's name
+    const named = await nick.page.evaluate(() => [...document.querySelectorAll('.caps .chipset')].every((s) => s.querySelectorAll('.chip').length === 1 && s.querySelector('.who') && s.querySelector('.who').textContent.trim()));
+    assert(named, 'C10: every chip on the dealer’s steal screen is named');
+  }
   const samChipRow = nick.g.captions.find((c) => c.chips.some((ch) => ch.ownerId === sam.pid));
   const samChip = nick.rowOf(samChipRow.key).locator('.chipset.stealable').filter({ hasText: 'Sam' }).locator('.chip-tap').first();
   must(await samChip.count() === 1, 'Nick: Sam’s chip is a steal target');
   const everyChip = await nick.page.locator('.chipset.stealable .chip-tap').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
   assert(everyChip.length >= 2 && everyChip.every(([w, h]) => w >= 44 && h >= 44), `B6: every stealable chip is its own 44 px target (${JSON.stringify(everyChip)})`);
-  assert(await nick.page.locator('button.btn-primary:has-text("Take the chip")').isDisabled(), 'B6: nothing staged, the button waits');
   await samChip.click();
-  assert(await nick.textHas('Take Sam’s chip?'), 'B6: a staged chip asks "Take Sam’s chip?"');
+  assert((await nick.text('.steal-note')).trim() === 'Real: the points are yours. Fake: nothing.' && (await nick.has('button.btn-primary:has-text("Take Sam’s chip")')) && !(await nick.textHas('Take Sam’s chip?', 200)), 'C4(b) / C9: staged → the stakes line and the one button, no question');
   assert(nick.g.phase === 'steal' && !nick.g.stolen, 'B6: staging sends nothing');
+  // D12: the staged chip is Sam's filled chip inside Nick's ring
+  const stagedLook = await nick.page.locator('.chip-tap.staged .chip').evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, shadow: getComputedStyle(e).boxShadow }));
+  assert(stagedLook.bg === rgb(COLORS[1]) && stagedLook.shadow.includes(rgb(COLORS[0])), `D12: the staged chip keeps Sam’s fill inside Nick’s ring (${JSON.stringify(stagedLook)})`);
+  // C7: every other phone sees the eye — the line in the instruction row and the ring on Sam's chip
+  await sam.until((g) => g.eye && g.eye.chipId, 'the eye reaches the table');
+  await settle(200);
+  assert((await instruction(sam)).trim() === 'Nick is eyeing your chip.', `C7: the victim reads "Nick is eyeing your chip." ("${(await instruction(sam)).trim()}")`);
+  assert((await instruction(dana)).trim() === 'Nick is eyeing Sam’s chip.', `C7: the table reads "Nick is eyeing Sam’s chip." ("${(await instruction(dana)).trim()}")`);
+  assert((await dana.page.locator('.caps .chip.eyed').count()) === 1 && (await dana.page.locator('.caps .chip.eyed').evaluate((e) => getComputedStyle(e).boxShadow)).includes(rgb(COLORS[0])), 'C7: the eyed chip wears Nick’s ring on the table’s phones');
+  assert(!(await dana.has('.action > .line')), 'C7: the muted foot line is gone (not twice)');
+  await shot('steal_eyed', [sam, dana]);
   const danaChip = nick.page.locator('.chipset.stealable').filter({ hasText: 'Dana' }).locator('.chip-tap').first();
   if (await danaChip.count()) {
     await danaChip.click();
-    assert(await nick.textHas('Take Dana’s chip?'), 'B6: another chip restages');
+    assert(await nick.has('button.btn-primary:has-text("Take Dana’s chip")'), 'B6: another chip restages');
+    await dana.until((g) => g.eye && g.eye.fromId === dana.pid, 'the eye moves');
+    await settle(150);
+    assert((await instruction(dana)).trim() === 'Nick is eyeing your chip.', 'C7: the eye follows the restaged chip');
     await danaChip.click();
-    assert(await nick.textHas('Any chip but your own.'), 'B6: tapping the staged chip clears it');
+    assert((await nick.text('.steal-slot')).includes('Any chip but your own.') && !(await nick.has('.action .btn-primary')), 'B6 / C9: tapping the staged chip clears it — the slot line is back, no button');
+    await dana.until((g) => !g.eye, 'the eye clears');
+    await settle(150);
+    assert((await instruction(dana)).trim() === 'Nick is choosing a chip.' && !(await dana.has('.caps .chip.eyed')), 'C7: unstaging clears the eye on the table’s phones');
     await samChip.click();
   }
   await shot('steal_staged', [nick]);
@@ -717,39 +770,67 @@ try {
   assert(st && st.fromId === sam.pid, 'the stolen chip came from Sam');
   // The steal is a moment (owner, Dec 26): within 1 s the victim's phone says "Nick took your chip.", the table "Nick took
   // Sam’s chip.", the dealer "You took Sam’s chip." — the caption it sat on and a dry line on a full-width card
-  assert(await sam.textHas('Nick took your chip.', Math.max(100, 1000 - (Date.now() - tTap))), `the victim sees "Nick took your chip." within 1 s (${Date.now() - tTap} ms)`);
-  const onText = nick.g.captions.find((c) => c.key === st.captionKey).text;
-  assert((await sam.text('.steal-card .on')).trim() === (onText || '').trim() || !onText, 'the victim’s card carries the caption the chip sat on');
-  assert((await dana.text('.steal-card .big')).trim() === 'Nick took Sam’s chip.', `the table sees "Nick took Sam’s chip." ("${(await dana.text('.steal-card .big')).trim()}")`);
-  assert((await nick.text('.steal-card .big')).trim() === 'You took Sam’s chip.' && (await nick.text('.steal-card .dry')).includes('the points are yours'), 'the dealer sees "You took Sam’s chip." and the points line');
+  const onCap = nick.g.captions.find((c) => c.key === st.captionKey);
+  const offWord = onCap.faceDown ? 'off the Closed Caption' : `off ${onCap.letter}`;
+  assert(await sam.textHas(`Nick took your chip ${offWord}.`, Math.max(100, 1000 - (Date.now() - tTap))), `C6: the victim sees "Nick took your chip ${offWord}." within 1 s (${Date.now() - tTap} ms)`);
+  const onText = onCap.text;
+  assert((await sam.text('.steal-card .on')).trim().replace(/\s*yours$/, '') === (onText || '').trim() || !onText, 'the victim’s card carries the caption the chip sat on');
+  assert((await dana.text('.steal-card .big')).trim() === `Nick took Sam’s chip ${offWord}.`, `the table sees "Nick took Sam’s chip ${offWord}." ("${(await dana.text('.steal-card .big')).trim()}")`);
+  assert((await nick.text('.steal-card .big')).trim() === `You took Sam’s chip ${offWord}.` && (await nick.text('.steal-card .dry')).includes('the points are yours'), 'the dealer sees "You took Sam’s chip off …" and the points line');
+  // C5(a): the victim's stakes; D10: the writer of the caption sees "yours" under it
+  const stolenChip = onCap.chips.find((ch) => ch.id === st.chipId);
+  const price = stolenChip && stolenChip.blind === false ? 'that point is' : onCap.faceDown ? 'those five points are' : 'those two points are';
+  assert((await sam.text('.steal-card .stakes')).trim() === `If that one is real, ${price} Nick’s now.`, `C5(a): the victim reads the stakes ("${(await sam.text('.steal-card .stakes')).trim()}")`);
+  assert(!(await dana.has('.steal-card .stakes')), 'C5(a): the stakes line is the victim’s only');
+  const writer = phones.find((p) => p.captions().find((c) => c.key === st.captionKey && c.mine));
+  if (writer) assert(/yours/i.test(await writer.text('.steal-card .on')), 'D10: the writer’s own fake under the card is marked yours');
   const dry1 = { victim: (await sam.text('.steal-card .dry')).trim(), table: (await dana.text('.steal-card .dry')).trim() };
   assert(dry1.victim && dry1.table && !/!/.test(dry1.victim + dry1.table), `dry lines, no exclamation marks (${JSON.stringify(dry1)})`);
-  assert((await sam.page.locator('.steal-card .big').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))) >= 26, 'the card’s line is large');
-  const nextBtn = nick.page.locator('button:has-text("Flip the Closed Caption")');
-  if (Date.now() - tStolen < 3500) assert(!(await nextBtn.isVisible()), 'B2: the Flip is held back for the 4 s beat');
-  await shot('stolen_card', phones);
-  await sleep(Math.max(0, 4300 - (Date.now() - tStolen)));
-  assert(!(await sam.has('.steal-card')) && (await sam.has('.caps')), 'after 4 s the card gives way to the list');
+  // C2(b): the card leads the screen on every phone — the headline at the top at 34 px (30 at ≤ 375). F1: the print sits under
+  // the card when the card (and the dealer's Flip slot) leave it ≥ 170 px; otherwise the figure stays hidden.
+  const cardGeom = (p) => p.page.evaluate(() => {
+    const b = document.querySelector('.steal-card .big'), card = document.querySelector('.steal-card'), pr = document.querySelector('.figure .print'); if (!b) return null;
+    const shown = !!(pr && pr.offsetHeight > 0 && getComputedStyle(pr.closest('.figure')).display !== 'none');
+    const r = shown ? pr.getBoundingClientRect() : null;
+    return { fs: parseFloat(getComputedStyle(b).fontSize), top: Math.round(b.getBoundingClientRect().top), cardBottom: Math.round(card.getBoundingClientRect().bottom), print: shown, printTop: r ? Math.round(r.top) : null, printH: r ? Math.round(r.height) : null, foot: window.innerHeight };
+  });
+  const cards0 = {};
   for (const p of phones) {
-    const li = p.rowOf(st.captionKey);
-    const colors = await li.locator('.chipset').evaluateAll((sets) => sets.map((s) => ({ who: (s.querySelector('.who') || {}).textContent, c: [...s.querySelectorAll('.chip')].map((i) => getComputedStyle(i).backgroundColor) })));
-    const nickSet = colors.find((x) => x.who === 'Nick');
-    assert(nickSet && nickSet.c.every((c) => c === rgb(COLORS[0])), `${p.name}: the stolen chip is Nick’s color where it sits (${JSON.stringify(colors)})`);
-    const line = await p.text();
-    assert(/Nick takes Sam[’']s chip\./.test(line), `${p.name}: shows "Nick takes Sam’s chip."`);
+    const card = await cardGeom(p); cards0[p.name] = card;
+    assert(card && card.fs >= (W <= 375 ? 30 : 34) && card.top < 140, `${p.name}: C2(b) the card leads the screen (${JSON.stringify(card)})`);
+    if (card.print) assert(card.printTop >= card.cardBottom && card.printH >= 170, `${p.name}: F1 the print sits under the card, ≥ 170 px (${JSON.stringify(card)})`);
+    else assert(card.foot - card.cardBottom < 170 + 48 + 24 + 40, `${p.name}: F1 the print is hidden only when it could not have ≥ 170 px (${JSON.stringify(card)})`);
   }
+  const nextBtn = nick.page.locator('button:has-text("Flip the Closed Caption")');
+  if (Date.now() - tStolen < 2000) assert(!(await nextBtn.isVisible()), 'B2: the Flip is held back for the 2.5 s beat');
+  await shot('stolen_card', phones);
+  await sleep(Math.max(0, 2800 - (Date.now() - tStolen)));
+  assert(await nextBtn.isVisible(), 'C3: the dealer’s Flip is under the card after 2.5 s');
+  for (const p of phones) {   // F1: nothing moved when the Flip appeared
+    const c1 = await cardGeom(p); const c0 = cards0[p.name];
+    assert(c1 && c1.top === c0.top && c1.print === c0.print && c1.printTop === c0.printTop && c1.printH === c0.printH, `${p.name}: F1 the card and the print hold when the Flip appears (${JSON.stringify(c0)} → ${JSON.stringify(c1)})`);
+  }
+  // C3: the card holds — 6 s in, nobody has moved on and every phone still shows it
+  await sleep(Math.max(0, 6000 - (Date.now() - tStolen)));
+  for (const p of phones) assert((await p.has('.steal-card')) && !(await p.has('.caps')), `${p.name}: C3 the card holds until the flip (6 s in)`);
   await shot('stolen', phones);
 
   /* ── Flip (one tap, from the Stolen screen) → Late ── */
   await flipFromStolen(nick);
   await all((p) => p.until((g) => g.phase === 'flip' && g.flipped, 'flipping'));
   await sleep(600);
+  for (const p of phones) {
+    const li = p.rowOf(st.captionKey);
+    const colors = await li.locator('.chipset').evaluateAll((sets) => sets.map((s) => ({ who: (s.querySelector('.who') || {}).textContent, c: [...s.querySelectorAll('.chip')].map((i) => getComputedStyle(i).backgroundColor) })));
+    const nickSet = colors.find((x) => x.who === 'Nick');
+    assert(nickSet && nickSet.c.every((c) => c === rgb(COLORS[0])), `${p.name}: the stolen chip is Nick’s color where it sits, on the list that returns with the flip (${JSON.stringify(colors)})`);
+  }
   await shot('flip_turning', phones);
   await all((p) => p.until((g) => g.phase === 'late', 'late'));
   assert(dana.g.captions.find((c) => c.faceDown).text, 'after the flip the face-down text is there');
   assert(!(await dana.textHas('The Closed Caption was the real one.', 300)), 'B1: no flip line on the late-chips screen');
-  assert((await instruction(dana)).trim() === 'Last chip. Place it, or pass.', `Dec 26: the late strip reads "Last chip. Place it, or pass." ("${(await instruction(dana)).trim()}")`);
-  assert(/^Waiting for .+\.$/.test((await instruction(sam)).trim()), `Sam (no chips) reads "Waiting for …" ("${(await instruction(sam)).trim()}")`);
+  assert((await instruction(dana)).trim() === 'Last chip. It pays one. Place it, or pass.', `C13(a): the late strip reads "Last chip. It pays one. Place it, or pass." ("${(await instruction(dana)).trim()}")`);
+  assert((await instruction(sam)).trim() === 'No chips in hand.' && /^Waiting for .+\.$/.test((await sam.text('.strip-row .strip-label')).trim()), `C15: Sam (no chips) reads "No chips in hand." with the waiting list in the label slot ("${(await instruction(sam)).trim()}")`);
   await settle(300);
   await shot('late', phones);
   // Nick passes; Dana places her last chip
@@ -775,11 +856,28 @@ try {
       const fd = !!c.wasFaceDown;
       const said = await sam.textHas('The Closed Caption was the real one.', 300);
       const who = await sam.text('.reveal .who');
-      assert(said === fd && who.includes('The Closed Caption.') === fd, `B1: the real caption's step says it was the Closed Caption exactly when it was (wasFaceDown ${fd}, line ${said}, who "${who.trim()}")`);
-      // Dec 26 (owner): the real caption is unmistakable — the label in ink at 15 px, the caption 28 px (26 at 360), the ink frame,
-      // and the dealer's Next held 1.5 s (0.5 on a fake's step)
-      const rs = await sam.page.evaluate(() => { const b = document.querySelector('.reveal .big'), l = document.querySelector('.reveal .who.real .sc'), pr = document.querySelector('.figure .print'); return { fs: parseFloat(getComputedStyle(b).fontSize), lfs: parseFloat(getComputedStyle(l).fontSize), lcol: getComputedStyle(l).color, frame: getComputedStyle(pr).borderTopColor, label: l.textContent }; });
-      assert(rs.fs >= (W <= 375 ? 26 : 28) && rs.lfs >= 15 && rs.lcol === 'rgb(20, 20, 20)' && rs.frame === 'rgb(20, 20, 20)' && /real caption/i.test(rs.label), `the real step: ${JSON.stringify(rs)}`);
+      assert(!said && who.includes('The Closed Caption.') === fd, `B1 / F7: the body alone says it was the Closed Caption, exactly when it was (wasFaceDown ${fd}, strip line ${said}, who "${who.trim()}")`);
+      // Dec 26 (owner) / C18: the real caption is unmistakable — THE REAL CAPTION as the kicker on top in ink at 15 px, no "5 of 5",
+      // the caption 28 px (26 at 360), the ink frame, and the dealer's Next held 1.5 s (0.5 on a fake's step)
+      const rs = await sam.page.evaluate(() => { const b = document.querySelector('.reveal .big'), l = document.querySelector('.reveal .progress'), pr = document.querySelector('.figure .print'); return { fs: parseFloat(getComputedStyle(b).fontSize), lfs: parseFloat(getComputedStyle(l).fontSize), lcol: getComputedStyle(l).color, frame: getComputedStyle(pr).borderTopColor, label: l.textContent, above: l.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 1 }; });
+      assert(rs.fs >= (W <= 375 ? 26 : 28) && rs.lfs >= 15 && rs.lcol === 'rgb(20, 20, 20)' && rs.frame === 'rgb(20, 20, 20)' && /^the real caption$/i.test(rs.label.trim()) && rs.above, `C18: the real step: ${JSON.stringify(rs)}`);
+      assert(!(await sam.textHas(' of 5', 100)) && !(await sam.textHas('5 of', 100)), 'C18: no counter on the real caption’s step');
+      {
+        // C11: who found it, by placer — and whose chip was taken from whom; C19: "You found it." on a finder's phone
+        const finders = c.foundBy || [];
+        const stolenOn = c.takenFrom || [];
+        const found = (await dana.text('.reveal .found')).trim();
+        if (!finders.length) assert(/^Nobody found it\./.test(found), `C11: "Nobody found it." ("${found}")`);
+        else {
+          const names = finders.filter((id) => id !== dana.pid).map((id) => phones.find((p) => p.pid === id).name.replace(/^./, (m) => m.toUpperCase()));
+          const you = finders.includes(dana.pid);
+          const first = found.split('. ')[0] + '.';
+          assert((you ? /^(You found it\.|Found by you\b)/ : /^Found by /).test(first) && names.every((n) => first.includes(n)) && !first.includes('Dana'), `C11 / C19: the found line names the finders, the reader as "you" ("${found}", foundBy ${JSON.stringify(finders)})`);
+        }
+        for (const t of stolenOn) assert(found.includes(`chip, taken by ${phones.find((p) => p.pid === t.byId).name.replace(/^./, (m) => m.toUpperCase())}.`), `C11: the stolen chip on the real caption is named ("${found}")`);
+        if (stolenOn.length) assert(/, (Sam’s|your|Dana’s|Lee’s|Nick’s) chip/.test(await nick.text('.reveal .pts')), `C11: the points line reads "+2 Nick, Sam’s chip" ("${await nick.text('.reveal .pts')}")`);
+        assert(!(await dana.page.locator('.reveal .chips-line .chip').count()), 'C11: the found line replaces the chips on the real caption’s step');
+      }
       const sinceStep = Date.now() - tStep;
       if (sinceStep < 1300) assert(await nick.page.locator('.action .btn-primary').isDisabled(), `the dealer’s Next is held on the real caption’s step (${sinceStep} ms in)`);
       await sleep(Math.max(0, 1700 - (Date.now() - tStep)));
@@ -788,18 +886,40 @@ try {
       await sleep(Math.max(0, 800 - (Date.now() - tStep)));
       assert(!(await nick.page.locator('.action .btn-primary').isDisabled()), 'the dealer’s Next is live 0.5 s into a fake’s step');
     }
+    if (!c.real) {
+      // C17(a): the letter kicker on every phone; C19: "You fell for it." on the phone whose chip sits on it, nothing elsewhere
+      const kick = (await sam.text('.reveal .progress')).trim();
+      assert(new RegExp(`^${c.faceDown ? 'The Closed Caption' : c.letter} · \\d of \\d$`).test(kick), `C17(a): the kicker reads "C · 4 of 5" ("${kick}")`);
+      assert(!(await sam.textHas('The Closed Caption.', 100)) || !c.faceDown, 'C17: the fake’s who line drops "The Closed Caption." (not twice)');
+      for (const p of phones) {
+        const mine = (c.chips || []).filter((ch) => ch.placedBy === p.pid);
+        const own = p.g.captions[g.step];   // the flag is per phone
+        const who = (await p.text('.reveal .who')).trim();
+        if (mine.length) assert(own.youFellForIt === true && who.includes(mine.length >= 2 ? 'You fell for it twice.' : mine.every((ch) => !ch.blind) ? 'You fell for it late.' : 'You fell for it.'), `${p.name}: C19 "You fell for it." ("${who}", ${mine.length} chips, youFellForIt ${own.youFellForIt})`);
+        else assert(!who.includes('fell for it') && own.youFellForIt !== true, `${p.name}: C19 nothing when nothing of yours is there ("${who}")`);
+      }
+      // C20: Bravo! is a hairline secondary button on the other phones, 48 px, under the wait line
+      const other = phones.find((p) => p.pid !== c.authorId && p !== nick);
+      const bb = await other.page.evaluate(() => { const b = document.querySelector('.reveal .bravo-btn'); if (!b) return null; const w = document.querySelector('.reveal .wait .line'); const r = b.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), shadow: getComputedStyle(b).boxShadow, below: w ? w.getBoundingClientRect().bottom <= r.top + 1 : null, text: b.textContent.trim() }; });
+      assert(bb && bb.h >= 48 && bb.w <= 14 * 17 + 2 && /inset/.test(bb.shadow) && bb.below === true && /^Bravo!/.test(bb.text), `C20: Bravo! as a secondary button under the wait line (${JSON.stringify(bb)})`);
+      assert(!(await nick.page.locator('.reveal .wait').count()) || !(await nick.text('.reveal .wait')).trim(), 'C20: the dealer has no wait line');
+    }
     await shot(`reveal_${guard}`, phones);
     for (const p of phones) revealBoxes.push({ who: p.name, step: guard, box: await p.page.evaluate(() => { const r = document.querySelector('.figure .print').getBoundingClientRect(); return [r.top, r.left, r.width, r.height].map(Math.round); }) });
     if (c.points && c.points.length && guard === 0) {
       const pts = await nick.text('.reveal .pts');
-      assert(/, (blind|late|writer|returned|revenge)/.test(pts), `points are labelled by reason on the reveal ("${pts}")`);
+      assert(/, (blind|late|writer|revenge|[^,]+ chip)/.test(pts) && !/returned/.test(pts), `points are labelled by reason on the reveal, never "returned" (C1) ("${pts}")`);
     }
     if (!c.real && !framedKey) {
       // two of the three others give it a Bravo: a majority → framed
       const others = phones.filter((p) => p.pid !== c.authorId).slice(0, 2);
-      for (const p of others) await p.tap('.reveal .bravo');
+      for (const p of others) await p.tap('.reveal .bravo-btn');
       await all((p) => p.until((gg) => gg.captions[gg.step] && gg.captions[gg.step].framed, 'framed'));
       framedKey = c.key; framedAuthor = c.authorId;
+      {
+        const pressed = await others[0].page.locator('.reveal .bravo-btn').evaluate((b) => ({ pressed: b.getAttribute('aria-pressed'), color: getComputedStyle(b).color, text: b.textContent.replace(/\s+/g, ' ').trim() }));
+        assert(pressed.pressed === 'true' && pressed.color === 'rgb(168, 50, 31)' && /Bravo! · \d/.test(pressed.text), `C20: pressed Bravo! reads "Bravo! · 2" in accent (${JSON.stringify(pressed)})`);
+      }
       for (const p of phones) assert(await p.textHas('Framed.'), `${p.name}: "Framed." appears`);
       if (!(c.chips || []).length) assert(!(await nick.textHas('Nobody fell for it.', 200)), 'B35(f): a framed fake with no chips keeps the framed line alone');
       await shot('reveal_framed', phones);
@@ -819,6 +939,14 @@ try {
   }
   await settle(300);
   assert(await nick.textHas('Sam deals next.'), 'the scores say who deals next (R10)');
+  assert((await sam.text('.deals-next')).trim() === 'You deal next.' && (await sam.page.locator('.deals-next').evaluate((e) => getComputedStyle(e).color)) === 'rgb(20, 20, 20)', 'C28(a): "You deal next." in ink on Sam’s phone');
+  {
+    // C11(b): the keepsake's by-line says who found it and who took what from whom
+    const realC = nick.g.captions.find((c) => c.real);
+    const by = (await nick.text('.keepsake .by')).trim();
+    if (by) assert(/^(Found by |You found it|Nobody found it)/.test(by) && ((realC.takenFrom || []).length === 0 || / chip, taken by /.test(by)), `C11(b): the keepsake by-line ("${by}")`);
+    else assert(H <= 700, `the keepsake by-line is dropped only on a short phone (${VP})`);
+  }
   assert((await nick.page.locator('.round-list li').count()) >= 3, 'the scores list this round’s fakes (R1, D3)');
   assert(await nick.textHas('Framed.'), 'the framed line shows inline on the scores list');
   assert(!(await nick.page.locator('.figure .print').count()), 'B19: the scores have no print');
@@ -834,6 +962,8 @@ try {
     const fooled = await nick.page.locator('.round-list .by-text').allInnerTexts();
     const counts = fooled.map((t) => { const m = t.match(/fooled (\d+)/i); return m ? Number(m[1]) : 0; });
     assert(counts.every((n, i) => i === 0 || counts[i - 1] >= n) && counts[0] > 0, `B9: This round runs by fooled, most first (${JSON.stringify(fooled)})`);
+    // C32: the count is people — never more than the other players at the table, and the view's `fooled` ≤ `fooledChips`
+    assert(counts.every((n) => n <= 3) && nick.g.captions.every((c) => c.real || (c.fooled <= (c.fooledChips != null ? c.fooledChips : 99))), `C32: fooled counts people (${JSON.stringify(counts)})`);
     const bravoOnLine = await nick.page.evaluate(() => [...document.querySelectorAll('.round-list li')].every((li) => { const b = li.querySelector('.bravo'); const by = li.querySelector('.by'); if (!b) return true; const rb = b.getBoundingClientRect(), ry = by.getBoundingClientRect(); return rb.right >= ry.right - 2 && Math.abs((rb.top + rb.bottom) / 2 - (ry.top + ry.bottom) / 2) < 14; }));
     assert(bravoOnLine, 'B20: Bravo! sits on the by-line, right-aligned');
   }
@@ -915,7 +1045,12 @@ try {
   {
     // Dec 26: the dry lines rotate — round 2's table line is not round 1's; the victim's line names the moment
     const st2 = sam.g.stolen; const victim2 = phones.find((p) => p.pid === st2.fromId); const other2 = phones.find((p) => p !== sam && p !== victim2);
-    assert(await victim2.textHas('Sam took your chip.', 1500), `${victim2.name} (the victim) sees "Sam took your chip."`);
+    assert(await victim2.textHas('Sam took your chip off', 1500), `${victim2.name} (the victim) sees "Sam took your chip off …"`);
+    // C8: a victim robbed before tonight (any dealer) gets a line with memory; the view carries the history
+    const prior = (sam.g.steals || []).filter((x) => x.round < 2 && x.fromId === st2.fromId).length;
+    const dryV = (await victim2.text('.steal-card .dry')).trim();
+    if (prior) assert(/^Again\./.test(dryV) || /has a type|had this coming/.test(dryV), `C8: a line with memory for a repeat victim ("${dryV}", steals ${JSON.stringify(sam.g.steals)})`);
+    assert(Array.isArray(sam.g.steals) && sam.g.steals.length === 2, `C8: the view carries the steal history (${JSON.stringify(sam.g.steals)})`);
     const dry2 = { victim: (await victim2.text('.steal-card .dry')).trim(), table: (await other2.text('.steal-card .dry')).trim() };
     assert(dry2.table && dry2.table !== dry1.table && dry2.victim !== dry1.victim, `the dry lines rotate between steals (${JSON.stringify(dry1)} → ${JSON.stringify(dry2)})`);
     await shot('stolen_card2', [victim2, other2]);
@@ -925,7 +1060,7 @@ try {
   // Lee places two held chips late (R5)
   must(lee.g.players.find((p) => p.id === lee.pid).chipsLeft === 2, 'Lee holds two chips into the late phase');
   assert((await lee.page.locator('.tray .hand .chip').count()) === 2, 'Lee’s hand shows two chips');
-  assert((await instruction(lee)).trim() === 'Last chips. Place them, or pass.', `Lee (two in hand) reads "Last chips. Place them, or pass." ("${(await instruction(lee)).trim()}")`);
+  assert((await instruction(lee)).trim() === 'Last chips. One each. Place them, or pass.', `C13(a): Lee (two in hand) reads "Last chips. One each. Place them, or pass." ("${(await instruction(lee)).trim()}")`);
   await lee.rowOf(lee.notMine(0).key).locator('.cap-tap').click();
   await lee.rowOf(lee.notMine(1).key).locator('.cap-tap').click();
   await shot('late_two', [lee]);
@@ -1055,7 +1190,7 @@ try {
     }
     if (!c.real && !framed4 && c.authorId !== framedAuthor && c.authorId !== framedAuthor2) {   // a different writer, so everyone has something to vote for
       const others = phones.filter((p) => p.pid !== c.authorId).slice(0, 2);
-      for (const p of others) await p.tap('.reveal .bravo');
+      for (const p of others) await p.tap('.reveal .bravo-btn');
       await all((p) => p.until((gg) => gg.captions[gg.step] && gg.captions[gg.step].framed, 'framed 4'));
       framed4 = true;
     }
@@ -1088,8 +1223,14 @@ try {
     assert(v.title === null || TITLES.has(v.title), `${p.name}: the title is one rating.js produces (${v.title})`);
     assert(v.title === null && v.provisional === true, `${p.name}: a first game is provisional, no title`);
     const row = await p.page.locator('.verdicts .rating').first().innerText();
-    assert(/^[\d,]+ · provisional [+-−]?\d+$/.test(row.replace(/\s+/g, ' ').trim()), `${p.name}: the verdict row reads "1,234 · provisional +18" (D12) ("${row}")`);
+    assert(/^[\d,]+ (\+\d+|−\d+|0)$/.test(row.replace(/\s+/g, ' ').trim()), `${p.name}: C31(a) the provisional row reads "1,212 +12" with the house minus (D2) ("${row}")`);
+    const tallyEl = await p.page.locator('.verdicts li').first().locator('.tally').innerText();
+    const st0 = p.g.ending.standings[0];
+    const fp = st0.fooledPeople != null ? st0.fooledPeople : st0.fooled;
+    const timesWord = fp === 0 ? 'fooled nobody' : fp === 1 ? 'fooled once' : fp === 2 ? 'fooled twice' : `fooled ${fp} times`;
+    assert(tallyEl.includes(timesWord) && !/\d+ fooled/.test(tallyEl), `C32 / F5: the verdict tally reads "fooled N times" ("${tallyEl}")`);
   }
+  assert((await nick.text('.provisional-note')).trim() === 'Ratings are provisional for the first three games.' && (await nick.page.locator('.provisional-note').count()) === 1, 'C31(a): "provisional" once, as a footnote');
   await shot('ending_verdicts', phones);
   // A reload during the ending does not apply the rating twice
   await lee.reload();
@@ -1148,7 +1289,12 @@ try {
     assert(vlb && vlb.right <= 1 && vlb.fs === '20px' && /tabular/.test(vlb.tab), `M2: the vote clock is right-aligned, 20 px, tabular (${JSON.stringify(vlb)})`);
   }
   const printW = await sam.page.locator('.vote-list .print').first().evaluate((el) => el.getBoundingClientRect().width / el.closest('button').getBoundingClientRect().width);
-  assert(printW > 0.3 && printW < 0.42, `the small print is about 36% wide (${printW.toFixed(2)})`);
+  assert(printW > 0.24 && printW < 0.32, `D11: the small print is about 28% wide at three entries (${printW.toFixed(2)})`);
+  {
+    // D11: three framed — the host's Next is in view; the mover's button too
+    const inView = await nick.page.evaluate(() => { const b = document.querySelector('.ending .foot .btn'); return b && b.getBoundingClientRect().bottom <= window.innerHeight + 1; });
+    assert(inView, 'D11: the host’s Next is above the fold on a three-entry vote');
+  }
   await shot('ending_framed', phones);
   // B30(a): the closed tally is never a screen — a watcher on Dana's phone records whether a vote count ever renders
   await dana.page.evaluate(() => { window.__sawCounts = false; new MutationObserver(() => { if (document.querySelector('.vote-list .votes')) window.__sawCounts = true; }).observe(document.getElementById('app'), { childList: true, subtree: true }); });
@@ -1161,6 +1307,11 @@ try {
     }
     const notOwn = p.page.locator('.vote-list button:not([disabled])').first();
     await notOwn.click();
+    if (p !== phones[phones.length - 1]) {   // the last vote closes the vote and the screen moves on
+      await sleep(150);
+      const mark = await p.page.locator('.vote-list button[aria-pressed="true"]').evaluate((b) => ({ by: b.querySelector('.by').textContent, frame: getComputedStyle(b.querySelector('.print')).borderColor, color: getComputedStyle(b.querySelector('.caption')).color })).catch(() => null);
+      assert(mark && /your vote/.test(mark.by) && mark.frame === 'rgb(20, 20, 20)' && mark.color === 'rgb(20, 20, 20)', `${p.name}: D8 the vote is marked in ink with "your vote" (${JSON.stringify(mark)})`);
+    }
   }
   await all((p) => p.until((g) => g.ending.voteOpen === false, 'the vote closes once everyone has voted'));
   assert(nick.g.ending.framed.reduce((a, f) => a + (f.votes || 0), 0) === 4, 'four votes are counted once the vote is closed');
@@ -1177,8 +1328,11 @@ try {
     const cast = nick.g.ending.framed.reduce((a, f) => a + (f.votes || 0), 0);
     if (nw.length === 1) assert(new RegExp(`^${nw[0].author} · \\d of ${cast} votes`).test(by), `B30(a): the by-line reads "Dana · 3 of 4 votes" ("${by}")`);
     else assert(/each/.test(await sam.text('.body')), `B30(a): a shared night reads "… · 2 each" ("${by}")`);
-    assert((await sam.page.locator('.framed-card .btn-text.share').count()) >= 1, 'B27: a Share control under the framed card');
-    assert((await sam.has('button:has-text("Share the night")')) && (await sam.has('a:has-text("The Gallery")')), 'B28: "Share the night · The Gallery" on the last screen');
+    assert((await sam.page.locator('button:has-text("Share")').count()) === 1 && (await sam.page.locator('.framed-card .btn-text.share').count()) === 1, 'C30: one Share on the last screen, on the card’s by-line');
+    assert(!(await sam.has('button:has-text("Share the night")')) && (await sam.has('a:has-text("The Gallery")')), 'C30: the foot’s text row is The Gallery alone');
+    // D3: the dot before Share sits on the by-line's baseline (a span, not a ::before inside the control)
+    const dot = await sam.page.evaluate(() => { const s = document.querySelector('.framed-card .by .sep'), n = document.querySelector('.framed-card .by > span:first-child'); if (!s || !n) return null; const a = s.getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2); });
+    assert(dot != null && dot <= 3, `D3: the middle dot sits on the by-line (${dot})`);
     assert(await dana.textHas('Nick has the deck.'), 'B35(a): a guest’s last screen reads "Nick has the deck."');
     const s360 = await sam.page.evaluate(() => { const d = document.querySelector('.ending .foot .btn-secondary'); const r = d.getBoundingClientRect(); return r.bottom <= window.innerHeight + 1; });
     assert(s360, 'B27: Play again / Done stay in view on the last screen');
@@ -1230,6 +1384,13 @@ try {
   await dana.tap('a:has-text("Back")');
   for (const p of rest) { await leave(p); await p.page.waitForSelector('main.home'); }
   assert((await nick.store('cc.room')) === null, 'leaving clears the room from the phone');
+  await settle(400);
+  for (const p of phones) {
+    // D14: Home at full ink after Done / Leave — no returning dim, the fade finished; C35: the Gallery's newest frame is the cover
+    const home = await p.page.evaluate(() => ({ returning: document.querySelector('main.home').classList.contains('returning'), disabled: !!document.querySelector('main.home .stack .btn[disabled]'), opacity: getComputedStyle(document.querySelector('main.home')).opacity, cover: !!document.querySelector('.print.cover.remembered figcaption .caption') }));
+    assert(!home.returning && !home.disabled && home.opacity === '1', `${p.name}: D14 the Home is at full ink (${JSON.stringify(home)})`);
+    assert(home.cover, `${p.name}: C35 the Home cover is the newest framed caption`);
+  }
   await shot('home_after', phones);
   }
 } catch (err) {

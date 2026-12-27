@@ -24,7 +24,7 @@
   "hostId": "p_ab12", "dealerId": "p_cd34",
   "players": [                    // seat order
     { "id": "p_ab12", "name": "Nick", "color": 0, "score": 14, "connected": true, "away": false,
-      "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3,
+      "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3, "fooledPeople": 2,
       "voted": null }          // true|false while the Caption of the Night vote is open; null otherwise (S3)
   ],
   "cartoon": { "id": 878, "image": "card_878.jpg", "video": null, "living": { "bg": "card_878_bg.5ce919d1.jpg", "m": "card_878_m.0fe9ee6a.png", "cx": 0.42, "cy": 0.37 } | null, "title": "Played Off" },
@@ -40,15 +40,19 @@
       "chips": [                  // visible from the drop onward
         { "id": "ch_7", "ownerId": "p_ef56", "placedBy": "p_ef56", "blind": true, "stolen": false, "fromId": null }
       ],
-      "bravos": 2, "bravoMine": false, "framed": false, "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }] }
+      "bravos": 2, "bravoMine": false, "framed": false, "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }],
+      "fooled": 0, "fooledChips": 0, "foundBy": [], "takenFrom": [], "youFellForIt": false }   // panel round 2: C32, C11, C19
   ],
+  "eye": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,   // C7: the dealer's staged chip, steal phase only
+  "steals": [{ "round": 1, "dealerId": "p_ab12", "fromId": "p_ef56" }],          // C8: this game's steals, oldest first
+  "firstGame": false,                                                           // C22: this phone has no game behind it
   "myBet": { "placed": false, "chips": ["k1", "k1"] },   // what this phone has staged/placed this phase
   "stolen": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,
   "flipped": false,
   "roundScores": { "p_ab12": 4 },      // scores phase
   "dealerAway": false,                 // true → host's phone shows "Move on without <dealer>"
   "ending": {                          // phase ending
-    "winnerIds": ["p_ab12"], "standings": [{ "pid": "p_ab12", "score": 24, "fooled": 5 }],
+    "winnerIds": ["p_ab12"], "standings": [{ "pid": "p_ab12", "score": 24, "fooled": 5, "fooledPeople": 4, "best": { "caption": "…", "fooled": 3, "chips": 4, "cartoonId": 878, "round": 2 } | null }],
     "verdicts": [{ "pid": "p_ab12", "rating": 1312, "delta": 18, "title": "Candidate", "line": "Nick? Meh." }],
     "framed": [{ "cartoonId": 878, "image": "card_878.jpg", "caption": "…", "authorId": "p_cd34", "author": "Sam", "votes": 2, "myVote": false }],
     "nightWinner": null | { "cartoonId": 878, "caption": "…", "author": "Sam" }
@@ -77,6 +81,7 @@ Rules of the view:
 { "type": "bet", "cid": "…", "chips": ["k1", "k3"] }                   // 1 or 2 keys; places & locks
 { "type": "more_time", "cid": "…" }
 { "type": "steal", "cid": "…", "chipId": "ch_7" }                     // dealer
+{ "type": "steal_eye", "cid": "…", "chipId": "ch_7" | null }          // dealer, steal phase: the chip under the finger (C7); null clears
 { "type": "next", "cid": "…", "from": "read" | "stolen" | "reveal:2" | "scores" | "ending:1" | "flip" }  // dealer (ending: host)
 { "type": "pass", "cid": "…" }                                         // late chips: keep my chip
 { "type": "bravo", "cid": "…", "key": "k2", "on": true }               // set (R2; no `on` = toggle); reveal + scores only
@@ -101,6 +106,47 @@ advances twice. The server replies `state` to everyone after any change, and `ac
   seenLines}`), `cc.gallery` (array of framed entries), `cc.seal.<code>` (the sealed copy + boot).
 
 ## Decisions
+
+### Panel round 2 (Dec 27)
+
+The engine/server implements exactly these; the client builds to them. Everything is additive to the View unless said.
+
+- **C1 — no consolation.** `scoreRound` no longer pays `returned`: a chip stolen off a fake pays its original placer nothing
+  (the writer's `+2 writer` for that chip stays; a stolen chip on the real caption still pays the dealer `blind` / `blind_fd` /
+  `late` as built). `why` is now ∈ `blind` · `blind_fd` · `late` · `writer` · `revenge`; `returned` is never sent. No server
+  line changes. rules.html "The steal" and the Scoring table drop the consolation; the stakes wording is "Real: the points are
+  yours. Fake: nothing."
+- **C7 — the dealer's eye.** Phone → server `{ "type": "steal_eye", "cid", "chipId": "ch_7" | null }`, dealer only, in `steal`
+  only (elsewhere: `error "No chip to take now."`; a non-dealer: `"The dealer takes the chip."`; a chip that cannot be taken —
+  unknown, or the dealer's own — `"Not a chip you can take."`). `null` clears it. Idempotent: the same chip twice is acked and
+  changes nothing. View, every phone: `eye: { "chipId", "fromId", "captionKey" } | null` — set only while `phase === "steal"`;
+  it is cleared by `steal` (the commit), by `move_on`, and by the deal. Nothing is committed by `steal_eye`.
+- **C8 — steal history.** View `steals: [{ "round", "dealerId", "fromId" }]` for the game so far (seat pids, oldest first, one
+  entry per round that had a steal — including an app-chosen steal after `move_on`), reset at Start and Play again. The current
+  round's steal is the last entry from `stolen` onward. The client picks "Again." / "Payback." from it; the engine's line stays
+  "Nick takes Sam’s chip.".
+- **C11 — who found it, who took it.** Every `captions[]` row carries `foundBy: [pid]` and `takenFrom: [{ "chipId", "fromId",
+  "byId" }]`, both `[]` until that caption's reveal step. On the real caption from its reveal: `foundBy` = the distinct players
+  whose chips (blind or late, stolen or not) sit on it, **by original placer** (`placedBy`), in seat order — the dealer's own
+  chip counts, so "Nobody found it. Nick takes four." is keyed to `points[].why === "revenge"`, not to `foundBy` being empty;
+  `takenFrom` = the stolen chips on it (`fromId` = the placer, `byId` = the dealer who took it). On fakes both stay `[]`.
+- **C19 — your own chip on a fake.** `captions[].youFellForIt: true|false`, per phone: true on a revealed fake when a chip
+  **placed by** this phone sits on it (stolen or not; a stolen chip was still your bet). `false` before the reveal, on the
+  real caption, and on every other phone. Count and lateness come from `chips[]` (`placedBy === you`, `blind`).
+- **C32 — fooled counts people.** `captions[].fooled` = the number of **distinct other players** whose chips (by `placedBy`)
+  sit on that revealed fake (was: chips). `captions[].fooledChips` carries the chip count beside it. `ending.standings[].best`
+  is the player's fake that fooled the most **people** this game (ties: more chips, then the later round): `best.fooled` =
+  people, `best.chips` = chips. `players[].fooled` and `ending.standings[].fooled` stay the chip tally (the tie-break, so no
+  scoring changes); `players[].fooledPeople` and `ending.standings[].fooledPeople` sit beside them: the sum over the player's
+  revealed fakes of the distinct other players each fooled (a person fooled in two rounds counts twice; the verdicts tally
+  "9 fooled" shows this one). Unrevealed and real captions: `fooled` 0, `fooledChips` 0.
+- **C22 — first game.** View `firstGame: true|false`, per phone: true when this phone's `hello` carried no `career` or
+  `career.games === 0` **and** no game has finished in this room with that phone seated (so after Play again it is `false`
+  even before the phone re-sends its career; a reconnect's `career` updates it). `false` for a phone that is not seated here.
+- **C3 — the stolen hold.** Unchanged: `next { from: "stolen" }` is refused with "Not yet." only inside `HOLD_STOLEN_MS`
+  (2 500 ms) after `phaseAt`; after that it is accepted whenever it comes — `stolen` has no timer and nothing else ends it
+  (the dealer going away → `move_on` as built). The client may hold the Flip until the dealer taps, for as long as it likes.
+- **C29** — nothing new: `ending.standings[].best` (B32(b), with C32's `fooled` = people, `chips` beside it).
 
 ### Panel build (Dec 26)
 
@@ -233,8 +279,8 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
   (an optional second line: new title / upset / favorite lost), `ending.verdicts[].lineKeys` (append to `cc.career.seenLines`).
 - **`step` in `reveal`** is the index into `captions[]` of the caption being shown (`revealed:true` on it and the earlier
   ones). Reveal order: the fakes by chips ascending (panel build B3; was list order), the real one last. `next.from` is `"reveal:<step>"`.
-- **`captions[].points[].why`** ∈ `blind` (+2), `blind_fd` (+5), `late` (+1), `writer` (+2 per chip), `returned` (+1),
-  `revenge` (+4) (renamed after review round 1; see below). Points are filled at the caption's reveal step; totals in
+- **`captions[].points[].why`** ∈ `blind` (+2), `blind_fd` (+5), `late` (+1), `writer` (+2 per chip), `revenge` (+4)
+  (renamed after review round 1; see below; `returned` (+1) was cut in panel round 2, C1). Points are filled at the caption's reveal step; totals in
   `players[].score` update at the same moment.
 - **Late joiners** join at the lowest current score and sit out the round in progress (no caption, no bets, no skip vote);
   they deal when the deal reaches their seat. Mid-game `leave` = gone for good (seat key dropped, score kept).
@@ -281,7 +327,7 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
 - **Chips.** `captions[].chips[]` = `{ id, ownerId, placedBy, blind, stolen, fromId }`: `placedBy` is who placed it, `ownerId`
   who owns it now (the dealer after a steal; `fromId` = `placedBy` then).
 - **Points (R4).** `captions[].points[].why` ∈ `blind` (+2) · `blind_fd` (+5, face-down real) · `late` (+1) · `writer` (+2 per
-  chip) · `returned` (+1, the original placer of a chip stolen off a fake) · `revenge` (+4). Revenge fires only when no chip
+  chip) · ~~`returned` (+1, the original placer of a chip stolen off a fake)~~ (cut, panel round 2 C1) · `revenge` (+4). Revenge fires only when no chip
   *placed by* another player ends the round on the real caption (a stolen chip still counts for its placer in this test).
 - **Caption length (R6).** 100 characters, counted in code points on the text as typed (after invisible characters are stripped);
   what polish adds never counts.

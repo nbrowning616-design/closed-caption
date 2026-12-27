@@ -1,6 +1,11 @@
 // howto.js — How to play: a self-playing demo made of the real screens (renderPlay) and scripted Views.
 // A table of four: Nick (host, dealer), Sam, Dana and you. Eight beats, one idea per screen. Tap the right of the screen
 // to go on, the left to go back; the betting beat waits for your taps on a caption.
+//
+//   startHowto(wrap, api, opts)   api: { h, renderPlay, go }; opts.returnTo: 'home' (default) | 'game' (C24: opened from the
+//                                 lobby — the end card reads "Back to the table" and every way out goes to the room).
+//   stopHowto()                   stops the timers; safe to call twice. The demo also stops itself when the route moves on
+//                                 or its screen leaves the page (Defect 9), so a `state` message cannot leave it ticking.
 import { S, fitPlay } from './app.js';
 
 const CARTOON = { id: 878, image: 'card_878.jpg', video: null, living: null, title: 'Played Off' };
@@ -16,7 +21,8 @@ const chip = (id, ownerId, o = {}) => Object.assign({ id, ownerId, blind: true, 
 // The round, by stage: 0 read · 1 dropped · 2 stolen · 3 flipped + late chip · 4 A revealed · 5 the Closed Caption revealed
 // · 6 B (yours) revealed · 7 the real one. Your caption B is yours from the first list on (C4: "You wrote it.", never "Someone").
 // Blind bets: Sam on A; you both on C (Double Down); Dana on C; Nick on the Closed Caption (Sam's fake).
-// Nick steals Dana's chip off C (the real one: it pays Nick, nothing back to Dana). Sam's last chip goes late on A.
+// Nick steals Dana's chip off C (the real one: it pays Nick; nothing back to Dana — C1, no consolation). Sam's last chip
+// goes late on A.
 function captions(stage) {
   const l = [
     cap('k1', 'A', 'He said the proof would be short.'),
@@ -71,7 +77,8 @@ function steps() {
     // The betting waits for you: one tap stages a chip, a second on the same caption is the Double Down.
     { ms: 24000, tappable: true, staged: [], idea: bet,
       clock: 40000, v: view({ phase: 'bets', captions: captions(0) }) },
-    { ms: 11000, idea: 'The chips drop. Then the dealer takes one from someone else: Nick takes Dana’s.',
+    // The steal card leads the screen (C2, C3: it holds until the flip); the stakes are the lesson (C1: no consolation)
+    { ms: 12000, fresh: true, idea: 'Chips down. The dealer takes one: Nick takes Dana’s. If C is real, it pays Nick.',
       v: view({ phase: 'stolen', captions: captions(2), myBet: { placed: true, chips: ['k4', 'k4'] }, stolen: { chipId: 'c4', fromId: 'p_dana', captionKey: 'k4' }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true, chipsLeft: 1 }, p_dana: { placed: true, chipsLeft: 1 }, p_sam: { placed: true, chipsLeft: 1 } }) }) },
     { ms: 11000, idea: 'Then the Closed Caption turns over. A chip still in hand can go on now, for less.',
       clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 1, placed: true }, p_dana: { chipsLeft: 1, placed: true }, p_sam: { chipsLeft: 1 } }) }) },
@@ -87,16 +94,21 @@ function steps() {
 let timer = null;
 let running = false;
 
-export function startHowto(wrap, api) {
+export function startHowto(wrap, api, opts = {}) {
   stopHowto();
   running = true;
   S.demo = true;
   const list = steps();
   let i = 0;
   const { h, renderPlay, go } = api;
+  const returnTo = opts.returnTo === 'game' ? 'game' : 'home';
+  let mounted = false;
+  // Defect 9: a route set under the demo (a `state` message, a hash change) ends it — no timer fires under the game
+  const alive = () => running && S.route === 'howto' && (!mounted || wrap.isConnected);
+  const step = (d) => { if (!alive()) { stopHowto(); return; } i += d; show(); };
 
   const show = (keepStaged) => {
-    if (!running) return;
+    if (!alive()) { stopHowto(); return; }
     clearTimeout(timer);
     const old = wrap.querySelector('.print[data-cartoon]');
     wrap.replaceChildren();
@@ -104,16 +116,20 @@ export function startHowto(wrap, api) {
     if (i >= list.length) {
       S.demo = false;
       wrap.className = 'screen home howto'; delete wrap.dataset.phase;
+      // C24(b): from a room the way out is the table, not a new game
       wrap.append(
         h('div', null, h('p', { class: 'headline', style: 'font-size:34px' }, 'That’s it.'),
           h('p', { class: 'note', style: 'margin-top:12px;font-size:16px' }, 'Three to eight phones. The deal passes left after each round. Most points wins.')),
-        h('div', { class: 'stack' }, h('button', { class: 'btn btn-primary', onclick: () => go('host') }, 'Host a game'),
-          h('button', { class: 'btn-text', onclick: () => go('home') }, 'Back')));
+        h('div', { class: 'stack' },
+          returnTo === 'game'
+            ? h('button', { class: 'btn btn-primary', onclick: () => go('game') }, 'Back to the table')
+            : h('button', { class: 'btn btn-primary', onclick: () => go('host') }, 'Host a game'),
+          returnTo === 'game' ? null : h('button', { class: 'btn-text', onclick: () => go('home') }, 'Back')));
       return;
     }
     const st = list[i];
     // The step's clocks start now, at the moment it mounts (M3); a re-render of the same step (a tap) keeps them running
-    if (!keepStaged) { if (st.timer) st.v.timerEnd = Date.now() + st.timer; if (st.clock) st.v.clockEnd = Date.now() + st.clock; }
+    if (!keepStaged) { if (st.timer) st.v.timerEnd = Date.now() + st.timer; if (st.clock) st.v.clockEnd = Date.now() + st.clock; if (st.fresh) st.v.phaseAt = Date.now(); }
     S.draft = st.draft || '';
     S.stagedKey = `${st.v.code}:${st.v.round}:${st.v.phase}`;
     if (!keepStaged) S.staged = (st.staged || []).slice();
@@ -123,33 +139,37 @@ export function startHowto(wrap, api) {
     wrap.dataset.phase = st.v.phase;   // fitPlay reads the phase (the Read steps keep the print under 700 px, M2)
     wrap.append(strip, h('p', { class: 'howto-idea' }, typeof st.idea === 'function' ? st.idea(S.staged || []) : st.idea), play.querySelector('.figure'), play.querySelector('.action'),
       h('div', { class: 'howto-foot' },
-        h('button', { class: 'btn-text', onclick: (e) => { e.stopPropagation(); if (i > 0) { i -= 1; show(); } }, disabled: i === 0, 'aria-label': 'Back a step' }, '‹ Back'),
+        h('button', { class: 'btn-text', onclick: (e) => { e.stopPropagation(); if (i > 0) step(-1); }, disabled: i === 0, 'aria-label': 'Back a step' }, '‹ Back'),
         h('div', { class: 'dots', 'aria-label': `Step ${i + 1} of ${list.length}` }, list.map((_, k) => h('i', { class: k <= i ? 'on' : '' }))),
-        h('button', { class: 'btn-text', onclick: (e) => { e.stopPropagation(); i += 1; show(); } }, i === list.length - 1 ? 'Done' : 'Next ›')));
+        h('button', { class: 'btn-text', onclick: (e) => { e.stopPropagation(); step(1); } }, i === list.length - 1 ? 'Done' : 'Next ›')));
     const prints = wrap.querySelectorAll('.print');
     prints.forEach((p) => { if (p !== prints[0]) p.remove(); });
+    // The steal card holds for the whole beat (C3): the lesson is the card, and the tick never re-renders the demo
+    wrap.querySelectorAll('.steal-card[data-hide-at]').forEach((el) => el.removeAttribute('data-hide-at'));
     // The same measured decisions as the real screens: no void where a stamp-sized print was dropped (C4), the cue under a list
     fitPlay(wrap);
     if (st.tappable) {
       // The bet list is live: a tap stages a chip and re-renders this step (the lesson line follows the staged chips);
       // after one chip the step waits for the second, after two it moves on by itself a beat later (≥ 10 s in all, D9).
       S.demoTap = () => {
-        if (!running || list[i] !== st) return;
+        if (!alive() || list[i] !== st) return;
         show(true);
         clearTimeout(timer);
-        timer = setTimeout(() => { i += 1; show(); }, S.staged.length >= 2 ? 5000 : 12000);
+        timer = setTimeout(() => step(1), S.staged.length >= 2 ? 5000 : 12000);
       };
     }
-    timer = setTimeout(() => { i += 1; show(); }, st.ms);
+    timer = setTimeout(() => step(1), st.ms);
   };
   wrap.addEventListener('click', (e) => {
-    if (!running || i >= list.length) return;
+    if (!alive() || i >= list.length) return;
     if (e.target.closest('.print, .zoom, .howto-foot, button, .cap-tap')) return;
     // Left third: back a step. The rest: on.
-    if (e.clientX < wrap.getBoundingClientRect().width / 3) { if (i > 0) { i -= 1; show(); } return; }
-    i += 1; show();
+    if (e.clientX < wrap.getBoundingClientRect().width / 3) { if (i > 0) step(-1); return; }
+    step(1);
   });
   show();
+  // The first paint happens before the wrap is in the page; from the next frame on, a detached wrap means the demo is over
+  requestAnimationFrame(() => { mounted = true; });
 }
 
 export function stopHowto() {

@@ -51,7 +51,7 @@ function base(o = {}) {
     timerEnd: null, clockEnd: null, moreTimeUsed: false,
     skipVotes: 0, skipNeeded: 3,
     captions: [], myBet: { placed: false, chips: [] }, stolen: null, flipped: false,
-    roundScores: {}, dealerAway: false, ending: null, message: null,
+    roundScores: {}, dealerAway: false, ending: null, message: null, eye: null, steals: [], firstGame: false,
   }, o);
 }
 
@@ -68,29 +68,26 @@ function roundCaptions(stage = 'read') {
   if (stage === 'read') return list;
 
   // From the drop on: chips sit on captions.
+  const ch = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
   const chips = {
-    k1: [{ id: 'ch_1', ownerId: 'p_sam', blind: true, stolen: false, fromId: null }],
-    k4: [
-      { id: 'ch_2', ownerId: 'p_nick', blind: true, stolen: false, fromId: null },
-      { id: 'ch_3', ownerId: 'p_dana', blind: true, stolen: false, fromId: null },
-    ],
-    k2: [{ id: 'ch_4', ownerId: 'p_lee', blind: true, stolen: false, fromId: null },
-         { id: 'ch_5', ownerId: 'p_lee', blind: true, stolen: false, fromId: null }],
-    k5: [{ id: 'ch_6', ownerId: 'p_mia', blind: true, stolen: false, fromId: null }],
-    k6: [{ id: 'ch_7', ownerId: 'p_sam', blind: true, stolen: false, fromId: null }],
+    k1: [ch('ch_1', 'p_sam')],
+    k4: [ch('ch_2', 'p_nick'), ch('ch_3', 'p_dana')],
+    k2: [ch('ch_4', 'p_lee'), ch('ch_5', 'p_lee')],
+    k5: [ch('ch_6', 'p_mia')],
+    k6: [ch('ch_7', 'p_sam')],
   };
-  for (const c of list) c.chips = chips[c.key] || [];
+  for (const c of list) { c.chips = chips[c.key] || []; c.foundBy = []; c.takenFrom = []; c.youFellForIt = false; }
   list[0].bravos = 1; list[4].bravos = 2; list[4].bravoMine = true;
 
   if (stage === 'stolen' || stage === 'flip' || stage === 'late' || stage === 'reveal') {
-    // Sam (dealer) took Dana's chip on D.
-    list[3].chips[1] = { id: 'ch_3', ownerId: 'p_sam', blind: true, stolen: true, fromId: 'p_dana' };
+    // Sam (dealer) took Dana's chip on C.
+    list[3].chips[1] = ch('ch_3', 'p_sam', { placedBy: 'p_dana', stolen: true, fromId: 'p_dana' });
   }
   if (stage === 'flip' || stage === 'late' || stage === 'reveal') {
     list[1].text = 'Merry Christmas. The tree is on the list too.';
   }
   if (stage === 'late' || stage === 'reveal') {
-    list[3].chips.push({ id: 'ch_8', ownerId: 'p_mia', blind: false, stolen: false, fromId: null });
+    list[3].chips.push(ch('ch_8', 'p_mia', { blind: false }));
   }
   return list;
 }
@@ -101,7 +98,10 @@ function scoresCaptions() {
   for (const c of l) { c.revealed = true; c.real = false; }
   l[0].authorId = 'p_dana'; l[1].authorId = 'p_mia'; l[2].authorId = 'p_nick'; l[4].authorId = 'p_sam'; l[5].authorId = 'p_lee';
   l[4].framed = true; l[4].bravos = 4; l[4].bravoMine = true; l[0].bravos = 1;
-  Object.assign(l[3], { authorId: 'real', real: true, points: [{ pid: 'p_nick', pts: 2, why: 'blind' }] });
+  // C11: who found it (by placer), whose chip was taken; C32: fooled counts people
+  Object.assign(l[3], { authorId: 'real', real: true, foundBy: ['p_nick', 'p_dana', 'p_mia'], takenFrom: [{ chipId: 'ch_3', fromId: 'p_dana', byId: 'p_sam' }],
+    points: [{ pid: 'p_nick', pts: 2, why: 'blind' }, { pid: 'p_sam', pts: 2, why: 'blind' }, { pid: 'p_mia', pts: 1, why: 'late' }] });
+  for (const c of l) if (!c.real) { c.fooledChips = c.chips.length; c.fooled = new Set(c.chips.map((x) => x.placedBy)).size; }
   return l;
 }
 
@@ -113,6 +113,7 @@ const youLee = (game) => ({ you: 'p_lee', now: T0, game });
 export const fixtures = {
   // ---- setup ----
   home: { screen: 'home' },
+  home_gallery: { screen: 'home', params: 'gallery=1' },   // C35: the newest framed caption as the cover
   join: { screen: 'join' },
   gallery: { screen: 'gallery' },
 
@@ -163,6 +164,11 @@ export const fixtures = {
     phase: 'write', timerEnd: T0 + 61000,
     players: SEATS({ sam: { wrote: true } }),
   })), { params: 'draft=' + encodeURIComponent('He said teh proof would be short') + '&typo=' + encodeURIComponent('teh:the') }),
+  // C22: a first game's first round — one line under Send
+  write_first: Object.assign(youDana(base({
+    phase: 'write', round: 1, timerEnd: T0 + 100000, firstGame: true,
+    players: SEATS({ sam: { wrote: true } }),
+  })), { params: 'draft=' + encodeURIComponent('He insists the orchestra') }),
   write_sitting_out: youDana(base({
     phase: 'write', timerEnd: T0 + 71000,
     players: SEATS({ dana: { sittingOut: true } }),
@@ -231,6 +237,20 @@ export const fixtures = {
   })),
   steal_other: youNick(base({ phase: 'steal', captions: roundCaptions('drop'), myBet: { placed: true, chips: ['k4'] },
     players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }) })),
+  // C7: the dealer has staged Dana's chip on C — every other phone sees the ring and "Sam is eyeing Dana’s chip."
+  steal_eyed: youNick(base({ phase: 'steal', captions: roundCaptions('drop'), myBet: { placed: true, chips: ['k4'] }, eye: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }) })),
+  steal_eyed_victim: youDana(base({ phase: 'steal', captions: roundCaptions('drop'), myBet: { placed: true, chips: ['k4'] }, eye: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
+    players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }) })),
+  // C8: the second time Sam has taken Dana's chip tonight ("Again."), and Dana's payback on Sam
+  stolen_again: youDana(base({
+    phase: 'stolen', phaseAt: T0 - 800, captions: roundCaptions('stolen'), steals: [{ round: 1, dealerId: 'p_sam', fromId: 'p_dana' }, { round: 3, dealerId: 'p_sam', fromId: 'p_dana' }],
+    stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' }, myBet: { placed: true, chips: ['k4'] },
+  })),
+  stolen_payback: youLee(base({
+    phase: 'stolen', phaseAt: T0 - 800, captions: roundCaptions('stolen'), steals: [{ round: 1, dealerId: 'p_dana', fromId: 'p_sam' }, { round: 3, dealerId: 'p_sam', fromId: 'p_dana' }],
+    stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' }, myBet: { placed: true, chips: ['k1'] },
+  })),
   stolen: youNick(base({
     phase: 'stolen', phaseAt: T0 - 200, captions: roundCaptions('stolen'),
     stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
@@ -249,7 +269,7 @@ export const fixtures = {
     myBet: { placed: true, chips: ['k4'] },
     players: SEATS({ nick: { placed: true, chipsLeft: 1 }, sam: { placed: true, chipsLeft: 0 }, dana: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 }, mia: { placed: true, chipsLeft: 1 } }),
   })),
-  stolen_after: youNick(base({
+  stolen_after: youNick(base({   // C3: still the card, 4.5 s in
     phase: 'stolen', phaseAt: T0 - 4500, captions: roundCaptions('stolen'),
     stolen: { chipId: 'ch_3', fromId: 'p_dana', captionKey: 'k4' },
     myBet: { placed: true, chips: ['k4'] },
@@ -282,6 +302,21 @@ export const fixtures = {
     myBet: { placed: false, chips: [] },
     players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, dana: { chipsLeft: 1 }, lee: { chipsLeft: 0 }, mia: { chipsLeft: 1, placed: true } }),
   })),
+  // The e2e's round-1 late at four players: five rows with chip lines (D1: the print must stay when it would be ≥ 170 px)
+  late_five: youDana(base({
+    phase: 'late', flipped: true, clockEnd: T0 + 19000, myBet: { placed: false, chips: [] }, dealerId: 'p_nick', round: 1,
+    players: [player(P.nick, { chipsLeft: 1 }), player(P.sam, { chipsLeft: 0 }), player(P.dana, { chipsLeft: 1 }), player(P.lee, { chipsLeft: 0 })],
+    captions: (() => {
+      const ch = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
+      return [
+        cap('k1', 'A', 'Same time tomorrow. No peeking.', { chips: [ch('a1', 'p_lee'), ch('a2', 'p_nick')] }),
+        cap('k2', 'B', 'Bedtime is a negotiation, not an order, and tonight the monster is losing.', { chips: [ch('b1', 'p_nick', { placedBy: 'p_sam', stolen: true, fromId: 'p_sam' }), ch('b2', 'p_sam'), ch('b3', 'p_dana')] }),
+        cap('k3', 'C', 'Nobody told him the pillow was taken.', { mine: true, chips: [ch('c1', 'p_lee')] }),
+        cap('k4', 'D', 'He said the proof would be short.'),
+        cap('k5', null, 'The dog has the better side of the bed.', { faceDown: true }),
+      ];
+    })(),
+  })),
   late_two: youLee(base({
     phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: roundCaptions('flip').map((c) => Object.assign({}, c, { mine: c.key === 'k5' })),
     myBet: { placed: false, chips: [] },
@@ -298,7 +333,16 @@ export const fixtures = {
     phase: 'reveal', step: 0, flipped: true,
     captions: (() => {
       const l = roundCaptions('reveal');
-      Object.assign(l[0], { authorId: 'p_dana', real: false, revealed: true, points: [{ pid: 'p_dana', pts: 2, why: 'writer' }] });
+      Object.assign(l[0], { authorId: 'p_dana', real: false, revealed: true, fooled: 1, fooledChips: 1, points: [{ pid: 'p_dana', pts: 2, why: 'writer' }] });
+      return l;
+    })(),
+  })),
+  // C19: Sam's chip sits on Dana's fake — "Dana wrote it. You fell for it."
+  reveal_fell: youSam(base({
+    phase: 'reveal', step: 0, flipped: true,
+    captions: (() => {
+      const l = roundCaptions('reveal').map((c) => Object.assign({}, c, { mine: c.key === 'k6' }));
+      Object.assign(l[0], { authorId: 'p_dana', real: false, revealed: true, fooled: 1, fooledChips: 1, youFellForIt: true, points: [{ pid: 'p_dana', pts: 2, why: 'writer' }] });
       return l;
     })(),
   })),
@@ -398,12 +442,21 @@ export const fixtures = {
   scores_three: youNick(base({
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, roundScores: { p_nick: 2, p_sam: 4, p_dana: 3 },
     players: [player(P.nick, { score: 16 }), player(P.sam, { score: 15 }), player(P.dana, { score: 20 })],
-    captions: scoresCaptions().filter((c) => ['k1', 'k2', 'k3', 'k4'].includes(c.key)).map((c) => (c.key === 'k2' ? Object.assign({}, c, { authorId: 'p_sam' }) : c)),
+    captions: scoresCaptions().filter((c) => ['k1', 'k2', 'k3', 'k4'].includes(c.key)).map((c) => (c.key === 'k2' ? Object.assign({}, c, { authorId: 'p_sam' })
+      : c.real ? Object.assign({}, c, { foundBy: ['p_nick', 'p_dana'], points: c.points.filter((p) => p.pid !== 'p_mia'), chips: c.chips.filter((ch) => ch.ownerId !== 'p_mia') }) : c)),   // F8: seated players only
+  })),
+  // Round 4 of the e2e: four seated, three fakes (the real caption merged), one framed with Bravo, nobody found it
+  scores_merged: youLee(base({
+    phase: 'scores', round: 4, nextDealerId: null, lastRound: true, dealerId: 'p_lee', roundScores: { p_nick: 6, p_sam: 0, p_dana: 4, p_lee: 10 },
+    players: [player(P.nick, { score: 26 }), player(P.sam, { score: 18 }), player(P.dana, { score: 18 }), player(P.lee, { score: 11 })],
+    captions: (() => { const l = scoresCaptions().filter((c) => ['k1', 'k3', 'k4', 'k5'].includes(c.key)); l[0].framed = true; l[0].bravos = 2; l[2].chips = []; l[2].foundBy = []; l[2].takenFrom = []; l[2].points = [{ pid: 'p_lee', pts: 4, why: 'revenge' }]; l[3].chips = [{ id: 'ch_6', ownerId: 'p_lee', placedBy: 'p_nick', blind: true, stolen: true, fromId: 'p_nick' }]; return l; })(),
   })),
   scores_four: youDana(base({
     phase: 'scores', nextDealerId: 'p_dana', lastRound: false, roundScores: { p_nick: 2, p_sam: 4, p_dana: 3, p_lee: 0 },
     players: [player(P.nick, { score: 16 }), player(P.sam, { score: 15 }), player(P.dana, { score: 20 }), player(P.lee, { score: 7 })],
-    captions: scoresCaptions().filter((c) => ['k1', 'k2', 'k3', 'k4', 'k5'].includes(c.key)).map((c) => (c.key === 'k2' ? Object.assign({}, c, { authorId: 'p_lee' }) : c)),
+    // F8: four seated, so the real caption's finders and points name seated players only (Mia is not at this table)
+    captions: scoresCaptions().filter((c) => ['k1', 'k2', 'k3', 'k4', 'k5'].includes(c.key)).map((c) => (c.key === 'k2' ? Object.assign({}, c, { authorId: 'p_lee' })
+      : c.real ? Object.assign({}, c, { foundBy: ['p_nick', 'p_dana'], points: c.points.filter((p) => p.pid !== 'p_mia'), chips: c.chips.filter((ch) => ch.ownerId !== 'p_mia') }) : c)),
   })),
 
   // ---- ending (three screens: the verdicts · the framed step / the vote · the last screen) ----
@@ -411,7 +464,7 @@ export const fixtures = {
     const ending = {
       winnerIds: ['p_dana'],
       standings: [
-        { pid: 'p_dana', score: 31, fooled: 6, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4 } }, { pid: 'p_nick', score: 27, fooled: 5, finish: 2 },
+        { pid: 'p_dana', score: 31, fooled: 6, fooledPeople: 5, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4, chips: 5, cartoonId: 565, round: 7 } }, { pid: 'p_nick', score: 27, fooled: 5, finish: 2 },
         { pid: 'p_sam', score: 24, fooled: 4, finish: 3 }, { pid: 'p_mia', score: 18, fooled: 2, finish: 4 }, { pid: 'p_lee', score: 12, fooled: 1, finish: 5 },
       ],
       verdicts: [
@@ -514,6 +567,8 @@ export const fixtures = {
         for (const c of l) { c.revealed = true; c.real = false; if (by[c.key]) c.authorId = by[c.key]; }
         Object.assign(l[3], { authorId: 'real', real: true, points: [{ pid: 'p_nick', pts: 2, why: 'blind' }, { pid: 'p_sam', pts: 2, why: 'blind' }, { pid: 'p_june', pts: 2, why: 'blind' }, { pid: 'p_dana', pts: 1, why: 'returned' }] });
         l[0].bravos = 2; l[2].framed = true; l[2].bravos = 5; l[2].bravoMine = true;
+        for (const c of l) if (!c.real) { c.fooledChips = c.chips.length; c.fooled = new Set(c.chips.map((x) => x.placedBy)).size; }
+        Object.assign(l[3], { foundBy: ['p_nick', 'p_dana', 'p_june'], takenFrom: [{ chipId: 'e9', fromId: 'p_dana', byId: 'p_sam' }], points: [{ pid: 'p_nick', pts: 2, why: 'blind' }, { pid: 'p_sam', pts: 2, why: 'blind' }, { pid: 'p_june', pts: 2, why: 'blind' }, { pid: 'p_nick', pts: 1, why: 'late' }] });
       }
       return l;
     };

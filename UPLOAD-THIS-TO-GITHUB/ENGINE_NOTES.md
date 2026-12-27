@@ -5,7 +5,7 @@
   `public/index.html`; `/healthz`, `/ping` (204), `/build.json`, `/status`, `/stats?k=<STATS_KEY>`.
 - Env: `RESTORE_KEY` (seals the room copies; warns and uses `dev` if unset), `DATA_DIR` (store.js Gallery + stats.js),
   `STATS_KEY`, `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
-- Tests: `npm test` = `node --test test/` (109 tests, ~7 s). `test/sim.js` is the pretend table with a fake clock; use it
+- Tests: `npm test` = `node --test test/` (121 tests, ~8 s). `test/sim.js` is the pretend table with a fake clock; use it
   for new engine tests. `test/rulings.test.js` holds the review-round-1 rulings (R1–R15, message lines, hygiene);
   `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/server.test.js` the socket/HTTP side (incl. S1, S2, S7,
   the mute hook).
@@ -112,6 +112,28 @@
   later round), reset at `start`/`play_again`; `ending.standings[].best` (null when the player never had a fake revealed).
 - Not changed: cards.json, deck.js (no item needed a field).
 
+## Panel round 2 (Dec 27, qa/PANEL2_RESULT.md + qa/BALLOT2.md) — what the engine/server did
+- Contract: PROTOCOL.md Decisions, "Panel round 2 (Dec 27)". Tests: `test/panel2.test.js` (engine) and the C7 socket test at
+  the end of `test/server.test.js`; `test/engine.test.js` scoring A/C, `test/panel.test.js` B9(a)/B32(b) and
+  `test/rulings.test.js` R4 re-pinned to the new numbers. `npm test`: 121 pass.
+- C1 `scoreRound` has no `returned` branch (owner's yes, Dec 27). `why` ∈ blind · blind_fd · late · writer · revenge. The
+  stolen-chip-on-the-real-one path is unchanged (`add(ch.ownerId, …)`: the dealer owns it). rules.html "The steal" and the
+  Scoring table rewritten; the How to play beat 4 and COPY.md are the client's/surface's.
+- C7 `stealEye` handler (`steal_eye {chipId|null}`), `game.eye`; cleared in `takeChip` (so by `steal` and by `move_on`'s
+  app-chosen steal) and in `deal`/`playAgain`. View `eye` only while `phase === 'steal'`. `game.eye` is in `stateTag`, so
+  staging is a broadcast; the same chip twice changes nothing (acked, no broadcast). Server routes `steal_eye` (`''`/absent → null).
+- C8 `game.steals` pushed in `takeChip`, reset at `start`/`playAgain`; view `steals` on every phone.
+- C11 view-only: `foundBy` = `placersOn` (distinct `placedBy` in seat order), `takenFrom` = stolen chips on the real one; both
+  from the real caption's reveal. The dealer's own chip is in `foundBy` — the client keys "Nobody found it." to the revenge point.
+- C19 view-only `youFellForIt` by `placedBy === pid` on a revealed fake.
+- C22 `players[].gamesHere` (+1 for each seated player at `endGame`); view `firstGame` = no career / 0 games and no game here.
+- C32 `placersOn`/`fooledPeople` helpers; `captions[].fooled` = people, `fooledChips` = chips; `players[].fooledPeople` /
+  `standings[].fooledPeople` summed per revealed fake; `p.fooled` (chips) stays the tie-break; `best` chosen by people, then
+  chips, then the later round, and carries `chips`.
+- C3 nothing to change: `dealerStep` case `stolen` refuses only while `now − phaseAt < HOLD_STOLEN_MS`; `stolen` has no
+  deadline; test pins a tap ten minutes late.
+- Defects D1–D14 are all client/surface (layout, copy, routes); nothing engine-side.
+
 ## Open doubts
 1. Timer restart on a skip: the brief does not say; the clock restarts with the new cartoon (feels right, easy to change).
 2. "Once around" with a late joiner: the joiner deals when the deal reaches their seat in the current lap, so a lap can be
@@ -124,6 +146,11 @@
 7. Rate limits: 20 rooms / address / hour, 60 wrong codes / address / 10 min (`server.js` `limited()`).
 8. R3 `fooled`: chips on the merged real caption do not count toward the merged writer's `fooled` (nobody was fooled: it was
    the real caption). They do pay writer points, as ruled.
+13. C32 `fooledPeople` on a player is a sum over rounds (a person fooled twice in two rounds counts twice), so at a four-seat
+    table it can still exceed 3 over a game; per fake it never exceeds the table minus one, which was the complaint.
+14. C11 `foundBy` includes the dealer's own chip on the real caption while the revenge point also fires (nobody *else* found
+    it). The client should say "Nick found it." only when it is not also saying "Nobody found it. Nick takes four."; the engine
+    gives both facts rather than hiding one.
 9. R15 display names are recomputed when seats change; in the lobby a departed "Sam" can turn "Sam 2" into "Sam". Mid-game,
    gone seats stay in the list until the next deal (S8), so names hold for the round; at the boundary they are recomputed.
 10. `voters()` for R7 excludes phones that are off at the moment; a phone that reconnects mid-vote may vote if it is still open.

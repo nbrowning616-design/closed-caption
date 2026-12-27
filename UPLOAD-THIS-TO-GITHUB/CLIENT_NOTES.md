@@ -274,6 +274,94 @@ Built per qa/BALLOT.md and the variants in qa/PANEL_RESULT.md; the view fields a
 - Gates Dec 26 (owner's night): `npm test` 109 · `node qa/shots.mjs` 296 / no failures · e2e 360×640 and 390×844, four and
   eight players, green.
 
+## Panel round 2 (Dec 27) — client side
+Built per qa/BALLOT2.md and qa/PANEL2_RESULT.md; the view fields are PROTOCOL.md "Panel round 2 (Dec 27)" (`eye`, `steals`,
+`foundBy` / `takenFrom`, `youFellForIt`, `fooled` = people with `fooledChips` / `fooledPeople`, `firstGame`, no `returned`).
+- **The strip is two rows from Bets to the flip** (`TWO_ROW`: bets, late, drop, steal, flip): the instruction row carries
+  `betLine` (C12 "Which one is real? Place one or two chips.", C13(a) "Last chip. It pays one. Place it, or pass.", C15
+  "Placed." / "Passed." / "No chips in hand."), the drop's "The chips are down.", the dealer's steal headline, C7's
+  "Nick is choosing a chip." → "Nick is eyeing Sam’s chip." / "…your chip." and the unflipped flip's wait line; the turning
+  flip's row is empty but keeps its height. `reserveStrip` reserves once per round (`S.stripH`, `stripLines`) over every line
+  any of those phases can show, so the strip's height — and the drawing's top edge — holds from the bets to the last chips.
+  C15: on Bets/Late the label slot is "Round 3" until placed, then `waitingShort` ("Waiting for Sam and Dana." · "…Sam and 3
+  more."); never "Nick deals" there (12 px at ≤ 375 beside the chip and See the cartoon).
+- **C33** `pinTop` (`TOP_PIN`: read, drop, steal, flip): a width-bound print with ≥ 24 px of slack pins the figure to its height
+  (`.pinned-top`: the column grows, the last button / line takes `margin-top: auto`), wired to the print's `fit` event like
+  `pinWrite`. Height-bound prints are untouched; Bets/Late keep the S3 pin, which **C14** now holds through the placed state
+  too (the "figure is free again" branch is gone), the tray keeps its 44 px row (spent chips as ghost rings, +20 s, the clock
+  at the right end) and `.btn-slot` keeps the Place button's 48 px.
+- **The steal.** Dealer (C4, C9, C10): every chip named (no run-sharing on that screen), two reserved rows under the list —
+  `.steal-note` (empty → "Real: the points are yours. Fake: nothing." once staged) and `.steal-slot` ("Any chip but your own.
+  On the real caption it pays you." → the one button "Take Sam’s chip"); no question, no disabled button. D12: the staged chip
+  keeps the owner's fill inside a ring in the dealer's color (`--ring`). C7: staging sends `steal_eye {chipId|null}`; the
+  other phones draw `eye.chipId` with the dealer's ring (`.chip.eyed`) and the line in the strip (the muted foot line is gone).
+  Stolen (C2 b, C3, C5 a, C6, C8, D10): `StealCard` leads the screen on every phone (`.screen.stolen-card` hides the figure),
+  left-aligned under a hairline, headline 34 px / 1.05 (30 at ≤ 375) naming the letter ("Nick took your chip off A." / "off
+  the Closed Caption"), the caption it sat on (22 px, "yours" for its writer), the victim's stakes ("If that one is real,
+  those two points are Nick’s now." / five / "that point is"), the dry line at 19 px — `STEAL_MEMORY` from `steals` first
+  (payback → type → again → marked; see COPY.md), else the rotating pool (the consolation line is gone, C1). The card holds
+  until the dealer flips (no `data-hide-at`); the dealer's Flip appears under it after `STEAL_MS` = 2.5 s (the server's own
+  hold). The list with the recolored chip comes back with the flip. `stealLine` / `STEAL_*` unchanged otherwise.
+- **The reveal.** C17(a)/C18: the kicker is "C · 4 of 5" ("The Closed Caption · 2 of 5"); the real step's kicker is THE REAL
+  CAPTION in ink at 15 px with no counter, and its who line keeps only "The Closed Caption." / "Sam wrote it too.". C11: on
+  the real step the chips line is `foundSentences` in ink ("Found by Dana and Lee." / "You found it." / "Found by you and
+  Lee." / "Nobody found it. Nick takes four." keyed to `why === "revenge"`, then "Sam’s chip, taken by Nick."); a stolen
+  chip's points read "+2 Nick, Sam’s chip". C19: `fellForIt` from `youFellForIt` + `chips[].placedBy` → "You fell for it." /
+  "twice" / "late" on that phone only. C20: `Bravo(c, true)` is a hairline secondary button (`.bravo-btn`, 48 px, ≤ 14 em)
+  in the block's foot; pressed: accent outline, "Bravo! · 2"; the other phones' wait line sits in a `.wait` slot above it
+  (`RevealBlock(g, c, { wait })`, measured by `revealHeight` the same way). `WHY` has no `returned`.
+- **Scores.** C11(b): the keepsake's small-caps by-line (FOUND BY … · SAM’S CHIP, TAKEN BY NICK); `fitPlay` drops the by-line
+  before it would drop the keepsake (a five-seat 360×640 Scores keeps the real caption). C28(a): "You deal next." in ink on
+  the next dealer's phone. C32 / D13: the by-line counts `captions[].fooled` (people); with no such field (an old server)
+  it says "· 3 chips". D4: `clipToRows` clips a scrolling `.round-list` at the last whole row's rule (only when a row's text
+  is truly cut — a sub-pixel overflow is not a cut) and the cue takes the remainder; the slack goes above "deals next".
+- **Write / Read / lists.** C21 placeholder and label "Write a fake caption."; C22 `firstGame(g)` (the view's flag, else
+  `cc.career`) → the note under Send in round 1; C23 the sent caption leads at 20 px ink (`.sent-caption.lead`), the waiting
+  line beneath at 17 px; C12 "Nick reads them aloud."; C16 THE CLOSED CAPTION · YOURS on the label line (no meta tag).
+- **Lobby / Home.** C24(b): a guest's header is How to play · Gallery (`.head-links`; the host keeps Gallery); `Howto()`
+  passes `returnTo: S.view ? 'game' : 'home'`; the state handler never renders under the demo — in the lobby it leaves the
+  phone there, from `write` on it calls `go('game')` so `stopHowto` runs (D9). C26 `settingsLine` for guests ("2 min · Twice
+  around · Standard · About 40 minutes."). C27 no `p.link` under the host's QR. C35 `coverCard().kind === 'gallery'` →
+  the caption under the print, the credit in small caps, tap → Gallery (`.print.cover.remembered`).
+- **Ending.** C29(a): no frame → the winner's best fake (`standings[].best` with `cartoonId`) as a `FramedCard` with `kind:
+  'best'` (ink frame, label "Nick took it." in ink, by-line "Nick · fooled four", Share through `shareBest` with the night's
+  text); without a `cartoonId` the headline and a lone Share stand in. C30: one Share — on the card's by-line, `shareFramed(entry,
+  { text: nightText })` (the shared night: the first card only); the foot's text row is The Gallery alone. C31(a): provisional
+  rows read "1,212 +12"; one footnote "Ratings are provisional for the first three games."; the tally shows `fooledPeople`.
+  D2 `fmtDelta` (U+2212). D3 the by-line's dot is a `.sep` span. D8 the vote is marked in ink with "Dana · your vote". D11
+  the vote screen is fixed (`.ending.vote`, the body scrolls, Next at the foot), thumbnails 28 % at ≥ 3 entries. D14 Done
+  goes through `leaveTable` (clears the returning beat and its timer).
+- **Harness.** `dev/index.html` now forwards `leave` and `gallery` params (the Leave-confirm fixtures never showed the
+  question before); fixtures 84: `steal_eyed(_victim)`, `stolen_again`, `stolen_payback`, `reveal_fell`, `write_first`,
+  `late_five` (the e2e's round-1 late), `scores_merged`, `home_gallery`; `shots.mjs` exempts the 4 s Leave question from
+  the "hidden print needs See the cartoon" rule. E2e: C4/C9/C10/D12, the eye on the table's phones (line, ring, restage,
+  clear), the card on every phone (letter, stakes, yours, 34 px, the print under it when ≥ 170 px fits and holding when the Flip appears, Flip at 2.5 s, still there at 6 s), the recolored
+  chip on the list that returns with the flip, C13/C15/C14 (tray boxes, clock, spent rings), C16, C17/C18/C19/C20/C11 on the
+  reveal (per phone), C8 history, the keepsake by-line, C28, C32, C21–C23, C24 (demo from the lobby, stays through a state,
+  returns to the lobby), C26, C27, C31/D2, D8, D11, C30/D3, D14/C35 on the Home after.
+- **Known, by the rules:** at 390×844 the four-player Late still goes `full-list` with ~165 px of paper above Pass/Place —
+  the whole-list print would be 158 px, under the owner's 170 px floor (C34 to cut it failed; the three-line strip reserve
+  that inflated the void is gone). C29 is proven by fixture only (the e2e's game always frames).
+- Gates Dec 27: `npm test` 121 · `node qa/shots.mjs` 336 / no failures · e2e 360×640 and 390×844, four and eight players, green.
+
+### Acceptance fixes (qa/PANEL2_ACCEPTANCE.md "Findings", Dec 27)
+- **F1** The print under the steal card: `renderPlay` moves the figure into the column after the card; `fitCardPrint` measures
+  the room the card and the dealer's Flip slot (in the DOM from the start, hidden 2.5 s) leave, and when it is ≥ 170 px
+  (`LOOSE_MIN`) sets `--card-print` and `card-print` on the screen, else the figure stays hidden. Decided once per
+  room:round:viewport (`S.cardFig`, kept only once fonts are loaded). Card first and pinned; nothing moves when the Flip appears
+  (the e2e holds the card top and the print box across the 2.5 s). At 360×640 the four-player card still leaves room; hidden
+  only when it would not.
+- **F2** `.screen.full-list:not(.two-row) .strip .message` — the wrap rule is one-row phases only (`two-row` on the screen in
+  TWO_ROW phases). In a two-row phase the 4 s line (server message or refusal) takes the instruction row
+  (`.instruct.message`, same size, `data-hide-at`), and the instruction returns when it goes.
+- **F3** Spent hand: `max - mineKeys.length` filled, the rest ghost (one chip placed of two: ● ◯).
+- **F4** `narrowWait` after the full-list decision at ≤ 375: from two names the label reads "Waiting for 2." (`data-waiting`).
+- **F5** Verdicts tally: `fooledTimes` — "22 points · fooled 9 times" (once / twice / nobody).
+- **F6** `foundSentences` on the dealer's phone: "Nobody found it. You take four." (reveal and the Scores keepsake by-line).
+- **F7** The reveal's strip says nothing on the real step; `FD_REAL_LINE` stays only to suppress an old server's flip line.
+- **F8** `scores_four` / `scores_three` fixtures: the real caption's `foundBy`, points and chips name seated players only.
+- **F10** `shots.mjs` clears `qa/shots/` before a full (unfiltered) run.
+
 ## Not done, and why
 - **B32(b)** needs the engine to send the winner's best fake (`ending.best[pid]` or `standings[].best = { caption, fooled }`);
   the client renders it when present.
