@@ -19,8 +19,8 @@
 
 const START = 1200, MIN = 100, MAX = 3500, PROVISIONAL_GAMES = 3;
 const K_NEW = 48, K = 24;
-// A framed caption (a fake that got more votes than the real one) earns a small rating bonus on top of the Elo result. +4 each,
-// at most 3 counted per game (+12): a third of a settled K, so a night of frames never outweighs the standings, but a loser
+// A fake that beat the real caption (more votes than it) earns a small rating bonus on top of the Elo result. +4 each,
+// at most 3 counted per game (+12): a third of a settled K, so a night of them never outweighs the standings, but a loser
 // who did it still leaves with something.
 const FRAMED_BONUS = 4, FRAMED_CAP = 3;
 const TITLES = [

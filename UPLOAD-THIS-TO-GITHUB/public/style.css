@@ -676,7 +676,7 @@ li.mine .cap-letter { color: var(--muted); }
 .framed-card .by { color: var(--muted); margin-top: 6px; }
 .framed-card.small .print img { max-height: 22vh; }
 .vote-list li { border-bottom: 1px solid var(--rule); }
-.vote-list button { --thumb: min(124px, 17vh); width: 100%; min-height: 48px; border-radius: 2px; transition: background-color var(--fast) var(--ease); display: grid; grid-template-columns: var(--thumb) 1fr; column-gap: 14px; row-gap: 2px; align-content: center; text-align: left; padding: 9px 0; }   /* two or three finalists: one row each, the cartoon beside its caption */
+.vote-list button { --thumb: min(170px, 19vh); width: 100%; min-height: 48px; border-radius: 2px; transition: background-color var(--fast) var(--ease); display: grid; grid-template-columns: var(--thumb) 1fr; column-gap: 14px; row-gap: 2px; align-content: center; text-align: left; padding: 9px 0; }   /* two or three finalists: one row each, the cartoon beside its caption */
 .vote-list button:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .vote-list button:not([disabled]):active .print { border-color: var(--ink); }
 .vote-list button.own .print { opacity: 0.6; }
@@ -688,7 +688,7 @@ li.mine .cap-letter { color: var(--muted); }
 .vote-list button[aria-pressed="true"] .caption { font-weight: 500; }   /* D8: your vote in ink and words; the accent is for FRAMED */
 .vote-list button[aria-pressed="true"] .print { border-color: var(--ink); }
 .vote-list button[aria-pressed="true"] .by { color: var(--ink); }
-.vote-list.two button { --thumb: min(168px, 25vh); }
+.vote-list.two button { --thumb: min(210px, 28vh); }
 .vote-list .print { display: block; position: relative; aspect-ratio: 1 / 1; width: var(--thumb); padding: 4px; grid-row: 1 / span 2; align-self: center; }
 .vote-list .print img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; }
 .vote-list .caption { display: block; font-size: 19px; line-height: 1.25; align-self: end; margin: 0; }

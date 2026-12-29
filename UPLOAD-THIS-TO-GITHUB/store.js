@@ -137,7 +137,7 @@ function createDeck(FILE = null, quiet = true) {
 
 
   load();
-  // Caption of the Night: the entry remembers it (shown with a ribbon in The Gallery)
+  // framed caption of the night: the entry remembers it (shown with a ribbon in The Gallery)
   function markBest(cartoonId, caption, label) {
     const k = Number(cartoonId) + '|' + norm(caption), x = entries.find(y => keyOf(y) === k);
     if (!x || x.best) return false;

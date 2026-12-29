@@ -328,7 +328,7 @@ export function fitPlay(screen) {
   // later render of it (a tap, a tick, a state update), so nothing jumps under the finger (REVIEW3_DESIGN M2, REVIEW4_DESIGN S3):
   // `cls` the full-list / whole-list class, `figH` the figure's pinned height.
   const g = G();
-  const base = g ? `${g.code}:${g.round}:${g.phase}` : howto ? S.stagedKey : null;   // the demo keys by its own stagedKey
+  const base = howto ? S.stagedKey : g ? `${g.code}:${g.round}:${g.phase}` : null;   // the lesson keys by its own step, also when it was opened from a room
   const key = caps && play && base ? `${base}:${window.innerWidth}x${window.innerHeight}:${rowsN}` : null;
   const mem = key ? (S.listCls && S.listCls.key === key ? S.listCls : { key, cls: undefined, figH: null }) : null;
   if (mem) S.listCls = mem;
@@ -1354,14 +1354,18 @@ function Votes(g) {
   const beat = rows.filter((c) => c.beat);   // only a tag here: one of the night's best is framed at the end
   const authors = beat.map((c) => (c.authorId === S.you ? 'you' : nameOf(c.authorId)));
   const uniq = authors.filter((a, i) => authors.indexOf(a) === i).sort((a, b) => (b === 'you') - (a === 'you'));
-  const head = !beat.length ? 'No fake beat the real caption.' : beat.length > 1 ? `Fakes by ${listNames(uniq)} beat the real caption.` : `${uniq[0] === 'you' ? 'Your' : poss(uniq[0])} fake beat the real caption.`;
-  const sub = beat.length ? 'More votes than the real one. The best three come back at the end.' : 'A fake needs more votes than the real one.';
+  const real = rows.find((c) => c.real); const crowd = beat.length > 3;   // a box round nearly every row marks nothing: with more than three, the headline says it
+  const head = !beat.length ? 'No fake beat the real caption.'
+    : beat.length > 2 ? `${['Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][beat.length - 3] || beat.length} fakes beat the real caption.`
+      : beat.length > 1 ? `Fakes by ${listNames(uniq)} beat the real caption.` : `${uniq[0] === 'you' ? 'Your' : poss(uniq[0])} fake beat the real caption.`;
+  const sub = !beat.length ? 'A fake needs more votes than the real one.'
+    : `${real && !n(real) ? 'Nobody picked the real one.' : beat.length > 1 ? 'They got more votes.' : 'It got more votes.'} The night’s best three come back for a vote.`;
   const list = h('ul', { class: 'votes-list', 'aria-label': 'Who wrote what' }, rows.map((c) => {
     const voters = c.votes || [];
-    return h('li', { class: (c.real ? 'real ' : '') + (c.beat ? 'beat ' : '') + (voters.length ? '' : 'none') },
+    return h('li', { class: (c.real ? 'real ' : '') + (c.beat && !crowd ? 'beat ' : '') + (voters.length ? '' : 'none') },
       h('span', { class: 'n num' }, h('b', null, n(c)), h('span', { class: 'sc' }, n(c) === 1 ? 'vote' : 'votes')),
       h('div', { class: 'body' },
-        c.real || c.beat || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.beat ? h('span', { class: 'tag beat' }, 'Beat the real one') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
+        c.real || (c.beat && !crowd) || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.beat && !crowd ? h('span', { class: 'tag beat' }, 'Beat the real one') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
         h('p', { class: 'cap-text' }, c.text),
         h('p', { class: 'by' }, c.real ? null : h('b', null, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`),
           voters.length ? h('span', { class: 'pb' }, 'Picked by') : null,
@@ -1383,7 +1387,7 @@ function pointsWhy(g, pid) {
     if (!c.real) continue;
     let own = 0; const val = (ch) => (ch.blind === false ? 1 : c.faceDown ? 5 : 2);
     for (const ch of c.chips || []) if (ch.ownerId === pid) { if (ch.stolen) out.push({ pts: val(ch), text: `with ${ch.fromId === S.you ? 'your' : poss(nameOf(ch.fromId))} stolen chip` }); else own += val(ch); }
-    if (own) out.unshift({ pts: own, text: 'picked the real one' });
+    if (own) out.unshift({ pts: own, text: c.faceDown && (c.chips || []).some((ch) => ch.ownerId === pid && !ch.stolen && ch.blind !== false) ? 'picked the real one while it was hidden' : 'picked the real one' });
   }
   return out;
 }
@@ -1409,7 +1413,7 @@ function Scores(g) {
     }), h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
   const last = lastRound(g); const nd = nextDealerId(g);
   const high = Math.max(...rows.map((p) => p.score)); const lead = rows.filter((p) => p.score === high);
-  const leads = high > 0 ? `${names(lead)} ${lead.length > 1 || lead[0].id === S.you ? 'lead' : 'leads'} the game with ${high}.` : '';
+  const leads = last && high > 0 ? `That was the last round. ${names(lead)} ${lead.length > 1 || lead[0].id === S.you ? 'finish' : 'finishes'} on ${high}.` : high > 0 ? `${names(lead)} ${lead.length > 1 || lead[0].id === S.you ? 'lead' : 'leads'} the game with ${high}.` : '';
   const deals = !last && nd ? ` ${nd === S.you ? 'You deal' : `${nameOf(nd)} deals`} next.` : '';
   return [hero, list, h('p', { class: 'next-up' }, (leads + deals).trim()),
     isDealer() ? DealerNext(g, last ? 'See the results' : 'Next round', 'scores') : waitLine(`Waiting for ${dealerName()}.`)];
@@ -1455,7 +1459,7 @@ function nightText(g) {
 async function shareFramedEntry(entry, opts, btn) {
   let r = null;
   try { r = await shareFramed(entry, opts); } catch (e) { r = null; }
-  if ((r === 'copied' || r === 'downloaded') && btn) { btn.textContent = r === 'copied' ? 'Link copied' : 'Saved'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
+  if ((r === 'copied' || r === 'downloaded') && btn) { btn.textContent = r === 'copied' ? 'Copied' : 'Saved'; setTimeout(() => { btn.textContent = 'Share'; }, 2000); }
 }
 async function shareNightText(text, btn) {
   let r = null;
@@ -1529,7 +1533,7 @@ function Ending(oldPrint) {
     const meLeft = pendingIds.includes(S.you);
     const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
     const lead = e.beatCount > finalists.length ? 'These three beat the real caption by the most tonight.' : `${finalists.length === 2 ? 'Two' : 'Three'} fakes beat the real caption tonight.`;
-    body.appendChild(h('p', { class: 'vote-lead' }, `${lead} ${canVote(S.you) ? 'Tap your favorite, not your own.' : 'They are all yours, so the others pick.'}`));
+    body.appendChild(h('p', { class: 'vote-lead' }, `${lead} ${!canVote(S.you) ? 'They are all yours, so the others pick.' : finalists.length === 2 && finalists.some((f) => f.authorId === S.you) ? 'One is yours, so your vote can only go to the other.' : 'Tap your favorite, not your own.'}`));
     body.appendChild(h('ul', { class: 'vote-list' + (finalists.length >= 3 ? ' three' : ' two') }, finalists.map((f) => {
       const own = f.authorId === S.you;
       const src = imageUrl(f.image || `card_${f.cartoonId}.jpg`);
@@ -1539,7 +1543,7 @@ function Ending(oldPrint) {
       h('span', { class: 'caption' }, f.caption),
       h('span', { class: 'by' }, own ? 'yours' : f.myVote ? `${f.author || 'Someone'} · your vote` : (f.author || 'Someone'))));   // D8: the vote is marked in ink and words, never the accent
     })));
-    body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
+    body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Everyone else has voted. Tap your favorite.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
   } else {
     // The last screen: the night's one framed caption, in its frame. C30: one Share, the picture with the night's four lines as its text
     const night = nightText(g);

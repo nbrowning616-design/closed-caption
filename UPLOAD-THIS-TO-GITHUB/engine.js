@@ -135,6 +135,7 @@ function createGame(opts = {}) {
     lastGame: null,         // B16: { winnerNames, nightWinner } after Play again, until Start
     best: {},               // B32(b)/C32: pid → { caption, fooled (people), chips, cartoonId, round }, each player's fake that fooled the most people this game
     nextUpNow: null,
+    standInFor: null,       // the host whose phone went off in the lobby or on the last screen, while another stands in
     dealerAwayNow: false,   // kept on the game so the moment the dealer counts as away is a change (and is broadcast)
     error: null, changed: false,
   };
@@ -257,6 +258,7 @@ function connect(game, a, now) {
   if (p.gone && game.players.filter(x => seated(x) && x.id !== p.id).length >= MAX_PLAYERS) return fail(game, 'That table is full.');
   if (p.gone && game.players.some(x => x !== p && seated(x) && x.color === p.color)) p.color = freeColor(game);   // back after 15 minutes: the color may have gone to someone new
   p.connected = true; p.disconnectedAt = null; p.gone = false;
+  if (game.standInFor === p.id && onlyHostMoves(game)) { game.hostId = p.id; game.standInFor = null; }   // back while the stand-in still has nothing under way: the table is theirs again
   if (game.phase === 'write' && game.timerPaused) { game.timerPaused = false; game.timerEnd = now + game.settings.timer * 1000; }   // R14: the clock resumes, fresh
   if (a.seen) p.seen = cleanSeen([...(p.seen || []), ...a.seen]);
   if (a.career) p.career = newerCareer(p.career, cleanCareer(a.career));
@@ -303,7 +305,7 @@ function start(game, a, now) {
   if (game.phase !== 'lobby') return fail(game, 'The game has started.');
   if (game.players.filter(seated).length < MIN_PLAYERS) return fail(game, 'Closed Caption needs three players.');
   defaultLength(game);
-  game.lastGame = null;
+  game.lastGame = null; game.standInFor = null;
   game.gameNo++;
   game.round = 0; game.lap = 1; game.laps = LENGTHS[game.settings.length];
   game.usedCardIds = []; game.cartoon = null; game.beatTonight = []; game.finaleVotes = {}; game.ending = null; game.best = {};
@@ -809,7 +811,8 @@ function settle(game, now) {
     const hostWait = onlyHostMoves(game) && host && offFor(host, now) >= HOST_AWAY_MS && game.players.some(p => seated(p) && p.connected);
     if (!host || host.gone || hostWait) {
       const nh = game.players.find(p => seated(p) && p.connected) || game.players.find(seated);
-      if (nh && nh.id !== game.hostId) { game.hostId = nh.id; if (game.phase !== 'lobby') say(game, `${firstName(nh)} is hosting now.`, now); again = true; }
+      // Off for a while is not gone (sending the invites takes the host out of the app): the next phone stands in until they return
+      if (nh && nh.id !== game.hostId) { game.standInFor = hostWait && !host.gone ? game.standInFor || host.id : null; game.hostId = nh.id; if (game.phase !== 'lobby') say(game, `${firstName(nh)} is hosting now.`, now); again = true; }
     }
     if (game.phase === 'lobby') defaultLength(game);   // B14
     // Nobody left at the table is in this round (everyone was away past the limit and came back, or only late joiners remain):
@@ -887,7 +890,7 @@ function viewFor(game, pid, now = Date.now()) {
       skip: game.skips.includes(p.id), fooled: p.fooled, fooledPeople: p.fooledPeople || 0, beat: p.beat || 0,
       sittingOut: IN_ROUND.has(game.phase) && !active(game, p) && !p.gone,
       finish: game.phase === 'ending' ? finishOf(p.id) : null,
-      voted: open ? game.finaleVotes[p.id] !== undefined : null,   // S3: who has voted while the Caption of the Night vote is open (never for what)
+      voted: open ? game.finaleVotes[p.id] !== undefined : null,   // S3: who has voted while the framed caption of the night vote is open (never for what)
     })),
     cartoon: game.cartoon && game.phase !== 'lobby' ? { id: game.cartoon.id, image: game.cartoon.image, video: game.cartoon.video || null, living: game.cartoon.living || null, title: TITLED.has(game.phase) ? game.cartoon.title : null } : null,   // a title can hint at the real caption: it comes with it
     timerEnd: game.phase === 'write' ? game.timerEnd : null,

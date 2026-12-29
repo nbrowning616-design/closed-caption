@@ -149,10 +149,10 @@ test('host: in the lobby and on the last screen the next phone that is on hosts 
     assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.now + E.HOST_AWAY_MS, action: { type: 'tick' } });
     t.tick(E.HOST_AWAY_MS - 1); assert.equal(t.host, nick);
     t.tick(1); assert.equal(t.host, dana, 'the first one that is on');
-    t.do({ type: 'connect', pid: nick }); assert.equal(t.host, dana, 'and it stays there');
-    t.do({ type: 'connect', pid: sam });
+    t.do({ type: 'connect', pid: sam }); assert.equal(t.host, dana, 'and it stays there');
+    t.do({ type: 'connect', pid: nick }); assert.equal(t.host, nick, 'until the host is back: Dana only stood in');
     assert.equal(t.g.players.length, 3);
-    t.do({ type: t.g.phase === 'lobby' ? 'start' : 'play_again', pid: dana });
+    t.do({ type: t.g.phase === 'lobby' ? 'start' : 'play_again', pid: nick });
   }
   // with every phone off, nobody: the first one back takes over if the host is still off
   const u = new Table({ n: 3, seed: 'host3' });
@@ -311,4 +311,19 @@ test('vote: with every phone off (a restart) it waits for the first one back, or
   for (const p of t.pids) t.do({ type: 'connect', pid: p });
   assert.equal(t.view(t.pid(0)).ending.voteOpen, true);
   t.tick(25000); assert.equal(t.view(t.pid(0)).ending.framed.caption, 'One.');
+});
+
+test('host: a phone off in the lobby is only stood in for: it hosts again when it comes back, unless the game has started', () => {
+  const t = new Table({ n: 1 }); const nick = t.pid(0);
+  t.do({ type: 'disconnect', pid: nick });          // out of the app, sending the invites
+  t.tick(61000);
+  const sam = t.join('Sam'); t.join('Dana'); t.tick(1);
+  assert.equal(t.g.hostId, sam);
+  t.do({ type: 'connect', pid: nick });
+  assert.equal(t.g.hostId, nick, 'back, and hosting again');
+  t.do({ type: 'disconnect', pid: nick }); t.tick(61000);
+  assert.equal(t.g.hostId, sam);
+  t.do({ type: 'start', pid: sam });
+  t.do({ type: 'connect', pid: nick });
+  assert.equal(t.g.hostId, sam, 'a game under way keeps the host who started it');
 });

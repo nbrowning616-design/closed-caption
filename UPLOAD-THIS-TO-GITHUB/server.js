@@ -488,7 +488,8 @@ function restore(ws, msg) {
   if (cur && cur.game.createdAt !== plain.game.createdAt) return refuse('other_game');
   E.upgrade(plain.game);   // a copy from an older version of the app
   const newer = cur && cur.restoredAt && plain.sealedAt > cur.sealedAt
-    && (!cur.actedSince || (now() - cur.restoredAt < RESTORE_WINDOW_MS && !isBehind(plain.game, cur.game)));
+    && !isBehind(plain.game, cur.game)   // the room's own clocks move the table on too, with nobody tapping
+    && (!cur.actedSince || now() - cur.restoredAt < RESTORE_WINDOW_MS);
   if (!cur || newer) {
     if (cur) clearTimeout(cur.timer);
     const room = newRoom(code, plain.game);
