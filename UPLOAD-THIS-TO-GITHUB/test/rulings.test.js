@@ -6,7 +6,7 @@ const E = require('../engine');
 const Rating = require('../rating');
 const Deck = require('../deck');
 const { norm } = require('../store');
-const { Table, playRound, playGame } = require('./sim');
+const { Table, playRound, playGame, atVote, oneTwo } = require('./sim');
 
 const score = (t, i) => t.g.players.find(p => p.id === t.pid(i)).score;
 const fakeBy = (t, i) => t.keyOf(c => c.authorId === t.pid(i));
@@ -43,7 +43,7 @@ test('R3: a caption equal to the real one is accepted and merged; chips pay as o
   assert.deepEqual(real.alsoBy, [sam]);
   assert.equal(t.view(sam).captions.find(c => c.key === real.key).mine, true);
   assert.equal(t.view(nick).captions.find(c => c.key === real.key).mine, false);
-  assert.equal(t.view(nick).captions.find(c => c.key === real.key).alsoBy, null);   // not before the reveal
+  assert.deepEqual(t.view(nick).captions.find(c => c.key === real.key).alsoBy, []);   // not before the reveal
   t.next('read');
   t.do({ type: 'bet', pid: sam, chips: [real.key] }, { expectError: true });        // Sam cannot bet on "his" caption
   assert.equal(t.g.error, 'Not on your own caption.');
@@ -52,7 +52,7 @@ test('R3: a caption equal to the real one is accepted and merged; chips pay as o
   stealThenFlip(t, ch => ch.placedBy === dana);                   // Nick steals Dana's chip off the real one
   t.revealAll();
   const rv = t.view(lee).captions.find(c => c.real);
-  assert.equal(rv.alsoBy, sam);
+  assert.deepEqual(rv.alsoBy, [sam]);
   assert.equal(rv.revealed, true);
   assert.equal(score(t, 1), 4);        // Sam: writer +2 for Dana's chip and +2 for Lee's, on the real caption
   assert.equal(score(t, 2), 4);        // Dana: writer +2 x 2 (Nick's and Sam's chips on her fake); her chip on the real one was stolen (nothing back)
@@ -75,6 +75,9 @@ test('R3: a caption equal to another player’s is refused with the one wording;
   const real = t.captions().find(c => c.authorId === 'real');
   assert.deepEqual(real.alsoBy.slice().sort(), [t.pid(1), t.pid(2)].sort());
   assert.equal(t.captions().length, 2);
+  // and at the reveal both are named, not just the first
+  t.next('read'); t.tick(E.BETS_MS); t.toClosed(); t.next('closed');
+  for (const v of t.views()) assert.deepEqual(v.captions.find(c => c.real).alsoBy.slice().sort(), [t.pid(1), t.pid(2)].sort());
 });
 
 /* ── R4: revenge tests who placed the chip ── */
@@ -128,55 +131,43 @@ test('R6: 100 code points as typed; what polish adds does not count; 101 is refu
   assert.equal(E.cpLength('x'.repeat(100) + '.'), 101);
 });
 
-/* ── R7: Caption of the Night vote ── */
-function endingWithTwoFramed(n = 4, seed = 'r7') {
-  const t = new Table({ n, seed, settings: { length: 'once' } });
-  playGame(t);
-  t.next('ending:0', t.host);
-  t.g.framedTonight = [
-    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: t.pid(0), author: 'Nick', at: 1 },
-    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: t.pid(1), author: 'Sam', at: 2 },
-  ];
-  t.next('ending:1', t.host);
-  assert.equal(t.g.step, 2);
-  return t;
-}
-test('R7: the vote stays open until everyone has voted; counts hidden meanwhile; host’s Next refused; ties shared', () => {
-  const t = endingWithTwoFramed();
+/* ── R7: the end-of-game vote (more of it: framing.test.js) ── */
+test('R7: the vote stays open until everyone has voted; counts hidden meanwhile; host’s Next refused; votes may change', () => {
+  const t = atVote({ n: 4, seed: 'r7' }, oneTwo);
   const [nick, sam, dana, lee] = t.pids;
+  const vote = (pid, two) => t.do({ type: 'finale_vote', pid, cartoonId: two ? 114 : 113, caption: two ? 'Two.' : 'One.' });
   let v = t.view(nick).ending;
   assert.equal(v.voteOpen, true); assert.equal(v.voteEnds, t.g.phaseAt + E.VOTE_MS);
   t.do({ type: 'next', pid: t.host, from: 'ending:2' }, { expectError: true });
   assert.equal(t.g.error, 'The vote is still open.');
-  t.do({ type: 'finale_vote', pid: nick, cartoonId: 114, caption: 'Two.' });
-  t.do({ type: 'finale_vote', pid: sam, cartoonId: 113, caption: 'One.' });
-  t.do({ type: 'finale_vote', pid: dana, cartoonId: 113, caption: 'One.' });
+  vote(nick, true); vote(sam, false); vote(dana, true);
+  vote(dana, false);                                               // a change of mind counts once
   v = t.view(nick).ending;
-  assert.equal(v.voteOpen, true);
-  assert.deepEqual(v.framed.map(f => f.votes), [0, 0]);          // hidden while open
-  assert.equal(v.framed[1].myVote, true);
-  t.do({ type: 'finale_vote', pid: lee, cartoonId: 114, caption: 'Two.' });   // the last voter closes it: 2–2
+  assert.equal(v.voteOpen, true); assert.equal(v.framed, null);
+  assert.deepEqual(v.finalists.map(f => f.myVote), [false, true]);
+  assert.ok(v.finalists.every(f => !('votes' in f)));              // no counts while open
+  vote(lee, false);                                                // the last voter closes it: 3–1
   v = t.view(nick).ending;
-  assert.equal(v.voteOpen, false);
-  assert.deepEqual(v.framed.map(f => f.votes), [2, 2]);
-  t.do({ type: 'finale_vote', pid: lee, cartoonId: 113, caption: 'One.' }, { expectError: true });
+  assert.equal(v.voteOpen, false); assert.equal(v.voteEnds, null);
+  assert.deepEqual([v.framed.caption, v.framed.votes, v.framed.cast, v.framed.tied], ['One.', 3, 4, false]);
+  t.do({ type: 'finale_vote', pid: lee, cartoonId: 114, caption: 'Two.' }, { expectError: true });
   assert.equal(t.g.error, 'The vote is closed.');
   t.next('ending:2', t.host);
   assert.equal(t.g.step, 3);
-  assert.deepEqual(t.view(nick).ending.nightWinners.map(w => w.caption), ['One.', 'Two.']);   // shared
-  assert.equal(t.view(nick).ending.nightWinner.caption, 'One.');
+  assert.equal(t.view(nick).ending.framed.caption, 'One.');
 });
-test('R7: the vote closes after 45 s on its own (a tick, broadcast); a phone that is off is not waited on', () => {
-  const t = endingWithTwoFramed(4, 'r7b');
+test('R7: the vote closes after 45 s on its own (a tick, broadcast); a phone that just went off has 12 s, one off longer is not waited on', () => {
+  const t = atVote({ n: 4, seed: 'r7b' }, oneTwo);
   const [nick, sam, dana, lee] = t.pids;
   t.do({ type: 'disconnect', pid: lee });
-  assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.g.phaseAt + E.VOTE_MS, action: { type: 'tick' } });
+  assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.now + E.AWAY_WAIT_MS, action: { type: 'tick' } });
   t.do({ type: 'finale_vote', pid: nick, cartoonId: 114, caption: 'Two.' });
   t.do({ type: 'finale_vote', pid: sam, cartoonId: 113, caption: 'One.' });
+  t.do({ type: 'finale_vote', pid: dana, cartoonId: 114, caption: 'Two.' });   // everyone who is on has voted; Lee only just went off
   assert.equal(t.view(nick).ending.voteOpen, true);
-  t.do({ type: 'finale_vote', pid: dana, cartoonId: 114, caption: 'Two.' });   // everyone who is on has voted
-  assert.equal(t.view(nick).ending.voteOpen, false);
-  const u = endingWithTwoFramed(4, 'r7c');
+  t.tick(E.AWAY_WAIT_MS - 1); assert.equal(t.view(nick).ending.voteOpen, true);
+  t.tick(1); assert.equal(t.view(nick).ending.voteOpen, false);
+  const u = atVote({ n: 4, seed: 'r7c' }, oneTwo);
   u.do({ type: 'finale_vote', pid: u.pid(0), cartoonId: 114, caption: 'Two.' });
   const d = E.nextDeadline(u.g, u.now);
   assert.deepEqual(d, { at: u.g.phaseAt + E.VOTE_MS, action: { type: 'tick' } });
@@ -184,21 +175,11 @@ test('R7: the vote closes after 45 s on its own (a tick, broadcast); a phone tha
   assert.equal(u.g.changed, true);                                  // the close is broadcast
   assert.equal(u.view(u.pid(0)).ending.voteOpen, false);
   u.next('ending:2', u.host);
-  assert.deepEqual(u.g.ending.nightWinners.map(w => w.caption), ['Two.']);
-  // one framed caption: no vote, Next works at once
-  const w = new Table({ n: 3, seed: 'r7d', settings: { length: 'once' } });
-  playGame(w);
-  w.next('ending:0', w.host);
-  w.g.framedTonight = [{ cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: w.pid(0), author: 'Nick', at: 1 }];
-  w.next('ending:1', w.host);
-  assert.equal(w.view(w.pid(0)).ending.voteOpen, false);
-  w.next('ending:2', w.host);
-  assert.equal(w.g.step, 3);
-  assert.deepEqual(w.g.ending.nightWinners.map(x => x.caption), ['One.']);   // B31: the one framed caption is the Caption of the Night
+  assert.equal(u.view(u.pid(0)).ending.framed.caption, 'Two.');
 });
 
 /* ── R1: a late joiner sitting out has no say in the round's votes ── */
-test('R1: a late joiner sitting out cannot bet, so has no vote and frames nothing', () => {
+test('R1: a late joiner sitting out cannot bet, so has no vote and beats nothing', () => {
   const t = tableWhere(writeAll, undefined, { n: 4 });
   const [nick, sam, dana, lee] = t.pids;
   t.next('read');
@@ -211,7 +192,7 @@ test('R1: a late joiner sitting out cannot bet, so has no vote and frames nothin
   const v = t.view(kim);                                            // Kim's phone sees the same votes as everyone's
   assert.deepEqual(v.captions.find(c => c.authorId === sam).votes, [nick, dana]);
   assert.deepEqual(v.captions.find(c => c.real).votes, [sam, lee]);
-  assert.equal(t.g.framedTonight.length, 0);
+  assert.equal(t.g.beatTonight.length, 0);
 });
 
 /* ── R8: verdict pools by finish ── */
@@ -292,7 +273,7 @@ test('R13: the server lines fire at their moments, with COPY.md wording', () => 
   t.do({ type: 'bet', pid: t.pid(0), chips: [fakeBy(t, 1)] });     // only the dealer bets: nothing to steal
   t.tick(E.BETS_MS + 1); t.beat();
   assert.equal(t.g.phase, 'flip');
-  assert.equal(t.g.message.text, 'Nothing to take. The deal moves on.');
+  assert.equal(t.g.message.text, 'No chip to take this round.');
   t.do({ type: 'leave', pid: t.pid(3) });
   assert.equal(t.g.message.text, 'Lee has left the table.');
   // the dealer goes quiet
@@ -359,7 +340,7 @@ test('R15: shared first names become "Sam B." / "Sam 2"; name stays raw; every l
   t.do({ type: 'remove', by: t.host, pid: c });
   assert.equal(dn(b), 'Sam');
 });
-test('R15: the steal line, the framed author and the joined line use display names', () => {
+test('R15: the steal line, the winning fake’s author and the joined line use display names', () => {
   for (let s = 0; s < 400; s++) {
     const t = new Table({ n: 0, seed: 'r15b' + s });
     t.join('Sam Brown'); t.join('Sam'); t.join('Dana');
@@ -373,7 +354,7 @@ test('R15: the steal line, the framed author and the joined line use display nam
     assert.equal(t.g.message.text, 'Sam B. takes Sam’s chip.');
     t.toClosed();
     t.revealAll();
-    assert.equal(t.g.framedTonight.find(f => f.authorId === samB).author, 'Sam B.');
+    assert.equal(t.g.beatTonight.find(f => f.authorId === samB).author, 'Sam B.');
     const kim = t.join('Sam Kim');
     assert.equal(t.g.players.find(p => p.id === kim).displayName, 'Sam K.');
     assert.equal(t.g.message.text, 'Sam K. has joined, level with last place.');

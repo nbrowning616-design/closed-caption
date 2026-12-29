@@ -1,5 +1,6 @@
 // test/reveal.test.js — the reveal, rebuilt (Dec 29; PROTOCOL.md Decisions, "The reveal, rebuilt"): the steps from the steal to
-// the scores, the holds, what each phone may know when, votes and framing, and the rating bonus and upgrades that hang off it.
+// the scores, the holds, what each phone may know when, the votes and which fakes beat the real caption, and the rating bonus and
+// upgrades that hang off it. The end-of-game vote is in framing.test.js.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -61,7 +62,7 @@ test('steps: with no chip to steal the dealer turns the Closed Caption over; the
   bets(t, [[fakeBy(t, 1)], null, null]);   // only the dealer bet
   t.beat();
   assert.equal(at(t), 'flip');
-  assert.equal(t.g.message.text, 'Nothing to take. The deal moves on.');
+  assert.equal(t.g.message.text, 'No chip to take this round.');
   assert.equal(t.view(t.pid(1)).nextAt, null, 'nothing to read yet: no hold');
   assert.equal(t.view(t.pid(1)).captions[0].text, null);
   tap(t, 'flip');
@@ -139,20 +140,27 @@ test('holds: stolen 2.5 s, the Closed Caption 5 s, the real caption 6 s: "Not ye
   }
 });
 
-test('holds: move_on is not held', () => {
+test('holds: move_on waits the same holds out; a second tap, meant for the step before, is ignored', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam] = t.pids;
   bets(t, t.pids.map(p => [t.fakeKeyNotBy(p), t.realKey()]));
   t.beat();
   t.do({ type: 'disconnect', pid: nick });
   t.tick(E.DEALER_AWAY_MS + 1);
-  const now = t.now;
+  let before = null;
   for (const step of ['steal', 'stolen', 'flipped', 'closed', 'real', 'votes']) {
     assert.equal(at(t), step);
-    t.do({ type: 'move_on', pid: sam });
+    if (before) { t.do({ type: 'move_on', pid: sam, from: before }); assert.equal(at(t), step); assert.equal(t.g.changed, false); }   // the double tap: no error, no step
+    const open = t.view(sam).nextAt;
+    assert.equal(!!open, ['stolen', 'flipped', 'real'].includes(step));
+    if (open) {
+      for (const now of [t.now, open - 1]) { t.now = now; assert.equal(t.try({ type: 'move_on', pid: sam, from: step }), 'Not yet.'); assert.equal(at(t), step); }
+      t.now = open;
+    }
+    t.do({ type: 'move_on', pid: sam, from: step });
+    before = step;
   }
   assert.equal(at(t), 'scores');
-  assert.equal(t.now, now, 'the whole way through in one instant');
 });
 
 test('waiting: with the dealer’s phone on, every step waits for ever: no deadline, and a day changes nothing', () => {
@@ -177,7 +185,7 @@ test('waiting: with the dealer’s phone on, every step waits for ever: no deadl
 });
 
 /* ── what a phone may know, and when ── */
-const ROW = ['alsoBy', 'authorId', 'chips', 'faceDown', 'framed', 'key', 'letter', 'mine', 'points', 'real', 'revealed', 'text', 'votes'];
+const ROW = ['alsoBy', 'authorId', 'beat', 'chips', 'faceDown', 'key', 'letter', 'mine', 'points', 'real', 'revealed', 'text', 'votes'];
 // Checks every phone's view of the round against what the table has been shown so far. Booleans, so no caption is ever printed.
 function checkViews(t, base) {
   const g = t.g, step = at(t);
@@ -198,8 +206,8 @@ function checkViews(t, base) {
       const open = shown === null || shown.includes(own.authorId);
       assert.equal(c.revealed, open, `${step}: revealed`);
       if (!open) {
-        assert.equal(c.authorId, null, `${step}: author`); assert.equal(c.real, null, `${step}: real`); assert.equal(c.alsoBy, null);
-        assert.deepEqual(c.votes, [], `${step}: votes`); assert.deepEqual(c.points, [], `${step}: points`); assert.equal(c.framed, false);
+        assert.equal(c.authorId, null, `${step}: author`); assert.equal(c.real, null, `${step}: real`); assert.deepEqual(c.alsoBy, [], `${step}: alsoBy`);
+        assert.deepEqual(c.votes, [], `${step}: votes`); assert.deepEqual(c.points, [], `${step}: points`); assert.equal(c.beat, false);
       } else {
         assert.equal(c.authorId, own.authorId); assert.equal(c.real, own.authorId === 'real');
       }
@@ -207,13 +215,15 @@ function checkViews(t, base) {
       if (['read', 'bets'].includes(step)) assert.deepEqual(c.chips, []);
     }
     assert.deepEqual(v.roundScores, step === 'scores' ? g.roundScores : {});
-    for (const p of v.players) if (!paid) assert.deepEqual([p.score, p.fooled, p.fooledPeople, p.framed], base[p.id], `${step}: nothing on the scoreboard early`);
+    assert.equal(v.cartoon.title, ['real', 'votes', 'scores'].includes(step) ? g.cartoon.title : null, `${step}: the title can hint at the real caption`);
+    if (step === 'bets') for (const p of v.players) if (p.id !== pid) assert.equal(p.chipsLeft, 2, 'how many chips the others placed is a secret until the drop');
+    for (const p of v.players) if (!paid) assert.deepEqual([p.score, p.fooled, p.fooledPeople, p.beat], base[p.id], `${step}: nothing on the scoreboard early`);
   }
 }
 test('views: at every step, on every phone, only what the table has been shown', () => {
   for (const [name, pred] of [['a fake face-down', faceDownIsFake], ['the real one face-down', faceDownIsReal]]) for (const n of [3, 5]) {
     const t = tableWhere(pred, { n });
-    const base = Object.fromEntries(t.g.players.map(p => [p.id, [p.score, p.fooled, p.fooledPeople, p.framed]]));
+    const base = Object.fromEntries(t.g.players.map(p => [p.id, [p.score, p.fooled, p.fooledPeople, p.beat]]));
     const check = () => checkViews(t, base);
     check();
     t.next('read'); check();
@@ -237,10 +247,10 @@ test('views: a merged writer (alsoBy) is named with the real caption, not before
   const [nick, sam, dana, lee] = t.pids;
   bets(t, [[t.realKey()], [fakeBy(t, 0)], [t.realKey()], [t.realKey()]]);
   t.toClosed();
-  assert.ok(t.view(dana).captions.every(c => c.alsoBy === null));
+  assert.ok(t.view(dana).captions.every(c => c.alsoBy.length === 0));
   t.next('closed');
   const real = capOf(t, t.realKey(), dana);
-  assert.equal(real.alsoBy, sam);
+  assert.deepEqual(real.alsoBy, [sam]);
   assert.deepEqual(real.votes, [nick, dana, lee]);
   assert.equal(real.points.find(p => p.pid === sam).why, 'writer');
   assert.equal(playerOf(t, sam).score, 0, 'shown at `real`, paid at `votes`');
@@ -282,57 +292,58 @@ test('the Closed Caption is the real one: turned over it is only text; `real` na
   assert.deepEqual(v.captions[0].votes, [sam]);
   assert.deepEqual(v.captions[0].points, [{ pid: sam, pts: 5, why: 'blind_fd' }]);
   t.next('real');
-  assert.equal(capOf(t, down).framed, false);
-  assert.equal(capOf(t, fakeBy(t, 1)).framed, true);   // Nick and Dana against Sam
+  assert.equal(capOf(t, down).beat, false);
+  assert.equal(capOf(t, fakeBy(t, 1)).beat, true);   // Nick and Dana against Sam
 });
 
-/* ── votes and framing ── */
-// Everything on `votes`: who is framed, by seat
-const framedSeats = (t) => t.pids.map((p, i) => i).filter(i => t.view(t.pid(0)).captions.find(c => c.authorId === t.pid(i)).framed);
+/* ── votes, and the fakes that beat the real caption ── */
+// On `votes`: whose fake beat the real one, by seat
+const beatSeats = (t) => t.pids.map((p, i) => i).filter(i => t.view(t.pid(0)).captions.find(c => c.authorId === t.pid(i)).beat);
 
-test('framed: one vote beats none; nothing says so before `votes`; players, standings and the round’s record count it', () => {
+test('beat: one vote beats none; nothing says so before `votes`; players, standings and the round’s record count it', () => {
   const t = tableWhere(faceDownIsFake);
   const [nick, sam, dana] = t.pids;
   bets(t, [null, null, [fakeBy(t, 1)]]);          // Dana alone votes, for Sam's
   t.toClosed();
   t.next('closed');
-  assert.equal(t.g.framedTonight.length, 0);
-  assert.ok(t.captions().every(c => !c.framed));
+  assert.equal(t.g.beatTonight.length, 0);
+  assert.ok(t.captions().every(c => !c.beat));
   t.next('real');
-  assert.deepEqual(framedSeats(t), [1]);
+  assert.deepEqual(beatSeats(t), [1]);
   assert.deepEqual(capOf(t, fakeBy(t, 1)).votes, [dana]);
   assert.deepEqual(capOf(t, t.realKey()).votes, []);
-  assert.deepEqual(t.view(nick).players.map(p => p.framed), [0, 1, 0]);
-  const f = t.g.framedTonight;
+  assert.deepEqual(t.view(nick).players.map(p => p.beat), [0, 1, 0]);
+  assert.equal(t.view(nick).ending, null, 'in the round it is a tag: nothing is framed');
+  const f = t.g.beatTonight;
   assert.equal(f.length, 1);
-  assert.deepEqual({ ...f[0] }, { cartoonId: t.g.cartoon.id, image: t.g.cartoon.image, caption: t.captions().find(c => c.authorId === sam).text, authorId: sam, author: 'Sam', table: ['Nick', 'Dana'], at: t.now, round: 1, fooled: 1, margin: 1 });
+  assert.deepEqual({ ...f[0] }, { cartoonId: t.g.cartoon.id, image: t.g.cartoon.image, caption: t.captions().find(c => c.authorId === sam).text, authorId: sam, author: 'Sam', table: ['Nick', 'Dana'], at: t.now, round: 1, fooled: 1, chips: 1, margin: 1 });
   t.tick(60000); tap(t, 'real');
-  assert.equal(t.g.framedTonight.length, 1, 'framed once');
+  assert.equal(t.g.beatTonight.length, 1, 'counted once');
   t.next('votes'); t.next('scores');
-  assert.deepEqual(t.view(nick).players.map(p => p.framed), [0, 1, 0], 'it stays for the game');
+  assert.deepEqual(t.view(nick).players.map(p => p.beat), [0, 1, 0], 'it stays for the game');
 });
 
-test('framed: a tie is not a beat, and no votes anywhere frames nothing', () => {
+test('beat: a tie is not a beat, and no votes anywhere tags nothing', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   bets(t, [[fakeBy(t, 1)], [t.realKey()], [fakeBy(t, 1)], [t.realKey()]]);   // two and two
   t.toClosed(); t.revealTo('votes');
   assert.equal(capOf(t, fakeBy(t, 1)).votes.length, 2); assert.equal(capOf(t, t.realKey()).votes.length, 2);
-  assert.deepEqual(framedSeats(t), []);
+  assert.deepEqual(beatSeats(t), []);
   const u = tableWhere(faceDownIsFake);
   bets(u, [null, null, null]);
   u.toClosed(); u.revealTo('votes');
-  assert.deepEqual(framedSeats(u), []);
-  assert.equal(u.g.framedTonight.length, 0);
+  assert.deepEqual(beatSeats(u), []);
+  assert.equal(u.g.beatTonight.length, 0);
 });
 
-test('framed: a double-down is one vote, and so is a blind chip with a late one beside it', () => {
+test('beat: a double-down is one vote, and so is a blind chip with a late one beside it', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam, dana] = t.pids;
   bets(t, [[fakeBy(t, 1), fakeBy(t, 1)], [t.realKey()], [t.realKey()], null]);
   t.toClosed(); t.revealTo('votes');
   const c = capOf(t, fakeBy(t, 1));
   assert.equal(c.chips.length, 2); assert.deepEqual(c.votes, [nick]);
-  assert.deepEqual(framedSeats(t), [], 'two chips, one voter, against two');
+  assert.deepEqual(beatSeats(t), [], 'two chips, one voter, against two');
   // blind and late from the same hand; the late vote counts as much as a blind one
   const u = tableWhere(faceDownIsFake, { n: 4 });
   const [n2, s2, d2, l2] = u.pids;
@@ -341,10 +352,10 @@ test('framed: a double-down is one vote, and so is a blind chip with a late one 
   u.revealTo('votes');
   assert.equal(capOf(u, fakeBy(u, 1)).chips.length, 3);
   assert.deepEqual(capOf(u, fakeBy(u, 1)).votes, [d2, l2], 'seat order, once each');
-  assert.deepEqual(framedSeats(u), [1], 'two voters against one');
+  assert.deepEqual(beatSeats(u), [1], 'two voters against one');
 });
 
-test('framed: a stolen chip is still its placer’s vote, on the real caption and on a fake; the thief gets none for it', () => {
+test('beat: a stolen chip is still its placer’s vote, on the real caption and on a fake; the thief gets none for it', () => {
   // off the real one: Sam's vote for it stands, so one against one is a tie
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam, dana] = t.pids;
@@ -353,14 +364,14 @@ test('framed: a stolen chip is still its placer’s vote, on the real caption an
   t.revealTo('votes');
   assert.equal(capOf(t, t.realKey()).chips[0].ownerId, nick);
   assert.deepEqual(capOf(t, t.realKey()).votes, [sam]);
-  assert.deepEqual(framedSeats(t), []);
+  assert.deepEqual(beatSeats(t), []);
   // off a fake: the vote still beats the real one's none
   const u = tableWhere(faceDownIsFake, { n: 4 });
   bets(u, [null, null, [fakeBy(u, 1)], null]);
   u.toClosed(); u.revealTo('votes');
   assert.equal(capOf(u, fakeBy(u, 1)).chips[0].ownerId, u.pid(0));
   assert.deepEqual(capOf(u, fakeBy(u, 1)).votes, [u.pid(2)]);
-  assert.deepEqual(framedSeats(u), [1]);
+  assert.deepEqual(beatSeats(u), [1]);
   // a thief who also bet there counts once, for the chip they placed
   const w = tableWhere(faceDownIsFake, { n: 4 });
   bets(w, [[fakeBy(w, 1)], null, [fakeBy(w, 1)], null]);
@@ -368,102 +379,52 @@ test('framed: a stolen chip is still its placer’s vote, on the real caption an
   assert.deepEqual(capOf(w, fakeBy(w, 1)).votes, [w.pid(0), w.pid(2)]);
 });
 
-test('framed: the dealer’s own chip is a vote like any other, for a fake and for the real one', () => {
+test('beat: the dealer’s own chip is a vote like any other, for a fake and for the real one', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   bets(t, [[fakeBy(t, 1)], [t.realKey()], [fakeBy(t, 1)], null]);
   t.toClosed(); t.revealTo('votes');
-  assert.deepEqual(framedSeats(t), [1], 'two (the dealer one of them) against one');
+  assert.deepEqual(beatSeats(t), [1], 'two (the dealer one of them) against one');
   const u = tableWhere(faceDownIsFake, { n: 4 });
   bets(u, [[u.realKey()], null, [fakeBy(u, 1)], null]);
   u.toClosed(); u.revealTo('votes');
   assert.deepEqual(capOf(u, u.realKey()).votes, [u.pid(0)]);
-  assert.deepEqual(framedSeats(u), [], 'the dealer alone found it: one against one');
+  assert.deepEqual(beatSeats(u), [], 'the dealer alone found it: one against one');
 });
 
-test('framed: several in one round, most votes first in framedTonight; equal ones in list order', () => {
+test('beat: several in one round, most votes first in beatTonight; equal ones in list order', () => {
   // Six players: Sam's three votes, Dana's two, Nick's one; the real one none
   const t = tableWhere((t) => faceDownIsFake(t) && t.captions().findIndex(c => c.authorId === t.pid(1)) > t.captions().findIndex(c => c.authorId === t.pid(0)), { n: 6 });
   bets(t, [[fakeBy(t, 1)], [fakeBy(t, 2)], [fakeBy(t, 1)], [fakeBy(t, 1)], [fakeBy(t, 2)], [fakeBy(t, 0)]]);
   t.toClosed(); t.revealTo('votes');
-  assert.deepEqual(framedSeats(t), [0, 1, 2]);
-  assert.deepEqual(t.g.framedTonight.map(f => f.author), ['Sam', 'Dana', 'Nick']);
-  assert.deepEqual(t.g.framedTonight.map(f => f.fooled), [3, 2, 1]);
-  assert.deepEqual(t.view(t.pid(0)).players.map(p => p.framed), [1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(beatSeats(t), [0, 1, 2]);
+  assert.deepEqual(t.g.beatTonight.map(f => f.author), ['Sam', 'Dana', 'Nick']);
+  assert.deepEqual(t.g.beatTonight.map(f => f.fooled), [3, 2, 1]);
+  assert.deepEqual(t.view(t.pid(0)).players.map(p => p.beat), [1, 1, 1, 0, 0, 0]);
   const u = tableWhere(faceDownIsFake);
   bets(u, [[fakeBy(u, 1)], [fakeBy(u, 2)], [fakeBy(u, 0)]]);   // one each
   u.toClosed(); u.revealTo('votes');
-  assert.deepEqual(u.g.framedTonight.map(f => f.authorId), u.captions().filter(c => c.authorId !== 'real').map(c => c.authorId));
-  // and one writer framed in two rounds counts two
+  assert.deepEqual(u.g.beatTonight.map(f => f.authorId), u.captions().filter(c => c.authorId !== 'real').map(c => c.authorId));
+  // and one writer who does it in two rounds counts two
   u.next('votes'); u.next('scores');
   playRound(u, { betFor: p => [p.id === u.pid(1) ? u.realKey() : fakeBy(u, 1)] });
-  assert.equal(playerOf(u, u.pid(1)).framed, 2);
-  assert.equal(u.g.framedTonight.length, 4);
-  assert.equal(u.g.framedTonight[3].round, 2);
+  assert.equal(playerOf(u, u.pid(1)).beat, 2);
+  assert.equal(u.g.beatTonight.length, 4);
+  assert.equal(u.g.beatTonight[3].round, 2);
 });
 
-test('framed: never the real caption, however the votes fall; a writer who left is still framed', () => {
+test('beat: never the real caption, however the votes fall; a writer who left still counts', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam] = t.pids;
   bets(t, t.pids.map(() => [t.realKey()]));
   t.toClosed(); t.revealTo('votes');
-  assert.ok(t.captions().every(c => !c.framed)); assert.equal(t.g.framedTonight.length, 0);
+  assert.ok(t.captions().every(c => !c.beat)); assert.equal(t.g.beatTonight.length, 0);
   const u = tableWhere(faceDownIsFake, { n: 4 });
   bets(u, [[fakeBy(u, 1)], null, [fakeBy(u, 1)], null]);
   u.toClosed();
   u.do({ type: 'leave', pid: u.pid(1) });
   u.revealTo('votes');
-  assert.equal(u.g.framedTonight[0].author, 'Sam');
-  assert.deepEqual(u.g.framedTonight[0].table, ['Nick', 'Dana', 'Lee']);
-});
-
-/* ── Caption of the Night ── */
-const find = (t) => ({ betFor: () => [t.realKey()] });                                   // everyone finds the real one: nothing framed
-const fall = (t, i) => ({ betFor: (p) => [p.id === t.pid(i) ? t.realKey() : fakeBy(t, i)] });   // everyone falls for seat i's: it alone is framed
-// Once around with three: plans[r] is round r+1's; ends at ending step 1
-function night(plans) {
-  const t = new Table({ n: 3, seed: 'night', settings: { length: 'once' } });
-  t.start();
-  for (const plan of plans) { playRound(t, plan(t)); t.next('scores'); }
-  assert.equal(t.g.phase, 'ending');
-  t.next('ending:0', t.host);
-  return t;
-}
-test('Caption of the Night: nothing framed → no framed step, no winner', () => {
-  const t = night([find, find, find]);
-  assert.deepEqual(t.view(t.pid(0)).ending.framed, []);
-  t.next('ending:1', t.host);
-  assert.equal(t.g.step, 3);
-  assert.equal(t.view(t.pid(0)).ending.nightWinner, null);
-});
-test('Caption of the Night: one framed → it is it, with no vote', () => {
-  const t = night([find, t => fall(t, 2), find]);
-  t.next('ending:1', t.host);
-  assert.equal(t.g.step, 2);
-  const e = t.view(t.pid(0)).ending;
-  assert.equal(e.voteOpen, false); assert.equal(e.nightWinner.author, 'Dana'); assert.equal(e.framed.length, 1);
-  assert.equal(e.standings.find(s => s.pid === t.pid(2)).framed, 1);
-  t.next('ending:2', t.host);
-  assert.equal(t.g.step, 3);
-});
-test('Caption of the Night: two or more framed → the table votes among them; Play again starts the count over', () => {
-  const t = night([t => fall(t, 1), t => fall(t, 2), t => fall(t, 1)]);
-  t.next('ending:1', t.host);
-  const [nick, sam, dana] = t.pids;
-  let e = t.view(nick).ending;
-  assert.equal(e.voteOpen, true); assert.equal(e.nightWinner, null);
-  assert.deepEqual(e.framed.map(f => f.author), ['Sam', 'Dana', 'Sam']);
-  const vote = (pid, i) => t.do({ type: 'finale_vote', pid, cartoonId: e.framed[i].cartoonId, caption: e.framed[i].caption });
-  vote(nick, 2); vote(sam, 1); vote(dana, 2);
-  e = t.view(nick).ending;
-  assert.equal(e.voteOpen, false);
-  assert.ok(e.nightWinner.caption === t.g.framedTonight[2].caption);
-  assert.deepEqual(e.standings.map(s => [s.pid, s.framed]).sort(), [[nick, 0], [sam, 2], [dana, 1]].sort());
-  t.next('ending:2', t.host);
-  t.do({ type: 'play_again', pid: t.host });
-  assert.ok(t.view(nick).players.every(p => p.framed === 0));
-  t.start();
-  assert.equal(t.g.framedTonight.length, 0);
-  assert.ok(t.view(nick).players.every(p => p.framed === 0));
+  assert.equal(u.g.beatTonight[0].author, 'Sam');
+  assert.deepEqual(u.g.beatTonight[0].table, ['Nick', 'Dana', 'Lee']);
 });
 
 /* ── the dealer away, a phone coming back ── */
@@ -486,7 +447,7 @@ test('dealer away: at each of the new steps the table may move on after two minu
       assert.equal(t.view(sam).dealerAway, false);
       t.tick(1);
       assert.equal(t.g.message.text, 'Nick’s phone has gone quiet.');
-    }
+    } else assert.equal(t.g.message.text, 'Sam is hosting now.', 'nobody’s phone has gone quiet: Nick left');
     assert.equal(at(t), step, 'nothing moves by itself');
     assert.equal(t.view(sam).dealerAway, true); assert.equal(t.view(sam).moverId, sam);
     if (how === 'disconnect') {
@@ -496,6 +457,7 @@ test('dealer away: at each of the new steps the table may move on after two minu
       t.do({ type: 'disconnect', pid: nick });
       t.tick(E.DEALER_AWAY_MS);
     }
+    t.now = Math.max(t.now, t.view(sam).nextAt || 0);
     t.do({ type: 'move_on', pid: sam });
     assert.equal(at(t), { flip: 'flipped', flipped: 'closed', closed: 'real', real: 'votes', votes: 'scores' }[step]);
     assert.equal(t.g.message.text, 'The table moved on without Nick.');
@@ -546,7 +508,7 @@ test('gone: bravo, frame_none and steal_eye are unknown to the engine and change
 });
 
 /* ── the rating bonus ── */
-test('rating: +4 per framed caption on top of the Elo change, at most 3 counted (+12); the row says how many counted', () => {
+test('rating: +4 per fake that beat the real caption, on top of the Elo change, at most 3 counted (+12); the row says how many counted', () => {
   const snap = Rating.snapshot([{ id: 'a', name: 'A', rating: 1300, games: 5 }, { id: 'b', name: 'B', rating: 1300, games: 5 }]);
   const players = [{ id: 'a', name: 'A', seenLines: [] }, { id: 'b', name: 'B', seenLines: [] }];
   const base = Rating.settle(snap, { a: 10, b: 20 }, players, 'x', null, 1, { a: 2, b: 1 });
@@ -565,15 +527,15 @@ test('rating: +4 per framed caption on top of the Elo change, at most 3 counted 
   assert.equal(junk.rows.a.delta, base.rows.a.delta); assert.equal(junk.rows.b.delta, base.rows.b.delta);
 });
 
-test('rating: the ending’s verdicts carry the bonus (a game where one player was framed once)', () => {
+test('rating: the ending’s verdicts carry the bonus (a game where one player’s fake beat the real one once)', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam] = t.pids;
   const samKey = fakeBy(t, 1);
   bets(t, t.pids.map(p => (p === sam ? [t.realKey()] : [samKey])));
   t.toClosed();
   t.revealAll();
-  assert.equal(t.g.framedTonight.length, 1);
-  // a copy of the game ending now with nothing framed, for the baseline: same scores, same snapshot
+  assert.equal(t.g.beatTonight.length, 1);
+  // the same game ending now with no bonus, for the baseline: same scores, same snapshot
   const scores = Object.fromEntries(t.g.players.map(p => [p.id, p.score]));
   t.g.settings.length = 'to20'; t.g.players[0].score = 20; scores[nick] = 20;
   const here = t.g.players.map(p => ({ id: p.id, name: p.name, seenLines: [] }));
@@ -613,18 +575,3 @@ test('store: createUpgrades keeps { cartoonId, caption, author, at, table, foole
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-
-test('the ballot: every frame hangs, but at most six go to the vote — the ones that beat the real caption by the most', () => {
-  const t = new Table({ n: 3, seed: 'ballot', settings: { length: 'once' } });
-  t.start();
-  t.g.phase = 'scores'; t.g.lap = 1; t.g.dealerSeat = 2; t.g.dealerId = t.pid(2);
-  t.g.framedTonight = [1, 3, 1, 2, 2, 3, 1, 1].map((margin, i) => ({ cartoonId: 900 + i, image: `card_${900 + i}.jpg`, caption: `Fake ${i}.`, authorId: t.pid(i % 3), author: 'X', table: [], at: 1, round: i + 1, fooled: margin, margin }));
-  t.next('scores');
-  assert.equal(t.g.phase, 'ending');
-  t.next('ending:0', t.host); t.next('ending:1', t.host);
-  const f = t.view(t.pid(0)).ending.framed;
-  assert.equal(f.length, 8, 'all eight hang');
-  assert.deepEqual(f.map((x, i) => (x.ballot ? i : null)).filter(i => i !== null), [1, 3, 4, 5, 6, 7], 'margins 3, 3, 2, 2, then the two latest of the ones');
-  assert.equal(t.try({ type: 'finale_vote', pid: t.pid(1), cartoonId: 900, caption: 'Fake 0.' }), 'Not one of tonight’s.');
-  t.do({ type: 'finale_vote', pid: t.pid(1), cartoonId: 905, caption: 'Fake 5.' });
-});

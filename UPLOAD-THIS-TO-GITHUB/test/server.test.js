@@ -424,7 +424,7 @@ test('S2: the sealed copy leaves out seen lists and seen lines; an 8-player, 500
   phones.forEach(p => p.close());
 });
 
-test('S3: players[].voted says who has voted while the Caption of the Night vote is open', () => {
+test('S3: players[].voted says who has voted while the vote is open', () => {
   const E = require('../engine');
   const g = E.createGame({ code: 'VOTE', now: Date.now() });
   for (const [i, n] of ['Nick', 'Sam', 'Dana'].entries()) E.apply(g, { type: 'join', pid: 'p' + i, name: n }, Date.now());
@@ -696,13 +696,14 @@ test('restore: a copy from before Dec 29, caught in `reveal` or `frame`, comes b
     // as the old engine kept it: the step, its fields, and none of the new ones
     const g = t.room.game;
     Object.assign(g, { phase, step: 2, clockEnd: phase === 'frame' ? Date.now() + 20000 : null, frameDone: {}, eye: null, steals: [], revealOrder: g.captions.map(c => c.key), revealPos: 1, roundScores: {} });
-    for (const c of g.captions) { c.bravos = []; c.beatReal = false; c.revealed = phase === 'frame'; }
-    for (const p of g.players) { delete p.framed; p.beatReal = 0; }
+    for (const c of g.captions) { c.bravos = []; c.beatReal = false; delete c.beat; c.revealed = phase === 'frame'; }
+    for (const p of g.players) { delete p.beat; delete p.deals; p.beatReal = 0; }
+    delete g.beatTonight; g.framedTonight = [];
     const r = await restartWith(t.code, t.phones, S.seal(t.room));
     const v = r.phones[2].state.game;
     assert.equal(v.phase, 'scores');
     assert.equal(v.clockEnd, null); assert.equal(v.nextAt, null);
-    assert.deepEqual(v.players.map(p => p.framed), [0, 0, 0]);
+    assert.deepEqual(v.players.map(p => p.beat), [0, 0, 0]);
     assert.equal((await r.host.ack(r.host.send({ type: 'next', from: 'scores' }))).type, 'ack');
     const w = await r.phones[1].stateWhere(x => x.phase === 'write');
     assert.equal(w.game.round, 2); assert.equal(w.game.dealerId, pidOf(r.phones[1]));
@@ -710,8 +711,8 @@ test('restore: a copy from before Dec 29, caught in `reveal` or `frame`, comes b
   }
 });
 
-/* ── The framed captions' two stores, and /upgrades ── */
-test('framed: on entering `votes` every framed caption goes to the Gallery and the upgrades store, once; /upgrades needs STATS_KEY', async () => {
+/* ── The two stores: every fake that beat the real one (upgrades), the night's one winner (the Gallery) ── */
+test('beat: on entering `votes` every fake that beat the real one goes to the upgrades store, once, and not to the Gallery; /upgrades needs STATS_KEY', async () => {
   const Store = require('../store');
   const base = url.replace('ws://', 'http://').replace('/ws', '');
   const { code, phones, host, chip, room } = await tableAtSteal();
@@ -723,13 +724,13 @@ test('framed: on entering `votes` every framed caption goes to the Gallery and t
   await tapTo(room, phones, host, 'real');
   assert.equal(Store.allUpgrades().length, before, 'nothing before the votes');
   await tapTo(room, phones, host, 'votes');
-  const f = room.game.framedTonight[0];
-  assert.equal(room.game.framedTonight.length, 1);
+  const f = room.game.beatTonight[0];
+  assert.equal(room.game.beatTonight.length, 1);
   const all = Store.allUpgrades();
   assert.equal(all.length, before + 1);
   const e = all[all.length - 1];
   assert.deepEqual(e, { cartoonId: room.game.cartoon.id, caption: `Caption by ${sam}.`, author: 'Sam', at: f.at, table: ['Nick', 'Dana'], fooled: 2 });
-  assert.equal(Store.all().filter(x => x.caption === e.caption).length, 1);
+  assert.equal(Store.all().filter(x => x.caption === e.caption).length, 0, 'the Gallery takes only the night’s winner');
   await tapTo(room, phones, host, 'scores');
   assert.equal(Store.allUpgrades().length, before + 1, 'once');
   // the route: 404 without the key or with a wrong one; the list with it; never cached
@@ -746,6 +747,69 @@ test('framed: on entering `votes` every framed caption goes to the Gallery and t
   assert.ok(Array.isArray(list));
   assert.deepEqual(list[list.length - 1], e);
   if (saved === undefined) delete process.env.STATS_KEY; else process.env.STATS_KEY = saved;
+  phones.forEach(p => p.close());
+});
+
+// A table one tap from the end, with these on tonight's list
+async function tableAtTheEnd(beats) {
+  const t = await tableAtSteal();
+  await t.host.ack(t.host.send({ type: 'steal', chipId: t.chip.id }));
+  await tapTo(t.room, t.phones, t.host, 'scores');
+  const g = t.room.game;
+  g.laps = 1; g.lap = 1; for (const p of g.players) p.deals = 1;
+  g.beatTonight = beats.map(([i, caption], k) => ({ cartoonId: 900 + k, image: `card_${900 + k}.jpg`, caption, authorId: pidOf(t.phones[i]), author: ['Nick', 'Sam', 'Dana'][i], table: ['X'], at: Date.now(), round: 1, fooled: 1, chips: 1, margin: 3 - k }));
+  t.room.beatSynced = 0;                                    // the round's own list may have been logged already
+  assert.equal((await t.host.ack(t.host.send({ type: 'next', from: 'scores' }))).type, 'ack');
+  assert.equal(g.phase, 'ending');
+  return t;
+}
+const inGallery = (caption) => require('../store').all().filter(e => e.caption === caption);
+test('framed: the night’s one winner goes to the Gallery, stamped, and the others do not', async () => {
+  const { code, phones, host, room } = await tableAtTheEnd([[0, `First ${Date.now()}.`], [1, `Second ${Date.now()}.`]]);
+  const [first, second] = room.game.ending.finalists;
+  await host.ack(host.send({ type: 'next', from: 'ending:0' })); await host.ack(host.send({ type: 'next', from: 'ending:1' }));
+  for (const p of phones) {
+    assert.deepEqual([inGallery(first.caption).length, inGallery(second.caption).length], [0, 0], 'nothing before the vote is over');
+    const f = p === phones[1] ? first : second;
+    assert.equal((await p.ack(p.send({ type: 'finale_vote', cartoonId: f.cartoonId, caption: f.caption }))).type, 'ack');
+  }
+  const v = (await phones[2].stateWhere(g => g.ending && g.ending.framed)).game.ending;
+  assert.deepEqual([v.framed.caption, v.framed.votes, v.framed.cast], [second.caption, 2, 3]);
+  const e = inGallery(second.caption);
+  assert.equal(e.length, 1); assert.equal(e[0].author, 'Sam'); assert.deepEqual(e[0].table, ['X']); assert.ok(e[0].sig);
+  assert.equal(inGallery(first.caption).length, 0);
+  assert.equal(require('../store').allUpgrades().filter(u => [first.caption, second.caption].includes(u.caption)).length, 2, 'both are upgrade candidates');
+  // a restart at the last screen, then Play again: still once
+  await host.ack(host.send({ type: 'next', from: 'ending:2' }));
+  const r = await restartWith(code, phones, S.seal(room));
+  assert.equal((await r.host.ack(r.host.send({ type: 'play_again' }))).type, 'ack');
+  assert.equal(r.room.game.phase, 'lobby');
+  assert.equal(inGallery(second.caption).length, 1);
+  r.phones.forEach(p => p.close());
+});
+test('framed: Play again in the middle of the vote settles it on the way, into the Gallery once', async () => {
+  const { phones, host, room } = await tableAtTheEnd([[0, `Kept ${Date.now()}.`], [1, `Lost ${Date.now()}.`]]);
+  const [kept, lost] = room.game.ending.finalists;
+  await host.ack(host.send({ type: 'next', from: 'ending:0' })); await host.ack(host.send({ type: 'next', from: 'ending:1' }));
+  await phones[1].ack(phones[1].send({ type: 'finale_vote', cartoonId: kept.cartoonId, caption: kept.caption }));
+  assert.equal((await host.ack(host.send({ type: 'play_again' }))).type, 'ack');
+  const v = (await phones[2].stateWhere(g => g.phase === 'lobby' && g.lastGame)).game;
+  assert.equal(v.lastGame.nightWinner.caption, kept.caption);
+  assert.deepEqual([inGallery(kept.caption).length, inGallery(lost.caption).length], [1, 0]);
+  await host.ack(host.send({ type: 'start' })); await phones[1].stateWhere(g => g.phase === 'write' && g.gameNo === 2);
+  assert.equal(inGallery(kept.caption).length, 1);
+  phones.forEach(p => p.close());
+});
+test('a refused tap can still find something due: what changed goes out, the tap’s error only to its phone', async () => {
+  const { phones, host, room } = await tableAtTheEnd([[0, `Slow ${Date.now()}.`], [1, `Slower ${Date.now()}.`]]);
+  await host.ack(host.send({ type: 'next', from: 'ending:0' })); await host.ack(host.send({ type: 'next', from: 'ending:1' }));
+  await phones[2].stateWhere(g => g.step === 2 && g.ending && g.ending.voteOpen);
+  clearTimeout(room.timer);                                // the room's own clock is late (a busy server)
+  room.game.phaseAt -= 46000;
+  const e = await phones[1].ack(phones[1].send({ type: 'next', from: 'ending:2' }));   // Sam is not the host
+  assert.equal(e.type, 'error');
+  assert.equal((await phones[2].stateWhere(g => g.step === 2 && g.ending && g.ending.framed)).game.ending.voteOpen, false);
+  assert.equal(phones[2].msgs.filter(m => m.type === 'error').length, 0);
   phones.forEach(p => p.close());
 });
 

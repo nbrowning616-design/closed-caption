@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../engine');
 const Deck = require('../deck');
-const { Table, playRound, playGame } = require('./sim');
+const { Table, playRound, playGame, oneTwo } = require('./sim');
 
 /* ── S5: deck tag adjacency and level drift ── */
 test('S5: the deck never deals two cartoons sharing a tag in a row, deals the richest drawings first, and drifts easy → medium → hard across a game', () => {
@@ -70,13 +70,9 @@ test('S5: First to 20 ends at the first round that ends with someone at 20 or mo
 /* ── S3: voted ── */
 test('S3: players[].voted names who has voted while the vote is open; null otherwise; never says for what', () => {
   const t = new Table({ n: 3, seed: 'voted', settings: { length: 'once' } });
-  playGame(t);
+  playGame(t, { beats: oneTwo(t) });
   assert.ok(t.view(t.pid(0)).players.every(p => p.voted === null));
   t.next('ending:0', t.host);
-  t.g.framedTonight = [
-    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: t.pid(0), author: 'Nick', at: 1 },
-    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: t.pid(1), author: 'Sam', at: 2 },
-  ];
   t.next('ending:1', t.host);
   assert.equal(t.g.step, 2);
   let v = t.view(t.pid(2));
@@ -85,7 +81,8 @@ test('S3: players[].voted names who has voted while the vote is open; null other
   t.do({ type: 'finale_vote', pid: t.pid(0), cartoonId: 114, caption: 'Two.' });
   v = t.view(t.pid(2));
   assert.deepEqual(v.players.map(p => p.voted), [true, false, false]);
-  assert.ok(v.ending.framed.every(f => f.votes === 0));                            // who, never for what
+  assert.equal(v.ending.framed, null);                                             // who, never for what
+  assert.ok(v.ending.finalists.every(f => !f.myVote && !('votes' in f)));
   assert.ok(!JSON.stringify(v.players).includes('114'));
   t.do({ type: 'finale_vote', pid: t.pid(1), cartoonId: 113, caption: 'One.' });
   t.do({ type: 'finale_vote', pid: t.pid(2), cartoonId: 114, caption: 'Two.' });

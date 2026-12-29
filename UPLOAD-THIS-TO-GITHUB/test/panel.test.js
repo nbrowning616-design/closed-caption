@@ -24,9 +24,9 @@ function toClosed(t, betFor) {
   if (t.g.phase === 'bets') t.tick(E.BETS_MS + E.MORE_MS + 1);
   t.toClosed();
 }
-// Betting plans for playRound: nobody misses the real one (nothing is framed), or seat 0's fake takes every vote but its writer's (it alone is framed)
+// Betting plans for playRound: nobody misses the real one (nothing beats it), or seat 0's fake takes every vote but its writer's (it alone beats it)
 const allFindIt = (t) => ({ betFor: () => [t.realKey()] });
-const frameNicks = (t) => ({ betFor: (p) => [p.id === t.pid(0) ? t.realKey() : fakeBy(t, 0)] });
+const nicksWins = (t) => ({ betFor: (p) => [p.id === t.pid(0) ? t.realKey() : fakeBy(t, 0)] });
 
 /* ── B7: the blind-bet clock grows with the list ── */
 test('B7: betsMs = 30 s up to five captions, +5 s each beyond, capped at 50 s; the bets clock and view.betsMs use it', () => {
@@ -56,7 +56,7 @@ test('B7: betsMs = 30 s up to five captions, +5 s each beyond, capped at 50 s; t
 });
 
 /* ── B2: one tap after the steal ── */
-test('B2: next from stolen flips (stolen → the turned Closed Caption → late); it is refused inside the 2.5 s hold; move_on is not held', () => {
+test('B2: next from stolen flips (stolen → the turned Closed Caption → late); it is refused inside the 2.5 s hold; move_on is held like it', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   t.next('read');
   for (const p of t.active()) t.do({ type: 'bet', pid: p.id, chips: [t.fakeKeyNotBy(p.id)] });
@@ -80,7 +80,7 @@ test('B2: next from stolen flips (stolen → the turned Closed Caption → late)
   assert.equal(t.g.changed, false);
   t.next('flipped');
   assert.equal(t.g.phase, 'late');
-  // the dealer away: the mover's move_on from stolen flips at once (no hold)
+  // the dealer away: the mover's move_on from stolen is the same flip, after the same hold
   const u = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam] = u.pids;
   u.next('read');
@@ -88,7 +88,7 @@ test('B2: next from stolen flips (stolen → the turned Closed Caption → late)
   u.beat();
   u.do({ type: 'steal', pid: nick, chipId: u.g.chips.find(c => c.ownerId !== nick).id });
   u.do({ type: 'disconnect', pid: nick });
-  u.tick(E.DEALER_AWAY_MS + 1);
+  u.tick(E.DEALER_AWAY_MS);
   assert.equal(u.g.phase, 'stolen');
   u.do({ type: 'move_on', pid: u.view(sam).moverId });
   assert.equal(u.g.phase, 'flip'); assert.equal(u.g.flipped, true);
@@ -173,55 +173,54 @@ test('B14: six seated in the lobby → Once around unless the host chose; back t
   assert.equal(x.g.laps, 1);
 });
 
-/* ── B31: one framed caption is the Caption of the Night ── */
-test('B31: with exactly one framed caption nightWinners is set from the ending’s start, no vote opens, finale_vote is refused; zero framed → none', () => {
+/* ── B31: one fake that beat the real caption is framed with no vote ── */
+test('B31: exactly one that beat the real caption is framed with no vote (step 1 → 3, finale_vote refused); none → nothing framed', () => {
   const t = new Table({ n: 3, seed: 'b31', settings: { length: 'once' } });
   t.start();
-  playRound(t, frameNicks(t));
-  assert.equal(t.g.framedTonight.length, 1);
-  assert.deepEqual(t.g.framedTonight[0].table.length, 2);           // B29: the other two
+  playRound(t, nicksWins(t));
+  assert.equal(t.g.beatTonight.length, 1);
+  const f = t.g.beatTonight[0];
+  assert.deepEqual(f.table.length, 2);                              // B29: the other two
   while (t.g.phase !== 'ending') { t.next('scores'); if (t.g.phase === 'write') playRound(t, allFindIt(t)); }
-  let v = t.view(t.pid(0)).ending;
-  assert.equal(v.nightWinners.length, 1);
-  assert.equal(v.nightWinner.caption, t.g.framedTonight[0].caption);
-  assert.equal(v.voteOpen, false);
-  t.next('ending:0', t.host); t.next('ending:1', t.host);
-  assert.equal(t.g.step, 2);                                           // the framed step still shows
-  v = t.view(t.pid(0)).ending;
-  assert.equal(v.voteOpen, false);
-  assert.equal(v.framed[0].votes, 0);
-  const other = t.pids.find(p => p !== t.g.framedTonight[0].authorId);
-  t.do({ type: 'finale_vote', pid: other, cartoonId: t.g.framedTonight[0].cartoonId, caption: t.g.framedTonight[0].caption }, { expectError: true });
-  assert.equal(t.g.error, 'Only one to choose from.');
-  t.next('ending:2', t.host);
-  assert.equal(t.g.step, 3);
-  v = t.view(t.pid(0)).ending;
-  assert.deepEqual(v.nightWinners.map(w => w.caption), [t.g.framedTonight[0].caption]);
-  assert.deepEqual(v.nightWinner.table, t.g.framedTonight[0].table);
-  // zero framed: nothing
+  const other = t.pids.find(p => p !== f.authorId);
+  const refused = () => { const e = t.try({ type: 'finale_vote', pid: other, cartoonId: f.cartoonId, caption: f.caption }); assert.ok(e); assert.equal(Object.keys(t.g.finaleVotes).length, 0); };
+  const seen = [];
+  for (;;) {
+    const v = t.view(t.pid(0)).ending;
+    seen.push(t.g.step);
+    assert.equal(v.finalists.length, 1); assert.equal(v.beatCount, 1); assert.equal(v.voteOpen, false); assert.equal(v.voteEnds, null);
+    assert.equal(v.framed && v.framed.caption, t.g.step === 3 ? f.caption : null, 'it hangs on the last screen, not before');
+    refused();
+    if (t.g.step === 3) { assert.deepEqual(v.framed, { cartoonId: f.cartoonId, image: f.image, caption: f.caption, authorId: f.authorId, author: f.author, table: f.table, at: f.at, votes: 0, cast: 0, tied: false }); break; }
+    t.next('ending:' + t.g.step, t.host);
+  }
+  assert.deepEqual(seen, [0, 1, 3]);
+  // none: nothing
   const u = new Table({ n: 3, seed: 'b31z', settings: { length: 'once' } });
   playGame(u, allFindIt(u));
-  assert.deepEqual(u.view(u.pid(0)).ending.nightWinners, []);
-  assert.equal(u.view(u.pid(0)).ending.nightWinner, null);
+  u.next('ending:0', u.host); u.next('ending:1', u.host);
+  assert.equal(u.g.step, 3);
+  const e = u.view(u.pid(0)).ending;
+  assert.deepEqual([e.finalists, e.beatCount, e.framed, e.voteOpen], [[], 0, null, false]);
 });
 
 /* ── B29: the table on the credit, persisted ── */
-test('B29: framed entries carry table (the other seated players’ display names) and at; the Gallery store keeps table', () => {
+test('B29: the framed entry carries table (the other seated players’ display names) and at; the Gallery store keeps table', () => {
   const t = new Table({ n: 4, seed: 'b29', settings: { length: 'once' } });
   t.start();
-  playRound(t, frameNicks(t));
-  const f = t.g.framedTonight[0];
+  playRound(t, nicksWins(t));
+  const f = t.g.beatTonight[0];
   const writer = t.g.players.find(p => p.id === f.authorId);
   const others = t.g.players.filter(p => p.id !== f.authorId).map(p => p.displayName);
   assert.deepEqual(f.table, others);
   assert.ok(!f.table.includes(writer.displayName));
   assert.equal(f.at, t.now);
-  // in the view, from the ending on
+  // in the view, on the last screen
   while (t.g.phase !== 'ending') { t.next('scores'); if (t.g.phase === 'write') playRound(t, allFindIt(t)); }
+  t.next('ending:0', t.host); t.next('ending:1', t.host);
   const v = t.view(t.pid(0)).ending;
-  assert.deepEqual(v.framed[0].table, others);
-  assert.equal(v.framed[0].at, f.at);
-  assert.deepEqual(v.nightWinners[0].table, others);
+  assert.deepEqual(v.framed.table, others);
+  assert.equal(v.framed.at, f.at);
   // the store
   const deck = Store.createDeck(null);
   const e = deck.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table, at: f.at });
@@ -234,14 +233,14 @@ test('B29: framed entries carry table (the other seated players’ display names
 });
 
 /* ── B16: the lobby after Play again ── */
-test('B16: after play_again the lobby view carries lastGame (winner names, the Caption of the Night or null); gone at Start', () => {
+test('B16: after play_again the lobby view carries lastGame (winner names, the framed caption or null); gone at Start', () => {
   const t = new Table({ n: 3, seed: 'b16', settings: { length: 'once' } });
   t.start();
-  playRound(t, frameNicks(t));
+  playRound(t, nicksWins(t));
   while (t.g.phase !== 'ending') { t.next('scores'); if (t.g.phase === 'write') playRound(t, allFindIt(t)); }
   assert.equal(t.view(t.pid(0)).lastGame, null);
   const winners = t.g.ending.winnerIds.map(id => t.g.players.find(p => p.id === id).displayName);
-  const night = t.g.ending.nightWinner || t.g.ending.nightWinners[0];
+  const night = t.g.beatTonight[0];
   t.do({ type: 'play_again', pid: t.host });
   const lg = t.view(t.pid(1)).lastGame;
   assert.deepEqual(lg.winnerNames, winners);
@@ -249,7 +248,7 @@ test('B16: after play_again the lobby view carries lastGame (winner names, the C
   assert.equal(lg.nightWinner.caption, night.caption);
   t.start();
   assert.equal(t.view(t.pid(0)).lastGame, null);
-  // no framed caption: nightWinner null; a first lobby: lastGame null
+  // nothing framed: nightWinner null; a first lobby: lastGame null
   const u = new Table({ n: 3, seed: 'b16b', settings: { length: 'once' } });
   assert.equal(u.view(u.pid(0)).lastGame, null);
   playGame(u, allFindIt(u));

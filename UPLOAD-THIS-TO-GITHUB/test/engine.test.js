@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../engine');
-const { Table, playRound, playGame } = require('./sim');
+const { Table, playRound, playGame, atVote, oneTwo } = require('./sim');
 
 // A table whose first round, once written, satisfies pred (the seed is searched, so the test is still deterministic)
 function tableWhere(pred, opts = {}) {
@@ -419,10 +419,13 @@ test('dealer away: after 120 s the mover sees the button; move_on makes the deal
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.phase, 'stolen');
   assert.ok(t.g.stolen && t.g.chips.find(c => c.id === t.g.stolen.chipId).ownerId === nick);
+  assert.equal(t.try({ type: 'move_on', pid: sam }), 'Not yet.');   // the big moments hold for everyone
+  t.now += E.HOLD_STOLEN_MS;
   t.do({ type: 'move_on', pid: sam });          // B2: the step after the steal is the flip itself
   assert.equal(t.g.phase, 'flip');
   assert.ok(t.g.flipped);
   assert.equal(t.view(sam).dealerAway, true);   // the turned Closed Caption waits for the dealer too
+  t.now += E.HOLD_FLIP_MS;
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.phase, 'late');
   for (const p of t.active()) if (E._.chipsLeft(t.g, p.id) && p.id !== nick) t.do({ type: 'pass', pid: p.id });
@@ -430,6 +433,7 @@ test('dealer away: after 120 s the mover sees the button; move_on makes the deal
   for (const phase of ['closed', 'real', 'votes']) {
     assert.equal(t.g.phase, phase);
     assert.equal(t.view(sam).dealerAway, true);
+    if (phase === 'real') t.now += E.HOLD_REAL_MS;
     t.do({ type: 'move_on', pid: sam });
   }
   assert.equal(t.g.phase, 'scores');
@@ -462,17 +466,13 @@ test('ties: most points, then most chips fooled, then shared', () => {
   assert.deepEqual(t.g.ending.winnerIds.sort(), t.pids.slice().sort());
 });
 
-test('the ending: host taps through; framed vote; play again resets to the lobby', () => {
+test('the ending: host taps through; the vote; play again resets to the lobby', () => {
   const t = new Table({ n: 3, seed: 'end', settings: { length: 'once' } });
-  playGame(t);
+  playGame(t, { beats: oneTwo(t) });
   assert.equal(t.g.step, 0);
   t.do({ type: 'next', pid: t.pid(1), from: 'ending:0' }, { expectError: true });
   t.next('ending:0', t.host);
   assert.equal(t.g.step, 1);
-  t.g.framedTonight = [
-    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: t.pid(0), author: 'Nick', at: 1 },
-    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: t.pid(1), author: 'Sam', at: 2 },
-  ];
   t.next('ending:1', t.host);
   assert.equal(t.g.step, 2);
   t.do({ type: 'finale_vote', pid: t.pid(0), cartoonId: 113, caption: 'One.' }, { expectError: true });   // not your own
@@ -480,36 +480,32 @@ test('the ending: host taps through; framed vote; play again resets to the lobby
   t.do({ type: 'finale_vote', pid: t.pid(2), cartoonId: 114, caption: 'Two.' });
   t.do({ type: 'finale_vote', pid: t.pid(1), cartoonId: 113, caption: 'One.' });
   const v = t.view(t.pid(0));
-  assert.equal(v.ending.framed[1].votes, 2); assert.equal(v.ending.framed[1].myVote, true);
+  assert.deepEqual([v.ending.framed.caption, v.ending.framed.votes, v.ending.framed.cast, v.ending.framed.tied], ['Two.', 2, 3, false]);
+  assert.deepEqual(v.ending.finalists.map(f => f.myVote), [false, true]);
   t.next('ending:2', t.host);
   assert.equal(t.g.step, 3);
-  assert.deepEqual(t.g.ending.nightWinners.map(w => w.caption), ['Two.']);
-  assert.equal(t.view(t.pid(0)).ending.nightWinner.caption, 'Two.');
+  assert.equal(t.view(t.pid(0)).ending.framed.caption, 'Two.');
   t.do({ type: 'play_again', pid: t.pid(2) }, { expectError: true });
   t.do({ type: 'play_again', pid: t.host });
   assert.equal(t.g.phase, 'lobby');
   assert.ok(t.g.players.every(p => p.score === 0));
   t.start();
   assert.equal(t.g.round, 1);
-  // no framed: step 2 is skipped
+  // nothing beat the real one: step 2 is skipped
   const u = new Table({ n: 3, seed: 'end2', settings: { length: 'once' } });
   playGame(u, { betFor: () => [u.realKey()] });   // everyone finds it: nothing beats the real one
-  assert.equal(u.g.framedTonight.length, 0);
+  assert.equal(u.g.beatTonight.length, 0);
   u.next('ending:0', u.host); u.next('ending:1', u.host);
   assert.equal(u.g.step, 3);
 });
 
 test('host away in the ending (REVIEW4_ENG S1): the first other seat moves on; the vote still closes on its clock', () => {
   const t = new Table({ n: 4, seed: 'hostaway', settings: { length: 'once' } });
-  playGame(t);
+  playGame(t, { beats: oneTwo(t) });
   const [nick, sam, dana, lee] = t.pids;
   assert.equal(t.host, nick);
   t.next('ending:0', nick);
   assert.equal(t.g.step, 1);
-  t.g.framedTonight = [
-    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: nick, author: 'Nick', at: 1 },
-    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: sam, author: 'Sam', at: 2 },
-  ];
   // the host's phone dies at step 1
   t.do({ type: 'disconnect', pid: nick });
   assert.equal(t.view(sam).dealerAway, false);
@@ -538,7 +534,7 @@ test('host away in the ending (REVIEW4_ENG S1): the first other seat moves on; t
   assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.g.phaseAt + E.VOTE_MS, action: { type: 'tick' } });
   t.tick(E.VOTE_MS + 1);
   assert.equal(t.view(sam).ending.voteOpen, false);
-  assert.deepEqual(t.g.ending.nightWinners.map(w => w.caption), ['Two.']);
+  assert.equal(t.view(sam).ending.framed.caption, 'Two.');
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.step, 3);
   assert.equal(t.view(sam).dealerAway, false);        // step 3 waits on nobody
@@ -554,22 +550,14 @@ test('host away in the ending (REVIEW4_ENG S1): the first other seat moves on; t
   u.do({ type: 'move_on', pid: u.pid(1) }, { expectError: true });
   u.next('ending:0', u.host);
   assert.equal(u.g.step, 1);
-  // a table where nobody voted at all: no winners, step 3 reached by the host
-  const w = new Table({ n: 3, seed: 'novotes', settings: { length: 'once' } });
-  playGame(w);
-  w.next('ending:0', w.host);
-  w.g.framedTonight = [
-    { cartoonId: 113, image: 'card_113.jpg', caption: 'One.', authorId: w.pid(0), author: 'Nick', at: 1 },
-    { cartoonId: 114, image: 'card_114.jpg', caption: 'Two.', authorId: w.pid(1), author: 'Sam', at: 2 },
-  ];
-  w.next('ending:1', w.host);
+  // a table where nobody voted at all: the higher-ranked one is framed, step 3 reached by the host
+  const w = atVote({ n: 3, seed: 'novotes' }, oneTwo);
   w.tick(E.VOTE_MS + 1);
   assert.equal(w.view(w.host).ending.voteOpen, false);
-  assert.deepEqual(w.g.ending.nightWinners, []);
-  assert.equal(w.view(w.host).ending.framed.length, 2);   // both still in the ending's framed list (the Gallery keeps every frame)
+  assert.deepEqual([w.view(w.host).ending.framed.caption, w.view(w.host).ending.framed.votes, w.view(w.host).ending.framed.cast, w.view(w.host).ending.framed.tied], ['One.', 0, 0, false]);
   w.next('ending:2', w.host);
   assert.equal(w.g.step, 3);
-  assert.equal(w.view(w.host).ending.nightWinner, null);
+  assert.equal(w.view(w.host).ending.framed.caption, 'One.');
 });
 
 test('settings: host only, lobby only, valid values', () => {
@@ -610,7 +598,7 @@ test('nextDeadline: the beats and clocks', () => {
   }
 });
 
-/* ── found by the e2e (Dec 24): ticks, names, framed names ── */
+/* ── found by the e2e (Dec 24): ticks, names ── */
 test('dealer away is a change: the tick at DEALER_AWAY_MS sets changed (so the server broadcasts it)', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const nick = t.pid(0);
@@ -654,7 +642,7 @@ test('names: control characters stripped, whitespace collapsed, 20 code points a
   assert.equal(t.g.players[2].name.length, 20);
 });
 
-test('a framed caption carries the writer’s first name only', () => {
+test('a caption that beat the real one carries the writer’s first name only', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const writer = t.pid(1);
   t.g.players[1].name = 'Sam Example';
@@ -662,6 +650,6 @@ test('a framed caption carries the writer’s first name only', () => {
   t.blindBets((p) => [p.id === writer ? t.realKey() : fakeBy(t, 1)]);   // three votes to one
   t.toClosed();
   t.revealTo('votes');
-  assert.equal(t.g.framedTonight.length, 1);
-  assert.equal(t.g.framedTonight[0].author, 'Sam');
+  assert.equal(t.g.beatTonight.length, 1);
+  assert.equal(t.g.beatTonight[0].author, 'Sam');
 });

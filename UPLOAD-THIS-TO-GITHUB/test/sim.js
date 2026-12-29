@@ -126,6 +126,7 @@ function playRound(t, plan = {}) {
   return g;
 }
 
+// A whole game. plan.beats: what beat the real caption tonight, put in place before the last tap (see `beatBy`)
 function playGame(t, plan = {}) {
   t.start();
   let rounds = 0;
@@ -133,9 +134,22 @@ function playGame(t, plan = {}) {
     playRound(t, plan);
     rounds++;
     assert.ok(rounds < 200, 'runaway game');
+    if (plan.beats && t.view(t.dealer).lastRound) t.g.beatTonight = plan.beats;
     if (t.g.phase === 'scores') t.next('scores');
   }
   return rounds;
 }
 
-module.exports = { Table, playRound, playGame, NAMES };
+// One entry of tonight's list: seat i's fake, on cartoon `cartoonId`
+const beatBy = (t, i, cartoonId, caption, more = {}) => ({ cartoonId, image: `card_${cartoonId}.jpg`, caption, authorId: t.pid(i), author: NAMES[i], table: t.pids.map((p, k) => NAMES[k]).filter((x, k) => k !== i), at: 1, round: 1, fooled: 1, chips: 1, margin: 1, ...more });
+// A finished game, at the vote between these (two or three of them)
+function atVote(opts, beats) {
+  const t = new Table({ settings: { length: 'once' }, ...opts });
+  playGame(t, { beats: beats(t) });
+  t.next('ending:0', t.host); t.next('ending:1', t.host);
+  assert.equal(t.g.step, 2);
+  return t;
+}
+const oneTwo = (t) => [beatBy(t, 0, 113, 'One.', { margin: 2, fooled: 2 }), beatBy(t, 1, 114, 'Two.')];   // Nick's ranks first, Sam's second
+
+module.exports = { Table, playRound, playGame, beatBy, atVote, oneTwo, NAMES };
