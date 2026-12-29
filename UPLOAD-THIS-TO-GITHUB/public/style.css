@@ -23,6 +23,9 @@
   --rule: #D8D2C4;
   --muted: #6E6A61;
   --accent: #A8321F;
+  /* The reveal's three colors, used for nothing else in a round (owner, Dec 29). Red: the Closed Caption, hidden. Green: the
+     Closed Caption, turned over (it may still be a fake). Black and gold: the real caption, and only the real caption. */
+  --closed: #B3201B; --turned: #1B6B38; --gold: #F0C24B; --night: #141414;
   --p0: #7A1E1E; --p1: #1F3A5F; --p2: #3F5A36; --p3: #9A6B1E;
   --p4: #5A2E5A; --p5: #3B4A54; --p6: #A24A1F; --p7: #1F5F5A;
   --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
@@ -205,7 +208,7 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 /* Bets and Late: the strip is two rows — the usual row (Leave · who deals · the held chip / See the cartoon), then the instruction */
 .strip.two { flex-direction: column; align-items: stretch; gap: 6px; }   /* 6 px: Leave's 44 px box ends above the instruction */
 .strip-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 24px; }
-.strip .instruct { flex: 1 1 100%; color: var(--ink); font-size: 21px; line-height: 1.15; letter-spacing: -0.005em; text-wrap: balance; min-height: 1.15em; }   /* an empty row keeps its height: the drawing's top edge holds (C33) */
+.strip .instruct { white-space: normal; flex: 1 1 100%; color: var(--ink); font-size: 21px; line-height: 1.15; letter-spacing: -0.005em; text-wrap: balance; min-height: 1.15em; }   /* an empty row keeps its height: the drawing's top edge holds (C33) */
 @media (max-width: 375px) { .strip .instruct { font-size: 20px; } }
 .strip .clock { color: var(--ink); font-size: 15px; font-weight: 400; min-width: 3.2em; text-align: right; flex: none; }
 .strip .clock.urgent { color: var(--accent); }
@@ -231,20 +234,9 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
   display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .figure .box { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.figure.loose { min-height: 0; }                /* scores: the print shows when there is room for it */
 .figure.hidden { display: none; }
 .screen.no-print .figure { display: none; }
 .screen.no-print .action { flex: 1 1 auto; justify-content: flex-start; }
-.screen.no-print[data-phase="scores"] .action > .btn, .screen.no-print[data-phase="scores"] .action > .line { margin-top: auto; }
-.screen.no-print[data-phase="scores"] .action > .deals-next { margin-top: auto; }
-.screen.no-print[data-phase="scores"] .action > .deals-next + .btn, .screen.no-print[data-phase="scores"] .action > .deals-next + .line { margin-top: 0; }
-.screen.no-print[data-phase="scores"] .keepsake { padding: 6px 0 8px; }
-/* The keepsake on Scores (owner, Dec 26): set apart by a hairline above and below, the label THE REAL CAPTION in ink, 22 px */
-.keepsake { flex: none; font-style: italic; font-size: 22px; line-height: 1.25; text-align: center; max-width: 24em; margin: 0 auto; width: 100%; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 8px 0 10px; text-wrap: balance; }
-.keepsake .sc { display: block; font-style: normal; color: var(--ink); font-size: 15px; margin-bottom: 3px; }
-.keepsake .by { color: var(--muted); font-size: 13px; margin: 5px 0 0; line-height: 1.3; }   /* C11(b): FOUND BY DANA AND LEE · SAM’S CHIP, TAKEN BY NICK */
-.keepsake .by:empty { display: none; }
-.deals-next.ink { color: var(--ink); }   /* C28(a): "You deal next." */
 .print {
   position: relative;
   border: 1px solid var(--rule); padding: 12px; background: var(--paper);
@@ -252,7 +244,6 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
   transition: border-color var(--fast) var(--ease);
 }
 .print.accent { border-color: var(--accent); }
-.print.real { border-color: var(--ink); }
 .print .stage { position: relative; width: 100%; height: 100%; overflow: hidden; background: #fff; }
 .print .layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .print video.layer { object-fit: cover; }
@@ -267,12 +258,12 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 /* Below the figure: the action column takes only what it needs; the list shrinks first. */
 .action { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding-top: 12px; }
 .action > * { flex: none; }
-.action > .caps, .action > .round-list, .action > .frame-list { flex: 0 1 auto; min-height: 0; }
+.action > .caps, .action > .votes-list, .action > .points-list { flex: 0 1 auto; min-height: 0; }
 /* The honest cue at the foot of a list that scrolls: "2 more below" until it has been scrolled to the end (C3).
    Sticky inside the scroll container, on paper, so it covers the cut row instead of fading it. */
-.caps li.more-cue, .round-list li.more-cue, .frame-list li.more-cue { position: sticky; bottom: 0; display: block; text-align: center; color: var(--muted); background: var(--paper);
+.caps li.more-cue, .votes-list li.more-cue, .points-list li.more-cue { position: sticky; bottom: 0; display: block; text-align: center; color: var(--muted); background: var(--paper);
   padding: 5px 0 3px; border: 0; min-height: 0; }
-.caps li.more-cue:empty, .round-list li.more-cue:empty, .frame-list li.more-cue:empty { display: none; }
+.caps li.more-cue:empty, .votes-list li.more-cue:empty, .points-list li.more-cue:empty { display: none; }
 /* Write: a fixed box, top-aligned, so the drawing never moves while you write (REVIEW_DESIGN 4, 5) */
 /* C1: the box is at least --write-box and grows with a third line of caption; the print shrinks. REVIEW2_DESIGN 9: on a square
    card the print sits at the top of the figure, so the field follows the drawing; the slack collects under the skip control. */
@@ -343,18 +334,32 @@ li.mine .cap-letter { color: var(--muted); }
 .screen.read-dealer .caps { max-height: none; }
 .screen.read-dealer .caps .cap-text, .screen.read-dealer .caps.dense .cap-text { font-size: 22px; line-height: 1.3; }
 .screen.read-dealer .caps .cap-letter { font-size: 15px; }
-.screen.read-dealer .caps .fd-label { font-size: 13px; }
 .screen.read-dealer .action > .caps { flex: 1 1 auto; }
 .screen.read-dealer .action > .dealer-hint { margin-top: auto; text-align: center; }
 .screen.read-dealer .action > .caps + .dealer-hint { margin-top: 0; }
 .dealer-hint { text-align: center; }
 
-/* The face-down slot */
-.facedown .flipper { font-style: normal; flex: 1 1 100%; }
-.facedown .flipper .cap-text { font-style: italic; }
-.fd-label { font-weight: 500; font-size: 12px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--ink); display: block; margin-bottom: 7px; }
-.fd-label .you-tag { font-size: 12px; }   /* C16: THE CLOSED CAPTION · YOURS on one line */
-.fd-bar { display: block; height: 2px; width: 100%; max-width: 100%; background: var(--ink); margin: 8px 0 8px; }
+/* The Closed Caption in the list: a block of color at the head of it, red while hidden, green once turned over */
+.caps li.facedown { border-bottom: 0; margin: 8px 0 6px; border-radius: 3px; color: #fff; }
+.caps li.facedown.hidden { background: var(--closed); }
+.caps li.facedown.turned { background: var(--turned); }
+.caps li.facedown .cap-tap { grid-template-columns: 1fr; padding: 9px 12px 10px; }
+.caps.stage li.facedown .cap-tap { grid-template-columns: 1fr 33px; }
+.caps li.facedown .cap-letter { display: none; }
+.caps li.facedown .cap-body { flex-direction: column; align-items: stretch; gap: 2px; }
+.caps li.facedown .cap-text, .caps li.facedown .cap-letter { color: #fff; }
+.fd-label { display: block; font-weight: 600; font-size: 17px; line-height: 1.2; font-variant-caps: all-small-caps; letter-spacing: 0.06em; }
+.fd-hidden { display: block; font-size: 16px; line-height: 1.3; }
+.caps li.facedown .you-tag { font-size: inherit; color: inherit; }
+/* chips on the colored block sit on paper, so every player's color reads */
+.caps li.facedown .cap-meta.chips { align-self: flex-start; flex-basis: auto; margin-top: 5px; padding: 3px 9px; border-radius: 12px; background: var(--paper); color: var(--ink); }
+.caps li.facedown .cap-stage .chip { box-shadow: 0 0 0 2px var(--paper); }
+.caps li.facedown .cap-stage .chip.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--paper); }
+/* six captions or more: the block gives back what it can */
+.caps.dense li.facedown { margin: 5px 0 3px; }
+.caps.dense li.facedown .cap-tap { padding: 6px 10px 7px; }
+.caps.dense li.facedown .cap-meta.chips { margin-top: 3px; padding: 1px 9px; }
+.caps li.facedown button.cap-tap:not([disabled]):active { background: rgba(0,0,0,0.14); }
 
 /* Chips: three honest states — ghost ring (staged, or spent in the hand), filled (placed), ring-with-core (late). */
 .chip {
@@ -367,7 +372,6 @@ li.mine .cap-letter { color: var(--muted); }
 .chipset .who { font-size: 12px; font-variant-caps: all-small-caps; letter-spacing: 0.05em; font-weight: 500; color: var(--muted); }
 .chipset.staged { min-height: 24px; }
 .chipset .chip.dropping { animation: chip-in 240ms var(--ease) both; }
-.chipset .chip.gliding { animation: chip-glide 1200ms var(--ease) both; }
 /* B6: on the dealer's steal list every chip is its own 44 px target (an ink ring marks it); a staged chip is the dealer's
    ghost ring where it sits */
 .chipset.stealable { gap: 0; }
@@ -376,7 +380,6 @@ li.mine .cap-letter { color: var(--muted); }
 .chipset.stealable .who { color: var(--ink); margin-left: -6px; }
 .chipset.stealable .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ink); }
 .chipset.stealable .chip-tap.staged .chip { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ring, var(--c)); }   /* D12: the owner's chip inside the dealer's ring */
-.chip.eyed { box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--ring, var(--ink)); }   /* C7: the chip the dealer is eyeing, on every other phone */
 .chipset.stealable .chip-tap:active { background: rgba(20,20,20,0.06); }
 /* The dealer's steal list: the 44 px targets reach 10 px past their line, so wrapped lines of them need the room; the row
    clips them so a cut row's rings never rise over the sticky cue (D16) */
@@ -384,7 +387,6 @@ li.mine .cap-letter { color: var(--muted); }
 .caps.steal .cap-meta:not(:empty) { margin: 4px 0; }
 .caps.steal li { overflow: clip; }
 @keyframes chip-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-@keyframes chip-glide { from { background: var(--from); } to { background: var(--c); } }
 
 /* The chip tray above the list: hand · clock · hint · +20 s */
 .tray:empty { display: none; }
@@ -399,22 +401,6 @@ li.mine .cap-letter { color: var(--muted); }
 .tray .hand.spent { min-width: 44px; min-height: 44px; display: inline-flex; gap: 10px; align-items: center; padding: 0 4px; margin-left: -4px; }
 .btn-slot { height: 48px; flex: none; }   /* C14: the Place button's room once it is gone — nothing moves on Place */
 .screen.play.full-list .action > .btn-slot { margin-top: auto; }
-
-/* Bravo! */
-.bravo {
-  flex: none; align-self: center; min-height: 44px; min-width: 44px; padding: 0 2px 0 10px;
-  font-weight: 500; font-size: 13px; font-variant-caps: all-small-caps; letter-spacing: 0.06em;
-  color: var(--muted); display: inline-flex; align-items: center; gap: 4px;
-  transition: color var(--fast) var(--ease);
-}
-/* C8: the word carries the hairline underline of every text control; the count does not */
-.bravo .w { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); transition: text-decoration-color var(--fast) var(--ease); }
-.bravo .n { font-size: 12px; min-width: 1em; text-align: right; }
-.bravo.plain .w { color: var(--muted); text-decoration: none; }   /* your own row: the word, muted, not a control (REVIEW5_DESIGN L1) */
-.bravo[aria-pressed="true"] { color: var(--accent); }
-.bravo[aria-pressed="true"] .w { text-decoration-color: var(--accent); }
-.bravo:active { color: var(--ink); }
-.bravo:active .w { text-decoration-color: var(--ink); }
 
 /* The dealer's steal (C4 / C9): a muted note row and the button's 48 px slot, both reserved, so staging moves nothing */
 .steal-note { min-height: 20px; font-size: 15px; line-height: 20px; }
@@ -432,115 +418,128 @@ li.mine .cap-letter { color: var(--muted); }
 .steal-card { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 6px; border-top: 1px solid var(--rule); animation: fade-in var(--fast) var(--ease); text-align: left; }
 .steal-card .big { font-size: 34px; line-height: 1.05; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
 .steal-card .on { font-style: italic; font-size: 22px; line-height: 1.3; max-width: 28em; }
-.steal-card .on .you-tag { display: block; font-style: normal; margin-top: 2px; }
-.steal-card .on.sc { font-style: normal; font-size: 15px; }
-.steal-card .stakes { font-size: 19px; line-height: 1.3; color: var(--ink); }   /* C5(a): the victim's stakes */
-.steal-card .dry { font-size: 19px; line-height: 1.3; color: var(--ink); }
+.steal-card .on-label { color: var(--muted); margin-bottom: -8px; }
+.steal-card .on.closed { font-style: normal; font-weight: 600; font-size: 19px; color: #fff; background: var(--closed); border-radius: 3px; padding: 8px 12px; }
+.steal-card .stakes { font-size: 19px; line-height: 1.3; color: var(--ink); }
 @media (max-width: 375px) { .steal-card .big { font-size: 30px; } }
-.round-list .stolen-from { color: var(--ink); }
 
-/* ---------- The flip ---------- */
-.flipper { display: block; perspective: 600px; }
-.flipper .fd-bar.turning { animation: bar-out 1200ms ease-in both; transform-origin: 50% 50%; }
-.flipper .turned { display: block; animation: text-in 1200ms 1200ms ease-out both; transform-origin: 50% 50%; }
-@keyframes bar-out { from { transform: rotateX(0); } to { transform: rotateX(90deg); } }
-@keyframes text-in { from { transform: rotateX(-90deg); opacity: 0.4; } to { transform: rotateX(0); opacity: 1; } }
+/* ---------- The takeovers: the Closed Caption turned over, and the real caption ----------
+   The whole phone, one caption. `--t` (set by renderPlay) is minus the time since the step began, so a re-render, or a phone
+   that comes back late, picks the turn up where everyone else's is. With reduced motion the end state simply shows. */
+.screen.takeover { position: relative; z-index: 0; color: #fff; }
+.screen.takeover::before { content: ""; position: fixed; inset: 0; z-index: -1; }
+.takeover.cc::before { background: var(--turned); animation: cc-turn 700ms ease-in-out calc(var(--t, 0ms) + 1500ms) both; }
+.takeover.real::before { background: var(--night); }
+@keyframes cc-turn { from { background: var(--closed); } to { background: var(--turned); } }
+.takeover .strip, .takeover .strip .strip-label, .takeover .strip .btn-text, .takeover .strip .message, .takeover .leave-confirm, .takeover .line { color: #fff; }
+.takeover .strip .btn-text { text-decoration-color: rgba(255,255,255,0.5); }
+.takeover .btn-primary, .takeover .btn-primary.hold[disabled] { background: var(--paper); color: var(--ink); }
+.takeover .btn-secondary { color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+.takeover .line { font-size: 17px; min-height: 48px; display: flex; align-items: center; justify-content: center; }   /* the dealer's button's room */
+.take { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.takeover.cc .take { flex: 1 1 auto; }
+.take-label { font-weight: 600; font-size: 32px; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
+.take-turn { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; }
+.take-text { font-style: italic; font-size: 42px; line-height: 1.18; max-width: min(15em, 100%); text-wrap: balance; overflow-wrap: anywhere; }
+.take-text.mid { font-size: 36px; }
+.take-text.long { font-size: 30px; }
+@media (max-width: 375px) { .take-text { font-size: 38px; } .take-text.mid { font-size: 32px; } .take-text.long { font-size: 27px; } }
+.take-note { font-size: 19px; line-height: 1.35; }
+.takeover.cc .take-text { animation: appear 500ms ease-out calc(var(--t, 0ms) + 1900ms) both; }
+.takeover.cc .take-note { animation: appear 500ms ease-out calc(var(--t, 0ms) + 2900ms) both; }
+.take-cover { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; opacity: 0; animation: vanish 300ms ease-in calc(var(--t, 0ms) + 1400ms) both; }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vanish { from { opacity: 1; } to { opacity: 0; } }
+/* The real caption, under its cartoon like the magazine sets it, in black and gold */
+.takeover.real .figure { min-height: 0; flex: 1 1 0; gap: 12px; animation: appear 600ms ease-out calc(var(--t, 0ms) + 2000ms) both; }
+.takeover.real .take-label { flex: none; color: var(--gold); font-size: 34px; }
+.takeover.real .print { border: 3px solid var(--gold); background: #fff; padding: 10px; }
+.takeover.real .action { flex: 0 0 auto; gap: 14px; }
+.takeover.real .take { gap: 10px; }
+.takeover.real .take-text { font-size: 34px; }
+.takeover.real .take-text.mid { font-size: 29px; }
+.takeover.real .take-text.long { font-size: 25px; }
+.takeover.real .real-show { animation: appear 600ms ease-out calc(var(--t, 0ms) + 2000ms) both; }
+.real-wait { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 34px; line-height: 1.1; color: var(--gold); opacity: 0; pointer-events: none; animation: vanish 300ms ease-in calc(var(--t, 0ms) + 1700ms) both; }
+.cc-tag { font-weight: 600; font-size: 17px; line-height: 1.2; background: var(--turned); border-radius: 3px; padding: 6px 12px; }
+/* fitType: a long caption steps down before the cartoon does */
+.takeover.real[data-fit="1"] .take-text { font-size: 27px; }
+.takeover.real[data-fit="2"] .take-text { font-size: 24px; }
+.takeover.real[data-fit="3"] .take-text, .takeover.real[data-fit="4"] .take-text, .takeover.real[data-fit="5"] .take-text { font-size: 21px; }
+.takeover.real[data-fit="3"] .take-label, .takeover.real[data-fit="4"] .take-label { font-size: 26px; }
+.takeover.real[data-fit="4"] .take-note, .takeover.real[data-fit="5"] .take-note { font-size: 16px; }
 
-/* ---------- Reveal: a fixed block under the print; the caption's baseline does not move between taps ---------- */
-.reveal { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 4px 0 0; min-height: 250px; }   /* the slot sum: 16+68+22+20+20+20+44, six 6 px gaps, 4 px top (REVIEW5_DESIGN M1); revealHeight measures the round's tallest */
-.reveal .progress { color: var(--muted); font-size: 13px; min-height: 16px; }
-.reveal .progress.ink { color: var(--ink); font-size: 15px; }   /* C18: THE REAL CAPTION on top */
-.reveal .who.ink { color: var(--ink); }
-.reveal .chips-line.found { display: block; color: var(--ink); font-size: 16px; line-height: 1.3; text-wrap: balance; }   /* C11 */
-.reveal .wait { min-height: 22px; }
-.reveal .wait .line { min-height: 0; }
-.reveal .foot { min-height: 48px; }
-.reveal .bravo-btn { max-width: 14em; width: 100%; gap: 0; }
-.reveal .bravo-btn .n { font-size: 15px; font-variant-caps: normal; letter-spacing: 0; margin-left: 2px; }
-.reveal .bravo-btn[aria-pressed="true"] { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-/* The caption on its step: 26 px (24 at 360); the real caption's step heavier — 28 px (26 at 360), the label at 15 px in ink (owner, Dec 26) */
-.reveal .big { font-style: italic; font-size: 26px; line-height: 1.25; max-width: 24em; min-height: 68px; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
-.reveal.real .big { font-size: 28px; }
-.reveal .who { font-size: 16px; min-height: 22px; }
-.reveal .who.real { color: var(--ink); display: flex; align-items: baseline; justify-content: center; gap: 6px; }
-.reveal .who.real .sc { font-size: 15px; color: var(--ink); }
-.reveal .who.real:empty { min-height: 22px; }
-@media (max-width: 375px) {
-  .reveal .big { font-size: 24px; }
-  .reveal.real .big { font-size: 26px; }
-}
-.reveal .chips-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; min-height: 20px; }
-.reveal .chips-line .who { font-size: 12px; min-height: 0; }
-.reveal .chips-line .muted { font-size: 14px; color: var(--muted); }
-.reveal .pts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; color: var(--muted); font-size: 15px; min-height: 20px; }
-.reveal .pts b { font-weight: 500; color: var(--ink); }
-.reveal .framed { min-height: 20px; line-height: 20px; }   /* its own slot, reserved on every step (M1) */
-.reveal .foot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 44px; }
-.framed-line { color: var(--accent); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 15px; }
-/* Two honors: BEAT THE REAL ONE is the automatic one, in ink (the accent stays the frame's); on the reveal each honor is its own line */
-.beat-line { color: var(--ink); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 15px; }
-.reveal .framed .beat-line, .reveal .framed .framed-line { display: block; line-height: 20px; }
-.reveal .bravo { align-self: center; padding: 0 10px; }
+/* ---------- The votes: who wrote what, most votes first ---------- */
+.step-head { padding: 2px 0 4px; }
+.step-head .headline { font-size: 29px; line-height: 1.1; text-wrap: balance; }
+.step-head .sub { font-size: 17px; line-height: 1.3; margin-top: 5px; }
+.votes-list, .points-list { --cap: 20px; --pad: 10px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.votes-list::-webkit-scrollbar, .points-list::-webkit-scrollbar { display: none; }
+.votes-list { display: flex; flex-direction: column; }
+.votes-list li:not(.more-cue) { flex: none; display: grid; grid-template-columns: 46px 1fr; column-gap: 12px; align-items: center; padding: var(--pad) 0; border-bottom: 1px solid var(--rule); }
+.votes-list .n { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.votes-list .n b { font-weight: 600; font-size: calc(var(--cap) + 10px); }
+.votes-list .n .sc { font-size: 13px; }
+.votes-list .cap-text { font-size: var(--cap); line-height: 1.25; }
+.votes-list .by { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 12px; font-size: max(14px, calc(var(--cap) - 4px)); line-height: 1.35; margin-top: 2px; }
+.votes-list .by b { font-weight: 600; }
+.voter { display: inline-flex; align-items: center; gap: 5px; }
+.voter .chip { width: 11px; height: 11px; }
+.votes-list .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.tag { font-weight: 600; font-size: 14px; line-height: 1.2; border-radius: 2px; padding: 2px 7px; }
+.tag.gold { background: var(--gold); color: var(--ink); }
+.tag.green { background: var(--turned); color: #fff; }
+.tag.frame { background: var(--ink); color: var(--paper); }
+/* a framed fake wears a frame; the real one wears its black and gold */
+.votes-list li.framed { border: 5px double var(--ink); padding: calc(var(--pad) - 3px) 8px calc(var(--pad) - 3px) 2px; margin-bottom: 7px; }
+.votes-list li.real { background: var(--night); color: #fff; border: 0; padding: var(--pad) 10px var(--pad) 7px; margin: 1px 0; }
+.votes-list li.real .n b { color: var(--gold); }
+.votes-list li.real .chip { box-shadow: 0 0 0 1.5px #fff; }
+.screen[data-fit="1"] .votes-list { --cap: 18px; --pad: 7px; }
+.screen[data-fit="2"] .votes-list { --cap: 17px; --pad: 5px; }
+.screen[data-fit="3"] .votes-list { --cap: 15.5px; --pad: 3px; }
+.screen[data-fit="4"] .votes-list, .screen[data-fit="5"] .votes-list { --cap: 14px; --pad: 2px; }
+.screen[data-fit="3"] .step-head .headline, .screen[data-fit="4"] .step-head .headline, .screen[data-fit="5"] .step-head .headline { font-size: 23px; }
+.screen[data-fit="3"] .step-head .sub, .screen[data-fit="4"] .step-head .sub, .screen[data-fit="5"] .step-head .sub { font-size: 15px; margin-top: 2px; }
+/* a full table on a short phone: the tag runs in with its caption, and the explaining line goes */
+.screen[data-fit="3"] .votes-list .tags, .screen[data-fit="4"] .votes-list .tags, .screen[data-fit="5"] .votes-list .tags { display: inline; margin-right: 7px; }
+.screen[data-fit="3"] .votes-list .tags .tag, .screen[data-fit="4"] .votes-list .tags .tag, .screen[data-fit="5"] .votes-list .tags .tag { margin-right: 4px; }
+.screen[data-fit="3"] .votes-list .cap-text, .screen[data-fit="4"] .votes-list .cap-text, .screen[data-fit="5"] .votes-list .cap-text { display: inline; }
 
-/* ---------- Scores / standings ---------- */
-.table { width: 100%; border-collapse: collapse; }
-.table th { text-align: left; font-weight: 500; font-size: 13px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--ink); }
-.table td { padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 17px; }
-.table .r { text-align: right; }
-.table .name { display: flex; align-items: center; gap: 10px; }
-.table .delta { color: var(--muted); font-size: 15px; }
-.table .delta.up { color: var(--ink); }
-.table tr.you td { font-weight: 500; }
-.table tr.win td { font-weight: 500; }
-/* The Frame moment (owner, Dec 27): the headline, the round's fakes as tappable rows, None at the foot */
-.frame-head { padding: 2px 0 6px; }
-.frame-head .headline { font-size: 28px; line-height: 1.15; margin: 0; }
-.frame-head .sub { color: var(--muted); font-size: 16px; line-height: 1.3; margin: 4px 0 0; }
-.frame-head .framed-now { color: var(--accent); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 16px; margin: 4px 0 0; }
-.frame-head .framed-now.ink { color: var(--ink); }
-.frame-list { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; min-height: 92px; border-top: 1px solid var(--rule); }
-.frame-list.many { min-height: 172px; }
-.frame-list::-webkit-scrollbar { display: none; }
-.frame-list li { display: block; border-bottom: 1px solid var(--rule); }
-.frame-list li.more-cue { border-bottom: 0; }
-.frame-list .frame-tap { display: block; width: 100%; min-height: 56px; padding: 7px 0 6px 10px; border: 0; border-left: 3px solid transparent; background: none; text-align: left; color: var(--ink); font: inherit; cursor: pointer; }
-.frame-list div.frame-tap { cursor: default; }
-.frame-list .own .frame-tap { color: var(--muted); }
-.frame-list .own .cap-text { color: var(--muted); }
-.frame-list .frame-tap[aria-pressed="true"] { border-left-color: var(--ink); }
-.frame-list .frame-tap:active { background: rgba(20, 20, 20, 0.04); }
-.frame-list .cap-text { font-size: 20px; line-height: 1.3; display: block; font-style: italic; }
-.frame-list.many .cap-text { font-size: 18px; }
-@media (max-height: 700px) { .frame-list .cap-text { font-size: 18px; } .frame-head .headline { font-size: 26px; } }
-.frame-list .by { display: flex; gap: 10px; align-items: baseline; color: var(--muted); margin-top: 1px; min-height: 20px; }
-.frame-list .by .by-text { flex: 1 1 auto; min-width: 0; }
-.frame-list .by .pick { flex: none; margin-left: auto; color: var(--ink); font-weight: 500; font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 14px; }
-.frame-list .by .pick .n { font-variant-caps: normal; letter-spacing: 0; }
-.frame-list li:not(.picked) .by .pick { color: var(--muted); }
-.frame-foot { display: flex; flex-direction: column; gap: 8px; align-items: stretch; margin-top: auto; padding-top: 10px; }
-.frame-foot .line { text-align: center; }
-.screen.no-print[data-phase="frame"] .action > .frame-list { flex: 0 1 auto; }
+.screen[data-fit="3"] .tag, .screen[data-fit="4"] .tag, .screen[data-fit="5"] .tag { font-size: 12px; padding: 1px 6px; }
+.screen[data-fit="4"] .votes-list li.framed, .screen[data-fit="5"] .votes-list li.framed { margin-bottom: 3px; border-width: 3px; }
+.screen[data-phase="votes"] .action > .btn, .screen[data-phase="votes"] .action > .line { margin-top: auto; }
 
-/* This round: the fakes, writer (R1, D3) */
-.round-list { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; min-height: 92px; }
-.round-list.many { min-height: 172px; }       /* ≥ 6 fakes: at least three rows show (C3) */
-/* ≥ 6 seated: compact standings (C3) */
-.table.compact td { padding: 4px 0; font-size: 16px; }
-.table.compact .name { gap: 8px; }
-.table .rp { color: var(--muted); font-size: 14px; margin-left: 6px; }
-.round-list::-webkit-scrollbar { display: none; }
-.round-list .h { color: var(--muted); padding: 8px 0 2px; }
-/* B20: one column — the caption spans the measure; Bravo! (or your own row's muted count) sits on the by-line's right */
-.round-list li { display: block; border-bottom: 1px solid var(--rule); min-height: 44px; padding: 5px 0 4px; }
-.round-list .cap { display: block; min-width: 0; }
-.round-list .cap-text { font-size: 20px; line-height: 1.3; display: block; }
-.round-list.many .cap-text { font-size: 18px; }
-@media (max-height: 700px) { .round-list .cap-text { font-size: 18px; } }
-.round-list .by { display: flex; gap: 10px; align-items: baseline; color: var(--muted); margin-top: 1px; min-height: 20px; }
-.round-list .by .by-text { flex: 1 1 auto; min-width: 0; }
-.round-list .by .bravo { flex: none; margin: -12px 0 -12px auto; padding: 0 2px 0 10px; min-height: 44px; align-self: center; }
-.round-list .by .bravo.plain { min-height: 0; margin: 0 0 0 auto; align-self: baseline; }
-.deals-next { text-align: center; color: var(--muted); font-size: 16px; }
+/* ---------- The points: who got the most this round ---------- */
+.hero { text-align: center; padding: 4px 0 12px; }
+.hero-label { font-size: 19px; line-height: 1.2; }
+.hero-name { font-weight: 600; font-size: 46px; line-height: 1.05; letter-spacing: -0.02em; margin-top: 6px; text-wrap: balance; overflow-wrap: anywhere; }
+.hero.many .hero-name { font-size: 30px; }
+.hero-pts { font-size: 44px; line-height: 1.05; margin-top: 2px; }
+.hero-pts .each { font-size: 22px; }
+.points-list li:not(.more-cue) { display: grid; grid-template-columns: 1fr 56px 52px; align-items: center; padding: var(--pad) 0; border-bottom: 1px solid var(--rule); }
+.points-list li.th { padding: 0 0 3px; border-bottom-color: var(--ink); }
+.points-list .r { text-align: right; font-size: 20px; }
+.points-list .th .r { font-size: 14px; }
+.points-list .round { font-weight: 600; }
+.points-list .name { display: flex; align-items: center; gap: 9px; font-size: 20px; line-height: 1.2; }
+.points-list .top .name, .points-list .you .name { font-weight: 600; }
+.points-list .why { font-size: 15px; line-height: 1.3; padding: 1px 0 0 23px; }
+.next-up { text-align: center; font-size: 17px; line-height: 1.3; }
+.screen[data-fit="1"] .points-list { --pad: 7px; }
+.screen[data-fit="2"] .points-list { --pad: 5px; } .screen[data-fit="3"] .points-list { --pad: 3px; }
+.screen[data-fit="2"] .hero-name, .screen[data-fit="3"] .hero-name { font-size: 34px; } .screen[data-fit="2"] .hero-pts, .screen[data-fit="3"] .hero-pts { font-size: 32px; }
+.screen[data-fit="3"] .points-list .why { font-size: 13.5px; line-height: 1.2; } .screen[data-fit="3"] .points-list .name, .screen[data-fit="3"] .points-list .r { font-size: 18px; }
+/* eight at a short phone: the winner and the points on one line, the reasons small; the reasons go only if even that is too much */
+.screen[data-fit="4"] .points-list .why { font-size: 13px; line-height: 1.15; }
+.screen[data-fit="5"] .points-list .why { display: none; }
+.screen[data-fit="4"] .hero, .screen[data-fit="5"] .hero { padding: 0 0 4px; }
+.screen[data-fit="4"] .hero-label, .screen[data-fit="5"] .hero-label { font-size: 16px; }
+.screen[data-fit="4"] .hero-name, .screen[data-fit="5"] .hero-name, .screen[data-fit="4"] .hero-pts, .screen[data-fit="5"] .hero-pts { display: inline; font-size: 27px; margin: 0 4px; }
+.screen[data-fit="4"] .points-list .name, .screen[data-fit="5"] .points-list .name, .screen[data-fit="4"] .points-list .r, .screen[data-fit="5"] .points-list .r { font-size: 17px; line-height: 1.15; }
+.screen[data-fit="4"] .points-list, .screen[data-fit="5"] .points-list { --pad: 2px; }
+.screen[data-fit="4"] .next-up, .screen[data-fit="5"] .next-up { font-size: 15px; }
+.screen[data-phase="scores"] .action > .next-up { margin-top: auto; }
 
 /* ---------- Seats (lobby) ---------- */
 .seats { border-top: 1px solid var(--rule); }
@@ -678,8 +677,11 @@ li.mine .cap-letter { color: var(--muted); }
 .vote-list button[aria-pressed="true"] .caption { font-weight: 500; }   /* D8: your vote in ink and words; the accent is for FRAMED */
 .vote-list button[aria-pressed="true"] .print { border-color: var(--ink); }
 .vote-list button[aria-pressed="true"] .by { color: var(--ink); }
-.vote-list.three .print { width: 28%; }   /* D11: three or more entries, smaller thumbnails */
-.vote-list.three button { padding: 12px 0 10px; gap: 6px; }
+.vote-list.three button { display: grid; grid-template-columns: 76px 1fr; column-gap: 14px; row-gap: 2px; align-content: center; text-align: left; padding: 7px 0; }   /* three to six on the ballot: one row each, the cartoon beside its caption */
+.vote-list.three .print { width: 76px; padding: 4px; grid-row: 1 / span 2; align-self: center; }
+.vote-list.three .print img { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+.vote-list.three .caption { font-size: 18px; line-height: 1.25; align-self: end; margin: 0; }
+.vote-list.three .by { align-self: start; }
 .ending.vote .body { overflow-y: auto; scrollbar-width: none; min-height: 0; }
 .ending.vote .body::-webkit-scrollbar { display: none; }
 .ending.fixed .foot { margin-top: 14px; }
@@ -713,11 +715,14 @@ li.mine .cap-letter { color: var(--muted); }
 .howto-foot .btn-text { margin: 0 -8px; }
 /* Demo controls are shown, not live: the disabled look, so nothing pretends to be tappable (REVIEW_DESIGN 32) */
 .howto .action .btn-primary, .howto .action .btn-secondary { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); color: var(--muted); pointer-events: none; }
-.howto .action .btn-text, .howto .action .bravo, .howto .action .hand { pointer-events: none; }
-.howto .action .bravo[aria-pressed="true"] { color: var(--accent); }
+.howto .action .btn-text, .howto .action .hand { pointer-events: none; }
 .howto.tappable .action .cap-tap { pointer-events: auto; }
 .howto .action .cap-tap, .howto .action .chipset { pointer-events: none; }
 .howto .action .field { pointer-events: none; }
+.howto.takeover, .howto.takeover .btn-text { color: #fff; }
+.howto.takeover .action .btn-primary { color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+.howto.takeover .dots i { background: rgba(255,255,255,0.4); } .howto.takeover .dots i.on { background: #fff; }
+.howto .take-text { font-size: 30px; }
 
 /* ---------- Prose pages (rules, privacy) ---------- */
 .prose { max-width: 36em; margin: 0 auto; padding: calc(var(--sat) + 20px) var(--gutter) calc(var(--sab) + 60px); }
@@ -744,8 +749,6 @@ li.mine .cap-letter { color: var(--muted); }
 @media (min-height: 800px) {
   :root { --write-box: 212px; }
   .action { gap: 14px; }
-  .reveal { min-height: 266px; gap: 8px; }   /* 16+72+22+20+20+20+44, six 8 px gaps, 4 px top */
-  .reveal .big { min-height: 72px; }
 }
 @media (max-height: 680px) {
   .strip { margin-bottom: 6px; }
@@ -753,17 +756,8 @@ li.mine .cap-letter { color: var(--muted); }
   .action { gap: 10px; padding-top: 10px; }
   .screen.play { padding-top: calc(var(--sat) + 10px); }
   .caps .cap-tap { padding: 7px 0; }
-  .table td { padding: 4px 0; font-size: 16px; }   /* 4 px, not 6: the room keeps the keepsake on a five-seat Scores at 360×640 (Dec 26) */
-  .keepsake { padding: 5px 0 7px; font-size: 21px; }
-  .screen.no-print[data-phase="scores"] .keepsake { padding: 3px 0 5px; }
-  .round-list .h { padding: 2px 0 2px; }
-  .screen[data-phase="scores"] .action { gap: 8px; padding-top: 8px; }
-  .table th { padding: 3px 0; }
-  .round-list li { padding: 4px 0 3px; }
 }
 @media (max-height: 700px) {
-  .table.compact td { padding: 3px 0; font-size: 15px; line-height: 1.3; }
-  .table.compact th { padding: 4px 0; }
   .framed-card .print img { max-height: 32vh; }
   .framed-card.small .print img { max-height: 16vh; }
 }
@@ -780,8 +774,6 @@ li.mine .cap-letter { color: var(--muted); }
 @media (max-height: 700px) {   /* compact rows only where the height is short and the list is long (seven or more) */
   .screen.play.many .caps .cap-tap { padding: 6px 0; min-height: 40px; }
   .screen.play.many .caps .cap-text { font-size: 16px; line-height: 1.3; }   /* nine rows on a 640 px screen; 15 → 16 (Dec 26) */
-  .screen.play.many .caps .fd-label { margin-bottom: 4px; }
-  .screen.play.many .caps .fd-bar { margin: 5px 0; }
   .screen.play.many .caps .cap-letter { font-size: 14px; }
   .screen.play.many .caps .cap-body { gap: 0 10px; }
   .screen.play.many .tray { min-height: 40px; margin-bottom: 0; }

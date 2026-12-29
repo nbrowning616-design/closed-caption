@@ -56,28 +56,50 @@ class Table {
   keyOf(pred) { const c = this.game.captions.find(pred); assert.ok(c, 'no caption matches'); return c.key; }
   realKey() { return this.keyOf(c => c.authorId === 'real'); }
   fakeKeyNotBy(pid) { return this.keyOf(c => c.authorId !== 'real' && c.authorId !== pid); }
-  // B2: the dealer's tap from `stolen` is refused inside the 2.5 s hold; the harness waits it out (the refusal has its own test)
+  // The engine refuses the dealer's tap before the hold is over (stolen, the turned Closed Caption, the real caption); the
+  // harness waits the hold out. The refusals have their own tests, which apply `next` themselves.
   next(from, pid = this.dealer) {
-    if (from === 'stolen' && this.game.phase === 'stolen' && this.now - this.game.phaseAt < E.HOLD_STOLEN_MS) this.now = this.game.phaseAt + E.HOLD_STOLEN_MS;
+    const step = this.game.phase === 'flip' && this.game.flipped ? 'flipped' : this.game.phase;
+    const at = this.view(pid).nextAt;
+    if (from === step && at && this.now < at) this.now = at;
     this.do({ type: 'next', pid, from });
   }
-  // dealer taps through the reveal into the scores phase
-  // (through the Frame moment: everyone passes, unless the caller wants the votes — then `revealAll(false)` stops at `frame`)
-  revealAll(passFrame = true) {
-    while (this.game.phase === 'reveal') this.next(`reveal:${this.game.step}`);
-    if (!passFrame) return;
-    this.frameAll();
-    assert.equal(this.game.phase, 'scores');
-  }
-  // a player who already gave a Bravo on a reveal step keeps it (re-sent, which marks them done); the rest pass with None
-  frameAll() {
-    if (this.game.phase !== 'frame') return;
-    for (const p of this.active()) {
-      if (this.game.frameDone[p.id]) continue;
-      const mine = this.game.captions.find(c => c.bravos.includes(p.id));
-      if (mine) this.do({ type: 'bravo', pid: p.id, key: mine.key, on: true }); else this.do({ type: 'frame_none', pid: p.id });
-      if (this.game.phase !== 'frame') break;
+  // the dealer taps from `closed` on: closed → real → votes → scores, stopping at `to`
+  revealTo(to) {
+    const steps = ['closed', 'real', 'votes', 'scores'];
+    assert.ok(steps.includes(this.game.phase), `the betting is not over: ${this.game.phase}`);
+    while (this.game.phase !== to) {
+      const at = steps.indexOf(this.game.phase);
+      assert.ok(at >= 0 && at < steps.indexOf(to), `${this.game.phase} is past ${to}`);
+      this.next(this.game.phase);
+      assert.equal(this.game.phase, steps[at + 1]);
     }
+  }
+  revealAll() { this.revealTo('scores'); }
+  // from the drop (or any step after it) to `closed`: the dealer steals `pick(pool)` (or the first stealable chip), the flip, and every late chip is
+  // `lateFor(p)` or passed
+  toClosed({ pick = null, lateFor = null } = {}) {
+    const g = this.game;
+    if (g.phase === 'drop') this.beat();
+    if (g.phase === 'steal') {
+      const pool = g.chips.filter(c => c.ownerId !== g.dealerId);
+      const chip = pick ? pick(pool, g) : pool[0];
+      assert.ok(chip, 'no such chip to steal');
+      this.do({ type: 'steal', pid: this.dealer, chipId: chip.id });
+      assert.equal(g.phase, 'stolen');
+    }
+    if (g.phase === 'stolen') this.next('stolen');
+    else if (g.phase === 'flip' && !g.flipped) this.next('flip');
+    if (g.phase === 'flip') { assert.ok(g.flipped); this.next('flipped'); }
+    if (g.phase === 'late') {
+      for (const p of this.active()) {
+        if (!E._.chipsLeft(g, p.id) || g.lateDone[p.id]) continue;
+        const k = lateFor ? lateFor(p) : null;
+        if (k && k.length) this.do({ type: 'bet', pid: p.id, chips: k }); else this.do({ type: 'pass', pid: p.id });
+      }
+      if (g.phase === 'late') this.tick(E.LATE_MS + 1);
+    }
+    assert.equal(g.phase, 'closed');
   }
   // play out whatever betting remains with a given plan: betFor(p) → keys[] | null (sit out / pass)
   blindBets(betFor) {
@@ -98,29 +120,8 @@ function playRound(t, plan = {}) {
   t.blindBets(betFor);
   if (g.phase === 'bets') t.tick(E.BETS_MS + E.MORE_MS + 1);
   assert.equal(g.phase, 'drop');
-  t.beat();
-  if (g.phase === 'steal') {
-    const pool = g.chips.filter(c => c.ownerId !== g.dealerId);
-    const chip = plan.stealChip ? plan.stealChip(pool, g) : pool[0];
-    t.do({ type: 'steal', pid: t.dealer, chipId: chip.id });
-    assert.equal(g.phase, 'stolen');
-    t.now += E.HOLD_STOLEN_MS;
-    t.next('stolen');
-  }
-  assert.equal(g.phase, 'flip');
-  t.next('flip');
-  assert.ok(g.flipped);
-  t.beat();
-  if (g.phase === 'late') {
-    for (const p of t.active()) {
-      if (!E._.chipsLeft(g, p.id) || g.lateDone[p.id]) continue;
-      const k = plan.lateFor ? plan.lateFor(p) : null;
-      if (k && k.length) t.do({ type: 'bet', pid: p.id, chips: k }); else t.do({ type: 'pass', pid: p.id });
-    }
-    if (g.phase === 'late') t.tick(E.LATE_MS + 1);
-  }
-  assert.equal(g.phase, 'reveal');
-  if (plan.onReveal) plan.onReveal(t);
+  t.toClosed({ pick: plan.stealChip, lateFor: plan.lateFor });
+  if (plan.onReveal) plan.onReveal(t);   // at `closed`, every bet in
   t.revealAll();
   return g;
 }

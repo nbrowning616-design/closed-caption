@@ -16,37 +16,34 @@
 ```jsonc
 {
   "code": "WXYZ",
-  "phase": "lobby|write|read|bets|drop|steal|stolen|flip|late|reveal|frame|scores|ending",   // frame: the Frame moment (Dec 27)
-  "step": 0,                      // reveal: index of the caption being shown; ending: 0..3; else 0
+  "phase": "lobby|write|read|bets|drop|steal|stolen|flip|late|closed|real|votes|scores|ending",   // closed, real, votes: Dec 29
+  "step": 0,                      // ending: 0..3; else 0
   "phaseAt": 1766600000000,       // ms when the phase began (for the beats)
   "round": 3, "lap": 1, "laps": 2,
   "settings": { "timer": 120, "length": "twice|once|to20", "deck": "family|standard|everything" },
   "hostId": "p_ab12", "dealerId": "p_cd34",
   "players": [                    // seat order
     { "id": "p_ab12", "name": "Nick", "color": 0, "score": 14, "connected": true, "away": false,
-      "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3, "fooledPeople": 2,
+      "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3, "fooledPeople": 2, "framed": 1,
       "voted": null }          // true|false while the Caption of the Night vote is open; null otherwise (S3)
   ],
   "cartoon": { "id": 878, "image": "card_878.jpg", "video": null, "living": { "bg": "card_878_bg.5ce919d1.jpg", "m": "card_878_m.0fe9ee6a.png", "cx": 0.42, "cy": 0.37 } | null, "title": "Played Off" },
   "timerEnd": 1766600120000 | null,   // writing clock; null when no timer
-  "clockEnd":  1766600045000 | null,  // betting clocks (bets, late) and the Frame moment (frame)
-  "frame": { "done": ["p_ab12"], "myVote": "k2" | null } | null,   // frame phase only (Dec 27): who has tapped or passed; this phone's frame vote
+  "clockEnd":  1766600045000 | null,  // betting clocks (bets, late)
+  "nextAt": 1766600005000 | null,     // stolen, the turned Closed Caption, the real caption: when the dealer's button opens (Dec 29)
   "moreTimeUsed": false,
   "skipVotes": 2, "skipNeeded": 3,
   "captions": [                   // from read onward; order fixed for the round
-    { "key": "k1", "letter": "A", "text": "He's been up there since the merger.", "mine": false,
+    { "key": "k1", "letter": "A", "text": "He said the proof would be short.", "mine": false,
       "faceDown": false,          // the Closed Caption slot has faceDown:true and text:null until flipped
-      "authorId": null,           // set from the reveal step that shows it onward ("real" for the real one)
+      "authorId": null,           // "real" for the real one, from `real` onward; a fake's writer from `votes` onward
       "real": null,               // true/false once revealed
       "chips": [                  // visible from the drop onward
         { "id": "ch_7", "ownerId": "p_ef56", "placedBy": "p_ef56", "blind": true, "stolen": false, "fromId": null }
       ],
-      "bravos": 2, "bravoMine": false, "framed": false, "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }],
-      "fooled": 0, "fooledChips": 0, "foundBy": [], "takenFrom": [], "youFellForIt": false,   // panel round 2: C32, C11, C19
-      "beatReal": false }          // two honors (Dec 27): more distinct placers than the real caption; from its reveal step
+      "framed": false, "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }],
+      "votes": ["p_ef56"] }        // who voted for it: distinct players by original placer, seat order; [] until revealed
   ],
-  "eye": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,   // C7: the dealer's staged chip, steal phase only
-  "steals": [{ "round": 1, "dealerId": "p_ab12", "fromId": "p_ef56" }],          // C8: this game's steals, oldest first
   "firstGame": false,                                                           // C22: this phone has no game behind it
   "myBet": { "placed": false, "chips": ["k1", "k1"] },   // what this phone has staged/placed this phase
   "stolen": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,
@@ -54,7 +51,7 @@
   "roundScores": { "p_ab12": 4 },      // scores phase
   "dealerAway": false,                 // true → host's phone shows "Move on without <dealer>"
   "ending": {                          // phase ending
-    "winnerIds": ["p_ab12"], "standings": [{ "pid": "p_ab12", "score": 24, "fooled": 5, "fooledPeople": 4, "best": { "caption": "…", "fooled": 3, "chips": 4, "cartoonId": 878, "round": 2 } | null }],
+    "winnerIds": ["p_ab12"], "standings": [{ "pid": "p_ab12", "score": 24, "fooled": 5, "fooledPeople": 4, "framed": 1, "best": { "caption": "…", "fooled": 3, "chips": 4, "cartoonId": 878, "round": 2 } | null }],
     "verdicts": [{ "pid": "p_ab12", "rating": 1312, "delta": 18, "title": "Candidate", "line": "Nick? Meh." }],
     "framed": [{ "cartoonId": 878, "image": "card_878.jpg", "caption": "…", "authorId": "p_cd34", "author": "Sam", "votes": 2, "myVote": false }],
     "nightWinner": null | { "cartoonId": 878, "caption": "…", "author": "Sam" }
@@ -65,11 +62,12 @@
 
 Rules of the view:
 - Before the drop, `captions[].chips` is `[]` and `players[].placed` says who is in.
-- Before the reveal of a caption, its `authorId`, `real` are null. The real text is never sent before the
-  reveal except as a face-up caption in the shuffled list (which is the game).
+- Until a caption is `revealed` (the real one at `real`, the fakes at `votes`), its `authorId`, `real` and `alsoBy` are null
+  and its `votes` and `points` empty. The real text is never sent before the read, and then only as one of the captions in the
+  list (which is the game).
 - The face-down caption's `text` is null until `flipped`.
-- `mine` lets the phone grey out its own caption; the server also refuses bets/bravos on it.
-- `captions[].points` is filled at the reveal step that shows that caption.
+- `mine` lets the phone grey out its own caption; the server also refuses bets on it.
+- `players[].score`, `fooled`, `fooledPeople` and `framed` move at `votes`, never before; `roundScores` is filled at `scores`.
 
 ## Phone → server (every message has `cid`)
 
@@ -83,11 +81,8 @@ Rules of the view:
 { "type": "bet", "cid": "…", "chips": ["k1", "k3"] }                   // 1 or 2 keys; places & locks
 { "type": "more_time", "cid": "…" }
 { "type": "steal", "cid": "…", "chipId": "ch_7" }                     // dealer
-{ "type": "steal_eye", "cid": "…", "chipId": "ch_7" | null }          // dealer, steal phase: the chip under the finger (C7); null clears
-{ "type": "next", "cid": "…", "from": "read" | "stolen" | "reveal:2" | "scores" | "ending:1" | "flip" }  // dealer (ending: host)
+{ "type": "next", "cid": "…", "from": "read" | "stolen" | "flip" | "flipped" | "closed" | "real" | "votes" | "scores" | "ending:1" }  // dealer (ending: host)
 { "type": "pass", "cid": "…" }                                         // late chips: keep my chip
-{ "type": "frame_none", "cid": "…" }                                   // the Frame moment: None (clears my frame vote, marks me done)
-{ "type": "bravo", "cid": "…", "key": "k2", "on": true }               // "Frame it" (Dec 27): one frame vote a player; set (R2; no `on` = toggle); frame (and reveal/scores for old clients)
 { "type": "finale_vote", "cid": "…", "cartoonId": 878, "caption": "…" }
 { "type": "move_on", "cid": "…" }                                      // host, when dealerAway
 { "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host (lobby) 
@@ -110,47 +105,46 @@ advances twice. The server replies `state` to everyone after any change, and `ac
 
 ## Decisions
 
-### Two honors (Dec 27, owner's ruling)
+### The reveal, rebuilt (Dec 29, owner's ruling after play)
 
-The engine/server implements exactly these; the client builds to them. Additive to the View.
+Owner: "nobody knows what the closed caption one is, and then nobody knows what the real one is … There needs to be a pause
+and some color change." This section replaced the caption-by-caption reveal, the two honors, Bravo!, the Frame moment, the
+eyed chip and the steal history; the bullets below that described them are gone, so their numbers (B1, B3, B9(a), C7, C8, C11,
+C19) are skipped.
 
-- **Beat the real one — automatic.** A fake **beat the real one** when it drew chips from strictly more distinct players
-  than the real caption did, **and from at least two of them**: `placersOn(fake) >= 2 && placersOn(fake) > placersOn(real)`, both by original placer (`placedBy`, so the dealer's stolen
-  chip counts for the player who placed it, never for the dealer), counted over every chip of the round (blind and late).
-  Ties do not count. The real caption's finders include the dealer's own chip, exactly as `foundBy` does. Decided once, at
-  the moment the fake is revealed (the bets are final by then), never revised.
-  View: `captions[].beatReal: true|false` (true from that fake's reveal step onward; always false on the real caption and
-  before the reveal), `players[].beatReal` (count this game, reset at Start / Play again), `ending.standings[].beatReal`
-  (the same count). The client marks it at the reveal step and on the Scores "This round" list with the small-caps line
-  BEAT THE REAL ONE (ink, never accent), and the verdicts row shows "· beat the real one once|twice|3 times" when > 0.
-  Rating: `ending.verdicts[].delta` includes a bonus of `+4` per beat-real, at most 3 counted per game (`rating.js`
-  `BEAT_REAL_BONUS` / `BEAT_REAL_CAP`; `settle(…, bonus)` takes `{ pid: count }`); clamped to 100..3500 like the rest.
-- **Framed** stays as built: a majority of the other active players (R1), now gathered in the **Frame moment** (below). The two
-  honors are independent: a fake can carry both, either, or neither.
-- **The Frame moment (owner, from play: "not sure anyone really understands the Bravo").** The control is "Frame it";
-  "Bravo!" is gone from every screen and text. A new phase **`frame`** sits between the real caption's reveal step and
-  `scores`: the dealer's last `next { from: "reveal:<step>" }` opens it on every phone (the dealer's too; nobody's button
-  moves it on). `clockEnd = phaseAt + FRAME_MS` (20 000 ms) and the view carries
-  `frame: { done: [pid…], myVote: key | null }` (seat order; `myVote` is this phone's current frame vote). It ends — to
-  `scores` — when every active player who has a fake to vote on (not only their own) has tapped or passed, when the clock
-  ends, or, for a phone that is off, after `AWAY_WAIT_MS` (12 s) like the betting phases; it is skipped entirely when nobody
-  can vote. **One vote a player:** `bravo { key, on: true }` is the frame vote ("Frame it" on the wire is still `bravo`; no
-  rename), and a new tap on another fake moves it (the old caption's `bravos` drops it); `on: false` withdraws it;
-  `{ "type": "frame_none" }` withdraws it and marks the phone done (refused outside `frame` with "Nothing to frame now.",
-  from a seat sitting out with "You are in from the next round."). A tap in `frame` marks the phone done too. The majority
-  rule and `checkFramed` are unchanged, so a fake is framed **on the spot**, mid-moment, and the `message` is still
-  "Framed. It hangs in the Gallery." (the client's full-width line; the writer's phone reads "Your caption is framed."). A
-  Bravo given on a reveal step by an old client still counts and still shows as that phone's `myVote`; `bravo` stays
-  accepted in `reveal` and `scores` for old clients, but the client offers no control there any more. `players[].placed`,
-  `myBet`, `betsMs` are not used by `frame`. `IN_ROUND` / `CAPTIONS_SHOWN` include `frame`; `nextDealerId`, `lastRound`,
-  `skipNeeded` behave as in `scores`. `DEALER_PHASES` does not include it (no `dealerAway` / `moverId` there: the clock is
-  the fallback). The sealed copy carries `frameDone`.
-- **Deck upgrades (server only, never in the game).** When a caption is BOTH framed and beat the real one, the server appends
-  `{ cartoonId, caption, author, at, table, fooled }` (`fooled` = distinct players, as `captions[].fooled`) to
-  `DATA_DIR/upgrades.json` (`store.js` `addUpgrade`; memory only when `DATA_DIR` is unset; deduped by cartoonId + normalized
-  caption, capped at 5000). `GET /upgrades?k=<STATS_KEY>` answers the list as JSON (oldest first); without the key, or with a
-  wrong one, the route does not exist (404), like `/stats`. `framedTonight[]` entries carry `beatReal` and `fooled` so the
-  server's `syncFramed` can tell. Nothing about upgrades is ever sent to a phone.
+The round from the steal on, every step the dealer's tap (or, with the dealer away, `move_on`); only `late` has a clock:
+
+| phase | what the table sees | `next.from` | goes to |
+|---|---|---|---|
+| `stolen` | whose chip went | `stolen` (held 2.5 s) | `flip`, flipped |
+| `flip`, `flipped:false` | only when there was no chip to steal | `flip` | `flip`, flipped |
+| `flip`, `flipped:true` | full screen: the Closed Caption, red, then green with its text | `flipped` (held 5 s) | `late`; `closed` when nobody holds a chip |
+| `late` | last bets | (clock, or everyone done) | `closed` |
+| `closed` | the whole board, betting over | `closed` | `real` |
+| `real` | full screen: the real caption, alone | `real` (held 6 s) | `votes` |
+| `votes` | who wrote what, votes for each, what got framed | `votes` | `scores` |
+| `scores` | who won the round, points and totals | `scores` | the next deal, or the ending |
+
+- **The Closed Caption leads the list.** `captions[0]` is always the face-down one (letter `null`); the rest follow in random
+  order, lettered A, B, C….
+- **Holds.** `next` before `nextAt` is refused with "Not yet."; `nextAt` is in the view (`null` when the step has no hold).
+  `move_on` is not held.
+- **The real one comes first.** At `real` only the real caption is `revealed` (`authorId`, `real`, `votes`, `points`,
+  `alsoBy`); the fakes stay sealed until `votes`. Points are computed at `real` and paid into `players[].score` at `votes`.
+- **A vote is a person.** `captions[].votes` = the distinct players who *placed* a chip on it (blind or late, one chip or two;
+  a stolen chip is still its placer's vote; the dealer's own chip counts).
+- **Framed, automatically.** On entering `votes`, every fake with strictly more votes than the real caption is framed
+  (`captions[].framed`, `players[].framed` +1, `ending.framed[]`, the server's Gallery and upgrades stores). No tap, no
+  minimum, no limit per round; a tie is not a beat; the real caption is never framed.
+- **The ballot.** Every frame hangs, but Caption of the Night is a vote between at most six (`BALLOT`): the ones that beat the
+  real caption by the most (then the most votes, then the later round). `ending.framed[].ballot` says which; `finale_vote`
+  for any other is refused.
+- `players[].framed` and `ending.standings[].framed` count this game (0 at Start / Play again). Rating: +4 per framed caption, at
+  most 3 counted (`rating.js` `FRAMED_BONUS` / `FRAMED_CAP`).
+- **Restore.** A sealed copy caught in a phase that no longer exists comes back at `scores`. One caught at the turned Closed
+  Caption or at `real` comes back there, its hold starting over.
+- **Deck upgrades.** Every framed caption is appended to `DATA_DIR/upgrades.json` (`GET /upgrades?k=<STATS_KEY>`), never shown
+  in the game.
 
 ### Panel round 2 (Dec 27)
 
@@ -161,30 +155,11 @@ The engine/server implements exactly these; the client builds to them. Everythin
   `late` as built). `why` is now ∈ `blind` · `blind_fd` · `late` · `writer` · `revenge`; `returned` is never sent. No server
   line changes. rules.html "The steal" and the Scoring table drop the consolation; the stakes wording is "Real: the points are
   yours. Fake: nothing."
-- **C7 — the dealer's eye.** Phone → server `{ "type": "steal_eye", "cid", "chipId": "ch_7" | null }`, dealer only, in `steal`
-  only (elsewhere: `error "No chip to take now."`; a non-dealer: `"The dealer takes the chip."`; a chip that cannot be taken —
-  unknown, or the dealer's own — `"Not a chip you can take."`). `null` clears it. Idempotent: the same chip twice is acked and
-  changes nothing. View, every phone: `eye: { "chipId", "fromId", "captionKey" } | null` — set only while `phase === "steal"`;
-  it is cleared by `steal` (the commit), by `move_on`, and by the deal. Nothing is committed by `steal_eye`.
-- **C8 — steal history.** View `steals: [{ "round", "dealerId", "fromId" }]` for the game so far (seat pids, oldest first, one
-  entry per round that had a steal — including an app-chosen steal after `move_on`), reset at Start and Play again. The current
-  round's steal is the last entry from `stolen` onward. The client picks "Again." / "Payback." from it; the engine's line stays
-  "Nick takes Sam’s chip.".
-- **C11 — who found it, who took it.** Every `captions[]` row carries `foundBy: [pid]` and `takenFrom: [{ "chipId", "fromId",
-  "byId" }]`, both `[]` until that caption's reveal step. On the real caption from its reveal: `foundBy` = the distinct players
-  whose chips (blind or late, stolen or not) sit on it, **by original placer** (`placedBy`), in seat order — the dealer's own
-  chip counts, so "Nobody found it. Nick takes four." is keyed to `points[].why === "revenge"`, not to `foundBy` being empty;
-  `takenFrom` = the stolen chips on it (`fromId` = the placer, `byId` = the dealer who took it). On fakes both stay `[]`.
-- **C19 — your own chip on a fake.** `captions[].youFellForIt: true|false`, per phone: true on a revealed fake when a chip
-  **placed by** this phone sits on it (stolen or not; a stolen chip was still your bet). `false` before the reveal, on the
-  real caption, and on every other phone. Count and lateness come from `chips[]` (`placedBy === you`, `blind`).
-- **C32 — fooled counts people.** `captions[].fooled` = the number of **distinct other players** whose chips (by `placedBy`)
-  sit on that revealed fake (was: chips). `captions[].fooledChips` carries the chip count beside it. `ending.standings[].best`
-  is the player's fake that fooled the most **people** this game (ties: more chips, then the later round): `best.fooled` =
-  people, `best.chips` = chips. `players[].fooled` and `ending.standings[].fooled` stay the chip tally (the tie-break, so no
-  scoring changes); `players[].fooledPeople` and `ending.standings[].fooledPeople` sit beside them: the sum over the player's
-  revealed fakes of the distinct other players each fooled (a person fooled in two rounds counts twice; the verdicts tally
-  "9 fooled" shows this one). Unrevealed and real captions: `fooled` 0, `fooledChips` 0.
+- **C32 — fooled counts people.** `ending.standings[].best` is the player's fake that fooled the most **people** this game
+  (distinct players by `placedBy`; ties: more chips, then the later round): `best.fooled` = people, `best.chips` = chips.
+  `players[].fooled` and `ending.standings[].fooled` stay the chip tally (the tie-break); `players[].fooledPeople` and
+  `ending.standings[].fooledPeople` sit beside them: the people each of the player's fakes fooled, summed over the game (a
+  person fooled in two rounds counts twice; the verdicts tally "9 fooled" shows this one). Per caption: `captions[].votes`.
 - **C22 — first game.** View `firstGame: true|false`, per phone: true when this phone's `hello` carried no `career` or
   `career.games === 0` **and** no game has finished in this room with that phone seated (so after Play again it is `false`
   even before the phone re-sends its career; a reconnect's `career` updates it). `false` for a phone that is not seated here.
@@ -197,18 +172,9 @@ The engine/server implements exactly these; the client builds to them. Everythin
 
 The engine/server implements exactly these; the client builds to them. Everything is additive to the View unless said.
 
-- **B1 — the flip is silent.** `flipIt` emits no `message` line ("The Closed Caption was the real one." is no longer a server
-  line). Instead every `captions[]` row carries `wasFaceDown: true|false`: true from the reveal step that shows the real
-  caption onward, only when the real caption was the face-down slot (`faceDown && real && revealed`); false everywhere else
-  (fakes, unrevealed, face-up real). The client says the sentence on that reveal step ("The real caption. The Closed Caption.").
 - **B2 — one tap after the steal.** The dealer's `next { from: "stolen" }` performs the flip itself: phase goes `stolen` →
-  `flip` with `flipped: true` (the 2.4 s turn-over beat, `phaseAt` = the tap) → `late` / `reveal`, exactly as the old
-  `flip` tap did. The unflipped `flip` phase (`flipped: false`, waiting on `next { from: "flip" }`) now exists only on the
-  no-steal path. The engine refuses a `next { from: "stolen" }` earlier than `HOLD_STOLEN_MS` (2 500 ms) after `phaseAt` with
-  `error "Not yet."` (the client keeps its own 2.5 s hold, so the table never sees it). `move_on` from `stolen` flips too.
-- **B3 — reveal order.** `revealOrder` = the fakes by chips on them ascending (ties keep list order, which is the round's
-  shuffle), so the most-fooled fake is directly before the real caption, which is last. `step` is still the index into
-  `captions[]` of the caption being shown; the client must not assume the reveal walks the list in order.
+  `flip` with `flipped: true` (`phaseAt` = the tap). The unflipped `flip` phase (`flipped: false`, waiting on
+  `next { from: "flip" }`) exists only on the no-steal path. `move_on` from `stolen` flips too. The flip emits no `message`.
 - **B7 — the blind-bet clock grows with the list.** `clockEnd` in `bets` = `phaseAt + betsMs`, where
   `betsMs = min(50 000, 30 000 + 5 000 × max(0, captions.length − 5))` (5 captions or fewer: 30 s; 6: 35 s; 9+: 50 s).
   `captions.length` counts the Closed Caption. `+20 s` (`more_time`) and end-early-when-all-placed are unchanged; the late
@@ -249,21 +215,15 @@ The engine/server implements exactly these; the client builds to them. Everythin
   `ending.nightWinners[]` / `nightWinner`, on `lastGame.nightWinner`, and the server's Gallery store persists it: the
   `gallery` message's entries now carry `table` (may be `[]` for older entries) and `at`. The client renders "Dana · December
   26 · with Nick, Sam and Lee"; an entry with an empty `table` keeps the month form.
-- **B9(a) — fooled per caption.** `captions[].fooled` = the number of chips on that caption (every chip on a fake is another
-  player's: nobody bets on their own; a stolen chip still counts once), from the caption's reveal onward; `0` before the
-  reveal and always `0` on the real caption. The Scores "This round" list sorts by it.
 - **D12 — provisional verdicts.** `ending.verdicts[].provisional: true|false` (a player's first three games; the rating moved
   twice as fast and the line came from the provisional pool).
-- **B32(b) — the winner's best fake.** `ending.standings[].best` = `{ "caption", "fooled", "cartoonId", "round" } | null`: that
-  player's fake that fooled the most chips this game (`fooled` = chips on it; a tie goes to the later round; `null` when none
-  of their fakes drew a chip — a fake with 0 chips is recorded only if they never did better, so `best.fooled` can be 0 when
-  they wrote and nobody bit; the client shows the line only when `fooled > 0`). The standings step shows the winner's under
-  "Lee wins." with the credit "fooled four".
-- **Server lines removed:** "The Closed Caption was the real one." (B1). No other line changes.
+- **B32(b) — the winner's best fake.** `ending.standings[].best` = `{ "caption", "fooled", "chips", "cartoonId", "round" } |
+  null` (which fake: C32; `null` when they wrote none; `fooled` is 0 when they wrote and nobody bit, and the client shows the
+  line only when `fooled > 0`). The standings step shows the winner's under "Lee wins." with the credit "fooled four".
 
 Added after review round 4 (Dec 26 2026):
 - **Host away in the ending (REVIEW4_ENG S1).** In `ending` steps 0–2 the host's Next is the button the table waits on, so
-  `dealerAway` / `moverId` cover the host there exactly as they cover the dealer in read/steal/stolen/flip/reveal/scores: once
+  `dealerAway` / `moverId` cover the host there exactly as they cover the dealer in read/steal/stolen/flip/closed/real/votes/scores: once
   the host's socket has been closed `DEALER_AWAY_MS` (120 s), `dealerAway` is true, `moverId` is the first seated connected
   non-host phone, the message is "Nick’s phone has gone quiet.", and that phone's `move_on` takes the host's step ("The table
   moved on without Nick."). At step 2 `move_on` is refused while the vote is open, like Next; the vote still closes on its own
@@ -317,26 +277,23 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
 - **cid dedupe** is per seat (pid + cid), last 500 per room (the last 200 travel in the sealed copy, S2). A repeated cid gets an `ack` and
   nothing else. A `caption` answered with `caption_check` is not recorded: the re-send (with `fix` or `keep`) may reuse the cid.
 - **`message`** is `null` or `{ "text": "The table skipped that one.", "at": <ms> }`. Lines used: "The table skipped that one.",
-  "Nobody wrote. Another cartoon.", "Nick takes Sam’s chip.", "Framed. It hangs in the Gallery.", "Sam is hosting now."
+  "No captions this round. New cartoon.", "Nick takes Sam’s chip.", "Sam is hosting now." (the full list: R13, below)
 - **Extra view fields** (additive): `players[].gone` (left or away 15 min; not seated, kept for names and standings),
   `players[].sittingOut` (joined mid-round; in from the next round), `moverId` (whose phone shows "Move on without <dealer>":
   the host's, or when the host *is* the away dealer or is off, the first seated phone that is on), `ending.verdicts[].extra`
   (an optional second line: new title / upset / favorite lost), `ending.verdicts[].lineKeys` (append to `cc.career.seenLines`).
-- **`step` in `reveal`** is the index into `captions[]` of the caption being shown (`revealed:true` on it and the earlier
-  ones). Reveal order: the fakes by chips ascending (panel build B3; was list order), the real one last. `next.from` is `"reveal:<step>"`.
 - **`captions[].points[].why`** ∈ `blind` (+2), `blind_fd` (+5), `late` (+1), `writer` (+2 per chip), `revenge` (+4)
-  (renamed after review round 1; see below; `returned` (+1) was cut in panel round 2, C1). Points are filled at the caption's reveal step; totals in
-  `players[].score` update at the same moment.
+  (renamed after review round 1; see below; `returned` (+1) was cut in panel round 2, C1). A caption's points are filled when it is
+  revealed; totals in `players[].score` update at `votes`.
 - **Late joiners** join at the lowest current score and sit out the round in progress (no caption, no bets, no skip vote);
   they deal when the deal reaches their seat. Mid-game `leave` = gone for good (seat key dropped, score kept).
 - **Writing edge cases.** A caption equal (ignoring case/punctuation) to another player's is refused ("Someone already wrote
   that one. Try another."); one equal to the real caption is merged (R3, below). If the clock ends with no caption at all, another
   cartoon is dealt for the same round.
-  A skip deals a new cartoon and restarts the writing clock. A phone that is off is waited on 12 s, never a whole clock.
-- **Bravo** is refused on your own caption; after review round 1 it is open on the reveal and scores screens only (R1, below).
+  A skip deals a new cartoon and restarts the writing clock. A phone that is off is waited on 25 s (R14), never a whole clock.
 - **The deal** passes left in seat order, skipping seats that are gone or whose phone has been off 2+ minutes. The host deals
   first (also after Play again). "Once/Twice around" = that many laps of the seat order.
-- **Ending.** Step 2 is skipped when nothing was framed. Caption of the Night: most votes; a tie goes to the one framed first;
+- **Ending.** Step 2 is skipped when nothing was framed. Caption of the Night: most votes, a tie shared (R7);
   no votes → `nightWinner: null`. Only the host taps through; `play_again` keeps settings and seats (gone players dropped).
 - **Names** are trimmed to 20 code points (format and control characters stripped, whitespace collapsed) on the server, and
   kept as text: the phone renders names and captions with text nodes, never HTML. Removing a player (`remove`) works in the lobby
@@ -358,21 +315,17 @@ Added by the integration pass (Dec 24 2026, e2e):
 - **Framed captions** carry the writer's first name only (`framedTonight[].author`, the server's Gallery store, the ending).
 
 Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/server implements exactly these):
-- **Set, not toggle (R2).** `bravo { key, on: true|false }` and `skip { on: true|false }` set the value. If `on` is absent the
+- **Set, not toggle (R2).** `skip { on: true|false }` sets the value. If `on` is absent the
   server toggles (kept for a day for old clients; send `on`).
-- **Bravo window (R1).** `bravo` is accepted in `reveal` and `scores` only, and only for a caption that is `revealed` and not the
-  real one; elsewhere it is refused ("Nothing to applaud yet."). `captions[].bravos` / `bravoMine` are real counts from the reveal
-  onward and `0` / `false` before it. Framing = a majority of the *other active* players (seated and not sitting out this round),
-  on either screen; the framed line is the `message`.
 - **Merged caption (R3).** A player's caption that matches the real one (`store.norm`, NFKD, diacritics and punctuation dropped)
-  is accepted and merged: the list shows it once; `captions[].mine` is true for that player (so they cannot bet on it); from the
-  real caption's reveal step `captions[].alsoBy` = that player's pid (else `null`); chips on it pay as on the real caption and the
+  is accepted and merged: the list shows it once; `captions[].mine` is true for that player (so they cannot bet on it); from
+  `real` onward `captions[].alsoBy` = that player's pid (else `null`); chips on it pay as on the real caption and the
   player also gets `writer` points (+2 per other player's chip). A caption matching another *player's* is refused with
   "Someone already wrote that one. Try another." (no other hint).
 - **Chips.** `captions[].chips[]` = `{ id, ownerId, placedBy, blind, stolen, fromId }`: `placedBy` is who placed it, `ownerId`
   who owns it now (the dealer after a steal; `fromId` = `placedBy` then).
 - **Points (R4).** `captions[].points[].why` ∈ `blind` (+2) · `blind_fd` (+5, face-down real) · `late` (+1) · `writer` (+2 per
-  chip) · ~~`returned` (+1, the original placer of a chip stolen off a fake)~~ (cut, panel round 2 C1) · `revenge` (+4). Revenge fires only when no chip
+  chip) · `revenge` (+4). Revenge fires only when no chip
   *placed by* another player ends the round on the real caption (a stolen chip still counts for its placer in this test).
 - **Caption length (R6).** 100 characters, counted in code points on the text as typed (after invisible characters are stripped);
   what polish adds never counts.
@@ -390,7 +343,7 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
   vote (seated, connected, not the only author) has voted or 45 s have passed (`ending.voteEnds` ms). While it is open
   `ending.framed[].votes` is `0` for every entry (`myVote` is live) and the host's `next { from: "ending:2" }` is refused
   ("The vote is still open."). Once closed the counts are real, `finale_vote` is refused, and Next works. `ending.nightWinners` is
-  an array (ties: all of them; empty when nobody voted or only one was framed); `ending.nightWinner` stays as the first of them.
+  an array (ties: all of them; empty when nobody voted; the one entry when only one was framed, B31); `ending.nightWinner` stays as the first of them.
   "Shared." when `nightWinners.length > 1`.
 - **Finish (R8).** `ending.standings[].finish` and `players[].finish` (1-based standing, ties share a place: 1, 1, 3) in the ending.
   The verdict line comes from the `won` pool for finish 1, the `last` pool for the lowest score at a table of 4+, the band
@@ -400,10 +353,9 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
   store holds. Merge into `cc.gallery` (dedupe by cartoonId + normalized caption).
 - **`message` lines (R13)**, COPY.md wording: "The table skipped that one." · "One more to skip." · "Dana has joined, level with
   last place." · "Sam’s phone has gone quiet." (the moment `dealerAway` turns true) · "The table moved on without Sam." ·
-  "Nobody found it. Nick takes four." (the real caption's reveal step) · ~~"The Closed Caption was the real one." (the flip)~~ (removed, panel build B1) ·
   "Nothing to take. The deal moves on." · "No captions this round. New cartoon." · "Sam has left the table." · "You’ve seen most
   of the deck. Some cartoons may return." (once a game, the first deal of a cartoon every phone here has seen) · "Nick takes Sam’s
-  chip." · "Framed. It hangs in the Gallery." · "Sam is hosting now.". One slot: a newer line replaces an older one.
+  chip." · "Sam is hosting now.". The flip, the real caption, the votes and the frames have no line. One slot: a newer line replaces an older one.
 - **Cache-busting.** `GET /build.json` → `{ "build": "<RENDER_GIT_COMMIT or boot ms>" }`. `index.html` is served with
   every literal `__CC_BUILD__` (or `__BUILD__`) replaced by the build token, and `window.CC_BUILD = "<build>"` injected (a
   `<script>` before the first `<script>` tag) unless the page sets `window.CC_BUILD` itself, so `href="/style.css?v=__CC_BUILD__"`,

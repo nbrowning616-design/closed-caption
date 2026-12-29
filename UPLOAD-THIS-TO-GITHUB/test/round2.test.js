@@ -1,86 +1,10 @@
-// test/round2.test.js — review round 2 (qa/RULINGS_R2.md): S3 voted, S5 Bravo / deck / First-to-20, S8 seat pruning, ENG 14 joiners.
+// test/round2.test.js — review round 2 (qa/RULINGS_R2.md): S3 voted, S5 deck / First-to-20, S8 seat pruning, ENG 14 joiners.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../engine');
 const Deck = require('../deck');
 const { Table, playRound, playGame } = require('./sim');
-
-// A table whose first round, once written, has the face-down slot on a fake (so every fake is revealed before the real one)
-function tableFaceDownFake(opts = {}) {
-  for (let s = 0; s < 400; s++) {
-    const t = new Table({ ...opts, seed: 'r2find' + s });
-    t.start(); t.writeAll();
-    if (t.g.phase === 'read' && t.captions().find(c => c.faceDown).authorId !== 'real') return t;
-  }
-  throw new Error('no seed');
-}
-function toReveal(t) {
-  t.next('read');
-  for (const p of t.active()) t.do({ type: 'bet', pid: p.id, chips: [t.fakeKeyNotBy(p.id)] });
-  t.beat();
-  if (t.g.phase === 'steal') { t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id }); t.next('stolen'); }
-  t.next('flip'); t.beat();
-  if (t.g.phase === 'late') for (const p of t.active()) if (E._.chipsLeft(t.g, p.id)) t.do({ type: 'pass', pid: p.id });
-  assert.equal(t.g.phase, 'reveal');
-}
-
-/* ── S5: Bravo on the Scores screen is accepted and can frame ── */
-test('S5: a Bravo on the Scores screen is accepted and frames the caption (majority of the other players)', () => {
-  const t = tableFaceDownFake({ n: 4 });
-  const [nick, sam, dana, lee] = t.pids;
-  const samKey = t.keyOf(c => c.authorId === sam);
-  toReveal(t);
-  t.revealAll();
-  assert.equal(t.g.phase, 'scores');
-  t.do({ type: 'bravo', pid: nick, key: samKey, on: true });
-  assert.equal(t.view(nick).captions.find(c => c.key === samKey).bravos, 1);
-  assert.equal(t.captions().find(c => c.key === samKey).framed, false);           // 1 of 3 others
-  t.do({ type: 'bravo', pid: dana, key: samKey, on: true });                       // 2 of 3: framed, on the scores screen
-  assert.equal(t.captions().find(c => c.key === samKey).framed, true);
-  assert.equal(t.g.message.text, 'Framed. It hangs in the Gallery.');
-  assert.equal(t.g.framedTonight.length, 1);
-  assert.equal(t.g.framedTonight[0].authorId, sam);
-  t.do({ type: 'bravo', pid: lee, key: samKey, on: true });                        // a third Bravo still counts, frames once
-  assert.equal(t.g.framedTonight.length, 1);
-  assert.equal(t.view(lee).captions.find(c => c.key === samKey).bravos, 3);
-});
-
-/* ── S5: Bravo after Next round is refused ── */
-test('S5: a Bravo after Next round is refused with "Nothing to applaud yet." and changes nothing', () => {
-  const t = tableFaceDownFake({ n: 4 });
-  const [nick, sam] = t.pids;
-  const samKey = t.keyOf(c => c.authorId === sam);
-  toReveal(t); t.revealAll();
-  t.next('scores');
-  assert.equal(t.g.phase, 'write');
-  assert.equal(t.try({ type: 'bravo', pid: nick, key: samKey, on: true }), 'Nothing to applaud yet.');
-  assert.equal(t.g.framedTonight.length, 0);
-  // the old key no longer names a caption: still the same refusal, never "Not a caption." leaking the phase order
-  assert.equal(t.try({ type: 'bravo', pid: nick, key: 'k999', on: true }), 'Nothing to applaud yet.');
-});
-
-/* ── S5: Bravo on an unrevealed caption during the reveal is refused ── */
-test('S5: during the reveal a Bravo on a caption not yet shown is refused; the same caption is accepted once shown', () => {
-  const t = tableFaceDownFake({ n: 4 });
-  const [nick] = t.pids;
-  toReveal(t);
-  const order = t.g.revealOrder;
-  assert.ok(order.length >= 3);
-  const second = order[1];
-  assert.equal(t.g.step, t.captions().indexOf(t.captions().find(c => c.key === order[0])));
-  const who = t.pids.find(p => t.captions().find(c => c.key === second).authorId !== p);   // not its writer
-  assert.equal(t.try({ type: 'bravo', pid: who, key: second, on: true }), 'Nothing to applaud yet.');
-  assert.equal(t.captions().find(c => c.key === second).bravos.length, 0);
-  assert.equal(t.view(who).captions.find(c => c.key === second).bravos, 0);
-  t.next(`reveal:${t.g.step}`);
-  assert.ok(t.captions().find(c => c.key === second).revealed);
-  t.do({ type: 'bravo', pid: who, key: second, on: true });
-  assert.equal(t.captions().find(c => c.key === second).bravos.length, 1);
-  // the real caption, even once shown, never takes a Bravo
-  t.revealAll();
-  assert.equal(t.try({ type: 'bravo', pid: nick, key: t.realKey(), on: true }), 'Nothing to applaud yet.');
-});
 
 /* ── S5: deck tag adjacency and level drift ── */
 test('S5: the deck never deals two cartoons sharing a tag in a row, deals the richest drawings first, and drifts easy → medium → hard across a game', () => {

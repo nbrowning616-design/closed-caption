@@ -13,7 +13,7 @@ class Phone {
     this.ws = new WebSocket(url);
     this.msgs = [];
     this.waiters = [];
-    this.n = 0;
+    this.n = 0; this.load = Math.random().toString(36).slice(2, 8);   // cids are unique per page load, as the client's are
     this.ws.on('message', (raw) => {
       const m = JSON.parse(raw);
       this.msgs.push(m);
@@ -21,7 +21,7 @@ class Phone {
     });
     this.ready = new Promise((res) => this.ws.on('open', res));
   }
-  send(obj) { const cid = 'c_' + (++this.n); this.ws.send(JSON.stringify({ cid, ...obj })); return cid; }
+  send(obj) { const cid = `c_${this.load}_${++this.n}`; this.ws.send(JSON.stringify({ cid, ...obj })); return cid; }
   sendRaw(obj) { this.ws.send(JSON.stringify(obj)); }
   wait(pred, ms = 3000) {
     const found = this.msgs.find(pred);
@@ -557,59 +557,185 @@ test('B12(b)/D5: /g/<code> serves the room’s OG tags and window.CC_ROOM; / get
   phones.forEach(p => p.close());
 });
 
-/* ── Panel round 2, C7: steal_eye over the socket ── */
-test('C7: steal_eye from the dealer reaches every phone as view.eye; null clears; a non-dealer is refused; the steal clears it', async () => {
-  const { phones, host } = await table(3);
+/* ── The reveal over the socket (Dec 29) ── */
+// A fresh table of three at `steal`: everyone wrote and put one chip on another's face-up caption
+async function tableAtSteal() {
+  const { code, phones, host } = await table(3);
   await host.ack(host.send({ type: 'start' }));
   for (const p of phones) assert.equal((await p.ack(p.send({ type: 'caption', text: `Caption by ${pidOf(p)}.`, keep: true }))).type, 'ack');
   await host.stateWhere(g => g.phase === 'read');
   await host.ack(host.send({ type: 'next', from: 'read' }));
-  await phones[2].stateWhere(g => g.phase === 'bets');
-  for (const p of phones) { const g = p.state.game; await p.ack(p.send({ type: 'bet', chips: [g.captions.find(c => !c.mine && !c.faceDown).key] })); }
-  const st = await phones[1].stateWhere(g => g.phase === 'steal', 4000);
-  const sams = st.game.captions.flatMap(c => c.chips).find(ch => ch.ownerId === pidOf(phones[1]));
-  assert.equal(st.game.eye, null);
-  const e = await phones[1].ack(phones[1].send({ type: 'steal_eye', chipId: sams.id }));
-  assert.equal(e.type, 'error'); assert.equal(e.message, 'The dealer takes the chip.');
-  assert.equal((await host.ack(host.send({ type: 'steal_eye', chipId: sams.id }))).type, 'ack');
-  const seen = await phones[2].stateWhere(g => g.eye && g.eye.chipId === sams.id);
-  assert.deepEqual(seen.game.eye, { chipId: sams.id, fromId: pidOf(phones[1]), captionKey: sams.key || seen.game.captions.find(c => c.chips.some(ch => ch.id === sams.id)).key });
-  assert.equal((await host.ack(host.send({ type: 'steal_eye', chipId: null }))).type, 'ack');
-  await phones[1].stateWhere(g => g.phase === 'steal' && g.eye === null && phones[1].msgs.indexOf(seen) < phones[1].msgs.length - 1);
-  assert.equal((await host.ack(host.send({ type: 'steal_eye', chipId: sams.id }))).type, 'ack');
-  await phones[2].stateWhere(g => g.eye && g.eye.chipId === sams.id);
-  assert.equal((await host.ack(host.send({ type: 'steal', chipId: sams.id }))).type, 'ack');
-  const stolen = await phones[2].stateWhere(g => g.phase === 'stolen');
-  assert.equal(stolen.game.eye, null);
-  assert.deepEqual(stolen.game.steals, [{ round: 1, dealerId: pidOf(host), fromId: pidOf(phones[1]) }]);
-  assert.equal(host.state.game.firstGame, false);   // the host's hello carried games: 5
+  await Promise.all(phones.map(p => p.stateWhere(g => g.phase === 'bets')));
+  for (const p of phones) await p.ack(p.send({ type: 'bet', chips: [p.state.game.captions.find(c => !c.mine && !c.faceDown).key] }));
+  const st = await host.stateWhere(g => g.phase === 'steal', 4000);
+  const chip = st.game.captions.flatMap(c => c.chips).find(ch => ch.ownerId !== pidOf(host));
+  return { code, phones, host, chip, room: S.rooms.get(code) };
+}
+const step = (g) => (g.phase === 'flip' && g.flipped ? 'flipped' : g.phase);
+const unhold = (room) => { room.game.phaseAt -= 10000; };   // the hold, hurried for the test
+// The dealer's taps from `stolen` to `to`, the late chips passed
+async function tapTo(room, phones, host, to) {
+  while (step(room.game) !== to) {
+    if (room.game.phase === 'late') { for (const p of phones) assert.equal((await p.ack(p.send({ type: 'pass' }))).type, 'ack'); continue; }
+    unhold(room);
+    assert.equal((await host.ack(host.send({ type: 'next', from: step(room.game) }))).type, 'ack');
+  }
+}
+// The "restart": the server forgets the room; a phone brings the copy back and every phone reclaims its seat
+async function restartWith(code, phones, data) {
+  const room = S.rooms.get(code);
+  if (room) { clearTimeout(room.timer); S.rooms.delete(code); }
+  const seats = phones.map(p => p.seat);
+  phones.forEach(p => p.close());
+  const back = [];
+  for (const seat of seats) {
+    const p = new Phone(url); await p.ready;
+    if (!back.length) { const r = await p.ack(p.send({ type: 'restore', data })); assert.equal(r.type, 'ack'); assert.equal(r.restored, code); }
+    await p.ack(p.send({ type: 'hello', name: 'Back', code, seat: seat.key }));
+    assert.equal(p.seat.pid, seat.pid);
+    await p.wait(m => m.type === 'state');
+    back.push(p);
+  }
+  return { phones: back, host: back[0], room: S.rooms.get(code) };
+}
+
+test('reveal: the dealer taps the table through it; a tap inside a hold is refused with "Not yet."; every phone gets each step', async () => {
+  const { phones, host, chip, room } = await tableAtSteal();
+  assert.equal((await host.ack(host.send({ type: 'steal', chipId: chip.id }))).type, 'ack');
+  const st = await phones[2].stateWhere(g => g.phase === 'stolen');
+  assert.equal(st.game.nextAt, st.game.phaseAt + 2500);
+  const early = await host.ack(host.send({ type: 'next', from: 'stolen' }));
+  assert.equal(early.type, 'error'); assert.equal(early.message, 'Not yet.');
+  assert.equal(room.game.phase, 'stolen');
+  for (const to of ['flipped', 'closed', 'real', 'votes', 'scores']) {
+    await tapTo(room, phones, host, to);
+    for (const p of phones) await p.stateWhere(g => step(g) === to);
+  }
+  const at = (p, phase) => p.msgs.find(m => m.type === 'state' && m.game.phase === phase).game.captions;
+  for (const p of phones) {
+    assert.ok(at(p, 'closed').every(c => !c.revealed && c.authorId === null && c.real === null));
+    assert.deepEqual(at(p, 'real').filter(c => c.revealed).map(c => c.authorId), ['real']);
+    assert.ok(at(p, 'votes').every(c => c.revealed && c.authorId));
+  }
+  assert.equal(host.state.game.firstGame, false);       // the host's hello carried games: 5
   assert.equal(phones[1].state.game.firstGame, true);   // Sam's hello carried no career
   phones.forEach(p => p.close());
 });
 
-/* ── Two honors (Dec 27): the upgrade record and /upgrades ── */
-test('upgrades: a framed caption that beat the real one is appended to the upgrades store by syncFramed; one that did not is not; /upgrades needs STATS_KEY', async () => {
+test('an old client’s steal_eye, bravo and frame_none get an error and change nothing', async () => {
+  const { phones, host, chip, room } = await tableAtSteal();
+  const refuse = async () => {
+    const was = JSON.stringify(room.game), sent = phones[2].msgs.filter(m => m.type === 'state').length;
+    for (const m of [{ type: 'steal_eye', chipId: chip.id }, { type: 'bravo', key: room.game.captions[1].key, on: true }, { type: 'frame_none' }]) {
+      const r = await host.ack(host.send(m));
+      assert.equal(r.type, 'error'); assert.equal(r.message, 'Unknown message.');
+    }
+    assert.ok(JSON.stringify(room.game) === was);
+    assert.equal(phones[2].msgs.filter(m => m.type === 'state').length, sent, 'nothing broadcast');
+  };
+  await phones[2].stateWhere(g => g.phase === 'steal');
+  await refuse();
+  await host.ack(host.send({ type: 'steal', chipId: chip.id }));
+  await tapTo(room, phones, host, 'votes');
+  await phones[2].stateWhere(g => g.phase === 'votes');
+  await refuse();
+  // an old client's reveal tap is ignored and acked
+  assert.equal((await host.ack(host.send({ type: 'next', from: 'reveal:1' }))).type, 'ack');
+  assert.equal(room.game.phase, 'votes');
+  phones.forEach(p => p.close());
+});
+
+test('reveal: a phone that reconnects mid flip or mid real lands on that screen, with the hold as it was', async () => {
+  const { code, phones, host, chip, room } = await tableAtSteal();
+  await host.ack(host.send({ type: 'steal', chipId: chip.id }));
+  let sam = phones[1];
+  for (const to of ['flipped', 'real']) {
+    await tapTo(room, [host, sam, phones[2]], host, to);
+    await sam.stateWhere(g => step(g) === to);
+    const before = sam.state.game, seat = sam.seat;
+    sam.close();
+    await host.stateWhere(g => step(g) === to && g.players[1].connected === false);
+    sam = new Phone(url); await sam.ready;
+    await sam.ack(sam.send({ type: 'hello', name: 'Sam', code, seat: seat.key }));
+    const g = (await sam.wait(m => m.type === 'state')).game;
+    assert.equal(step(g), to);
+    assert.equal(g.nextAt, before.nextAt);
+    assert.ok(JSON.stringify(g.captions) === JSON.stringify(before.captions));
+  }
+  [host, sam, phones[2]].forEach(p => p.close());
+});
+
+test('restore: a sealed copy caught at the flip or at the real caption comes back there with a fresh hold, and the round goes on', async () => {
+  for (const to of ['flipped', 'real']) {
+    const t = await tableAtSteal();
+    await t.host.ack(t.host.send({ type: 'steal', chipId: t.chip.id }));
+    await tapTo(t.room, t.phones, t.host, to);
+    await t.phones[1].stateWhere(g => step(g) === to);
+    unhold(t.room);                                       // the copy is old: its own hold is long over
+    const data = S.seal(t.room), captions = JSON.stringify(t.host.state.game.captions), since = Date.now();
+    const r = await restartWith(t.code, t.phones, data);
+    const g = r.phones[1].state.game;
+    assert.equal(step(g), to);
+    assert.ok(g.phaseAt >= since); assert.equal(g.nextAt, g.phaseAt + (to === 'real' ? 6000 : 5000));
+    assert.ok(JSON.stringify(r.host.state.game.captions) === captions);
+    const e = await r.host.ack(r.host.send({ type: 'next', from: to }));
+    assert.equal(e.type, 'error'); assert.equal(e.message, 'Not yet.');
+    await tapTo(r.room, r.phones, r.host, 'scores');
+    const total = r.room.game.players.reduce((n, p) => n + p.score, 0);
+    assert.equal(total, r.room.game.captions.flatMap(c => c.points).reduce((n, p) => n + p.pts, 0), 'paid once');
+    r.phones.forEach(p => p.close());
+  }
+});
+
+test('restore: a copy from before Dec 29, caught in `reveal` or `frame`, comes back at the scores and the game goes on', async () => {
+  for (const phase of ['reveal', 'frame']) {
+    const t = await tableAtSteal();
+    await t.host.ack(t.host.send({ type: 'steal', chipId: t.chip.id }));
+    await tapTo(t.room, t.phones, t.host, 'closed');
+    // as the old engine kept it: the step, its fields, and none of the new ones
+    const g = t.room.game;
+    Object.assign(g, { phase, step: 2, clockEnd: phase === 'frame' ? Date.now() + 20000 : null, frameDone: {}, eye: null, steals: [], revealOrder: g.captions.map(c => c.key), revealPos: 1, roundScores: {} });
+    for (const c of g.captions) { c.bravos = []; c.beatReal = false; c.revealed = phase === 'frame'; }
+    for (const p of g.players) { delete p.framed; p.beatReal = 0; }
+    const r = await restartWith(t.code, t.phones, S.seal(t.room));
+    const v = r.phones[2].state.game;
+    assert.equal(v.phase, 'scores');
+    assert.equal(v.clockEnd, null); assert.equal(v.nextAt, null);
+    assert.deepEqual(v.players.map(p => p.framed), [0, 0, 0]);
+    assert.equal((await r.host.ack(r.host.send({ type: 'next', from: 'scores' }))).type, 'ack');
+    const w = await r.phones[1].stateWhere(x => x.phase === 'write');
+    assert.equal(w.game.round, 2); assert.equal(w.game.dealerId, pidOf(r.phones[1]));
+    r.phones.forEach(p => p.close());
+  }
+});
+
+/* ── The framed captions' two stores, and /upgrades ── */
+test('framed: on entering `votes` every framed caption goes to the Gallery and the upgrades store, once; /upgrades needs STATS_KEY', async () => {
   const Store = require('../store');
   const base = url.replace('ws://', 'http://').replace('/ws', '');
-  const { code, phones, host } = await table(3);
-  const room = S.rooms.get(code);
+  const { code, phones, host, chip, room } = await tableAtSteal();
   const before = Store.allUpgrades().length;
-  // what the engine pushes when a fake is framed (test/honors.test.js pins the engine side); syncFramed runs after any act
-  const at = Date.now();
-  room.game.framedTonight.push(
-    { cartoonId: 878, image: 'card_878.jpg', caption: `Upgrade candidate ${at}.`, authorId: pidOf(phones[1]), author: 'Sam', table: ['Nick', 'Dana'], at, round: 1, beatReal: true, fooled: 2 },
-    { cartoonId: 878, image: 'card_878.jpg', caption: `Framed only ${at}.`, authorId: pidOf(phones[2]), author: 'Dana', table: ['Nick', 'Sam'], at: at + 1, round: 1, beatReal: false, fooled: 1 });
-  await host.ack(host.send({ type: 'settings', timer: 60 }));
+  // the chips are where the test wants them: Nick and Dana on Sam's fake, Sam on the real one
+  const key = (id) => room.game.captions.find(c => c.authorId === id).key, sam = pidOf(phones[1]);
+  for (const c of room.game.chips) c.key = key(c.placedBy === sam ? 'real' : sam);
+  await host.ack(host.send({ type: 'steal', chipId: chip.id }));
+  await tapTo(room, phones, host, 'real');
+  assert.equal(Store.allUpgrades().length, before, 'nothing before the votes');
+  await tapTo(room, phones, host, 'votes');
+  const f = room.game.framedTonight[0];
+  assert.equal(room.game.framedTonight.length, 1);
   const all = Store.allUpgrades();
-  assert.equal(all.length, before + 1, 'only the framed-and-beat-real caption is a candidate');
+  assert.equal(all.length, before + 1);
   const e = all[all.length - 1];
-  assert.deepEqual(e, { cartoonId: 878, caption: `Upgrade candidate ${at}.`, author: 'Sam', at, table: ['Nick', 'Dana'], fooled: 2 });
-  assert.ok(Store.all().some(x => x.caption === `Framed only ${at}.`), 'the Gallery store still takes every frame');
+  assert.deepEqual(e, { cartoonId: room.game.cartoon.id, caption: `Caption by ${sam}.`, author: 'Sam', at: f.at, table: ['Nick', 'Dana'], fooled: 2 });
+  assert.equal(Store.all().filter(x => x.caption === e.caption).length, 1);
+  await tapTo(room, phones, host, 'scores');
+  assert.equal(Store.allUpgrades().length, before + 1, 'once');
   // the route: 404 without the key or with a wrong one; the list with it; never cached
   const saved = process.env.STATS_KEY;
   delete process.env.STATS_KEY;
   assert.equal((await fetch(base + '/upgrades')).status, 404, 'no STATS_KEY set: the route does not exist');
-  process.env.STATS_KEY = 'owner-key-' + at;
+  process.env.STATS_KEY = 'owner-key-' + code;
   assert.equal((await fetch(base + '/upgrades')).status, 404);
   assert.equal((await fetch(base + '/upgrades?k=wrong')).status, 404);
   const r = await fetch(base + '/upgrades?k=' + process.env.STATS_KEY);

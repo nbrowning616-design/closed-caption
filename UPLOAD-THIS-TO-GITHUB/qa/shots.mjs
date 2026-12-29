@@ -1,5 +1,6 @@
 // qa/shots.mjs — screenshot every fixture at the four phone viewports and check the play screens.
 // Usage: node qa/shots.mjs [fixtureFilter]
+// The Dec 29 changes to this file (the rebuilt reveal: .takeover.cc, .takeover.real, .votes-list, .points-list) have not been run in a browser yet.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,7 +31,7 @@ await new Promise((r) => server.listen(0, r));
 const port = server.address().port;
 
 const VIEWPORTS = [[360, 640], [375, 667], [390, 844], [430, 932]];
-const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'reveal', 'frame', 'scores']);
+const PLAY = new Set(['write', 'read', 'bets', 'drop', 'steal', 'stolen', 'flip', 'late', 'closed', 'real', 'votes', 'scores']);
 const filter = process.argv[2] || '';
 
 // Read fixture names from the module (it is plain ESM).
@@ -62,7 +63,10 @@ for (const name of names) {
       await document.fonts.ready;
       await Promise.all([...document.images].map((i) => i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; })));
     }).catch(() => {});
-    await page.waitForTimeout(name === 'howto' ? 2600 : 1400);
+    // flip_red and real_wait are the takeovers' first beat (red; "The real caption is"): their animations are held at the start
+    const early = name === 'flip_red' || name === 'real_wait';
+    if (early) await frame.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 0; } });
+    await page.waitForTimeout(name === 'howto' ? 2600 : early ? 100 : 1400);
     const file = path.join(out, `${name}_${w}x${hgt}.png`);
     await page.screenshot({ path: file });
 
@@ -71,7 +75,7 @@ for (const name of names) {
     const problems = [];
     const fixed = PLAY.has(phase) || phase === 'howto' || (phase === 'ending' && fx.game.step === 3);
     {
-      const r = await frame.evaluate(() => {
+      const r = await frame.evaluate((early) => {
         const se = document.scrollingElement;
         const over = se.scrollHeight - window.innerHeight;
         const els = [...document.querySelectorAll('button, a, input, [role=button]')]
@@ -113,39 +117,21 @@ for (const name of names) {
         if (print && action && fig && print.offsetWidth) {
           const pr = print.getBoundingClientRect(), fr = fig.getBoundingClientRect();
           const widthLimited = pr.width >= fr.width - 2;
-          const keep = fig.querySelector('.keepsake');
-          const bottom = keep ? Math.max(pr.bottom, keep.getBoundingClientRect().bottom) : pr.bottom;
-          if (!widthLimited) gap = Math.round(action.getBoundingClientRect().top - bottom);
+          if (!widthLimited) gap = Math.round(action.getBoundingClientRect().top - pr.bottom);
         }
         // Lists (C3): every caption row shows whole, or the list ends in an honest "n more below" cue; never a silent cut.
-        // Scores: "This round" shows at least three rows (a cue when more are hidden); ≥ 6 seated under 700 px → no Round column.
+        // The votes and the points (Dec 29): the same rule, by each row's last line of text.
         const lists = [];
-        for (const ul of document.querySelectorAll('.caps')) {
+        for (const ul of document.querySelectorAll('.caps, .votes-list, .points-list')) {
           const box = ul.getBoundingClientRect();
           const cue = ul.querySelector('.more-cue');
           const cueH = cue ? cue.offsetHeight : 0;
           const rows = [...ul.children].filter((li) => li !== cue);
-          const hidden = rows.filter((li) => (li.querySelector(".cap-body") || li).getBoundingClientRect().bottom > box.bottom - cueH + 1).length;
+          const hidden = rows.filter((li) => (li.querySelector('.cap-body, .by, .name') || li).getBoundingClientRect().bottom > box.bottom - cueH + 1).length;
           const cueText = cue ? cue.textContent.trim() : '';
-          if (hidden && !/^\d+ more below$/.test(cueText)) lists.push(`${hidden} caption rows cut with no cue ("${cueText}")`);
+          if (hidden && !/^\d+ more below$/.test(cueText)) lists.push(`${ul.className.split(' ')[0]}: ${hidden} rows cut with no cue ("${cueText}")`);
           if (!hidden && cueText) lists.push(`a cue with nothing hidden ("${cueText}")`);
           if (hidden && cueText && parseInt(cueText, 10) !== hidden) lists.push(`cue says ${cueText}, ${hidden} hidden`);
-        }
-        const rl = document.querySelector('.round-list');
-        if (rl) {
-          const box = rl.getBoundingClientRect();
-          const cueEl = rl.querySelector('.more-cue');
-          const cueH = cueEl ? cueEl.offsetHeight : 0;
-          const rows = [...rl.querySelectorAll('li:not(.more-cue)')];
-          const shown = rows.filter((li) => (li.querySelector(".by") || li).getBoundingClientRect().bottom <= box.bottom - cueH + 1).length;
-          const hidden = rows.length - shown;
-          const cueText = (cueEl || {}).textContent || '';
-          if (shown < Math.min(3, rows.length)) lists.push(`This round shows ${shown} of ${rows.length} rows`);
-          if (hidden && !/^\d+ more$/.test(cueText.trim())) lists.push(`${hidden} fakes cut with no cue ("${cueText.trim()}")`);
-          const seatedN = document.querySelectorAll('.table tbody tr').length;
-          const roundCol = [...document.querySelectorAll('.table th')].some((th) => th.textContent.trim() === 'Round');
-          if (seatedN >= 6 && window.innerHeight <= 700 && roundCol) lists.push('Round column at ≥ 6 seated under 700 px');
-          if (seatedN >= 6 && window.innerHeight <= 700 && !document.querySelector('.table .rp')) lists.push('no inline round points at ≥ 6 seated under 700 px');
         }
         // The eight-player list on a short phone gives up the figure (C3): the print is hidden and "See the cartoon" shows
         const caps = document.querySelector('.caps');
@@ -159,7 +145,7 @@ for (const name of names) {
           if (fig && fig.offsetHeight === 0 && !(see && see.offsetHeight > 0) && !document.querySelector('.leave-confirm')) lists.push('the print is hidden with no "See the cartoon"');   // the Leave question has the row to itself for its 4 s
         }
         // Dec 26 (owner): caption type — 20 px base, 18 px dense (≥ 6), 16 px only in the nine-row compact tier under 700 px;
-        // 22 px on the dealer's Read; the reveal's caption ≥ 24 px (≥ 26 on the real caption's step); the keepsake 20+ px
+        // 22 px on the dealer's Read
         const type = [];
         for (const ul of document.querySelectorAll('.caps')) {
           const t = ul.querySelector('.cap-text'); if (!t) continue;
@@ -168,12 +154,54 @@ for (const name of names) {
           const want = screen.classList.contains('read-dealer') ? 22 : screen.classList.contains('many') && window.innerHeight <= 700 ? 16 : ul.classList.contains('dense') || (ul.classList.contains('stage') && window.innerHeight <= 700) ? 18 : 20;
           if (fs < want) type.push(`caption ${fs}px (want ≥ ${want})`);
         }
-        for (const t of document.querySelectorAll('.round-list .cap-text')) { const fs = parseFloat(getComputedStyle(t).fontSize); if (fs < 18) type.push(`This round caption ${fs}px`); break; }
-        const big = document.querySelector('.reveal .big');
-        if (big) { const fs = parseFloat(getComputedStyle(big).fontSize); const real = big.closest('.reveal').classList.contains('real'); if (fs < (real ? 26 : 24)) type.push(`reveal caption ${fs}px${real ? ' on the real step' : ''}`); }
-        const keep = document.querySelector('.keepsake');
-        if (keep && parseFloat(getComputedStyle(keep).fontSize) < 20) type.push(`keepsake ${getComputedStyle(keep).fontSize}`);
-        if (keep && getComputedStyle(keep.querySelector('.sc')).color !== 'rgb(20, 20, 20)') type.push('the keepsake label is not ink');
+        // The reveal (Dec 29). The Closed Caption heads every list, red while hidden, green once turned. Colors: style.css :root.
+        const RED = 'rgb(179, 32, 27)', GREEN = 'rgb(27, 107, 56)', GOLD = 'rgb(240, 194, 75)', NIGHT = 'rgb(20, 20, 20)';
+        const px = (el) => parseFloat(getComputedStyle(el).fontSize);
+        for (const ul of document.querySelectorAll('.caps')) {
+          const fd = ul.querySelector('li.facedown');
+          if (!fd) { type.push('no Closed Caption in the list'); continue; }
+          if (fd !== ul.firstElementChild) type.push('the Closed Caption is not first in the list');
+          const bg = getComputedStyle(fd).backgroundColor, want = fd.classList.contains('hidden') ? RED : GREEN;
+          if (bg !== want) type.push(`the Closed Caption is ${bg}, not ${want}`);
+        }
+        const phase = (document.querySelector('.screen.play') || { dataset: {} }).dataset.phase;
+        const over2 = document.querySelector('.screen.takeover');
+        if (over2) {   // full screen: one caption, big, on its own color; the dealer's button or the waiting line in reach
+          const cc = over2.classList.contains('cc'), bg = getComputedStyle(over2, '::before').backgroundColor;
+          const want = cc ? (early ? RED : GREEN) : NIGHT;
+          if (bg !== want) type.push(`the takeover is ${bg}, not ${want}`);
+          const label = over2.querySelector('.take-label'), text = over2.querySelector('.take-text');
+          if (!label || !text || !text.textContent.trim()) type.push('the takeover has no label or no caption');
+          else {
+            if (text.scrollWidth > text.clientWidth + 1) type.push('the takeover caption is wider than the screen');
+            if (px(text) < (cc ? 27 : 21)) type.push(`takeover caption ${px(text)}px`);
+            if (!cc && getComputedStyle(label).color !== GOLD) type.push('the real caption’s label is not gold');
+            if (!early && Number(getComputedStyle(text.closest('.real-show') || text).opacity) < 1) type.push('the takeover caption has not appeared');
+          }
+          const pr = over2.querySelector('.figure .print');
+          if (cc && pr && pr.offsetHeight > 0) type.push('a cartoon on the turned Closed Caption');
+          if (!cc && (!pr || pr.offsetHeight < 140)) type.push(`the real caption’s cartoon is ${pr ? pr.offsetHeight : 0}px`);
+        }
+        if (phase === 'real' || phase === 'votes' || phase === 'scores') {
+          const sc = document.querySelector('.screen.play');
+          if (!/^[0-4]$/.test(sc.dataset.fit || '')) type.push(`no data-fit on ${phase}`);
+          const act = sc.querySelector('.action');
+          if (act && act.scrollHeight > act.clientHeight + 1) type.push(`the ${phase} column overflows at fit ${sc.dataset.fit}`);
+        }
+        const vl = document.querySelector('.votes-list');
+        if (vl) {
+          const n = [...vl.querySelectorAll('li:not(.more-cue)')].map((li) => ({ n: Number(li.querySelector('.n b').textContent), real: li.classList.contains('real'), framed: li.classList.contains('framed'), bg: getComputedStyle(li).backgroundColor }));
+          const real = n.filter((x) => x.real);
+          if (real.length !== 1 || real[0].bg !== NIGHT) type.push(`the real row: ${JSON.stringify(real)}`);
+          if (n.some((x, i) => i && n[i - 1].n < x.n)) type.push('the votes do not run most first');
+          if (real.length === 1 && n.some((x) => !x.real && x.framed !== (x.n > real[0].n))) type.push('framed is not "more votes than the real one"');
+          if (px(vl.querySelector('.cap-text')) < 14) type.push(`votes caption ${px(vl.querySelector('.cap-text'))}px`);
+        }
+        if (phase === 'scores') {
+          const hero = document.querySelector('.hero .hero-name');
+          if (!hero || px(hero) < 28) type.push(`the round’s winner is ${hero ? px(hero) + 'px' : 'missing'}`);
+          if (!document.querySelector('.points-list li:not(.th):not(.more-cue)')) type.push('no points list');
+        }
         // Leave (Dec 26): on every in-room screen, a 44 px target that never overlaps the round label, the headline or the clock
         const leave = document.querySelector('.leave, .leave-confirm');
         const inRoom = document.querySelector('.screen.play:not(.howto), .screen.lobby, .screen.ending');
@@ -188,10 +216,9 @@ for (const name of names) {
           }
         }
         if (leave && leave.classList.contains('leave-confirm') && !/Leave the table\?/.test(leave.textContent)) type.push('the confirm has no question');
-        // Bets and Late (Dec 26): the instruction is in the strip, whole (never clipped), and the strip's height is reserved
+        // Bets, Late and the closed board: the instruction is in the strip, whole (never clipped), and the strip's height is reserved
         const instruct = document.querySelector('.strip .instruct');
-        const phase = document.querySelector('.screen.play') && document.querySelector('.screen.play').dataset.phase;
-        if ((phase === 'bets' || phase === 'late') && !document.querySelector('.howto')) {
+        if ((phase === 'bets' || phase === 'late' || phase === 'closed') && !document.querySelector('.howto')) {
           if (!instruct || !instruct.textContent.trim()) type.push('no instruction in the strip');
           else {
             const sb = instruct.closest('.strip').getBoundingClientRect(), ib = instruct.getBoundingClientRect();
@@ -203,7 +230,7 @@ for (const name of names) {
           if (document.querySelector('.tray .hint')) type.push('a hint still in the tray');
         }
         return { over, overlaps, small, off, gap, lists, type };
-      });
+      }, early);
       for (const t of r.type) problems.push(t);   // type, Leave and the betting instruction: every screen
       if (fixed) {   // the fixed play screens: nothing scrolls, nothing is cut, nothing overlaps
         for (const l of r.lists) problems.push(l);

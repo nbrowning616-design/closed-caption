@@ -65,12 +65,11 @@ test('scoring A: blind double down on the real one, steal on a fake (no consolat
   assert.equal(t.g.phase, 'stolen');
   assert.equal(t.view(sam).message.text, 'Nick takes Dana’s chip.');
   t.next('stolen');
-  t.next('flip');
-  t.beat();
+  t.next('flipped');
   assert.equal(t.g.phase, 'late');
   t.do({ type: 'bet', pid: nick, chips: [t.realKey()] });                  // late on the real: +1
   t.do({ type: 'pass', pid: dana });
-  assert.equal(t.g.phase, 'reveal');
+  assert.equal(t.g.phase, 'closed');
   t.revealAll();
   assert.equal(score(t, 1), 4 + 2);   // Sam: two blind chips on the real (+4), writer +2 for Nick's chip on Sam's fake
   assert.equal(score(t, 2), 0);       // Dana: nothing — C1 cut the +1 consolation for a chip stolen off a fake
@@ -91,7 +90,7 @@ test('scoring B: the Closed Caption is the real one: +5 per blind chip, a stolen
   t.beat();
   const sams = t.g.chips.find(c => c.ownerId === sam);
   t.do({ type: 'steal', pid: nick, chipId: sams.id });
-  t.next('stolen'); t.next('flip'); t.beat();
+  t.next('stolen'); t.next('flipped');
   assert.equal(t.view(dana).captions.find(c => c.faceDown).text !== null, true);
   t.do({ type: 'pass', pid: nick });
   t.do({ type: 'bet', pid: dana, chips: [down] });                         // late on the real: +1
@@ -112,7 +111,7 @@ test("scoring C: dealer's revenge +4 when no other player's chip ends on the rea
   t.do({ type: 'bet', pid: dana, chips: [fakeBy(t, 1)] });
   t.beat();
   t.do({ type: 'steal', pid: nick, chipId: t.g.chips.find(c => c.ownerId === sam).id });
-  t.next('stolen'); t.next('flip'); t.beat();
+  t.next('stolen'); t.next('flipped');
   for (const p of [nick, sam, dana]) t.do({ type: 'pass', pid: p });
   t.revealAll();
   assert.equal(score(t, 0), 2 + 4);
@@ -130,7 +129,7 @@ test('scoring D (R4): stealing the only correct chip pays the dealer the chip, n
   t.do({ type: 'bet', pid: dana, chips: [fakeBy(t, 1)] });
   t.beat();
   t.do({ type: 'steal', pid: nick, chipId: t.g.chips.find(c => c.ownerId === sam).id });
-  t.next('stolen'); t.next('flip'); t.beat();
+  t.next('stolen'); t.next('flipped');
   for (const p of [nick, sam, dana]) t.do({ type: 'pass', pid: p });
   t.revealAll();
   assert.equal(score(t, 0), 2);       // blind on the real (stolen); Sam placed it, so no revenge (R4)
@@ -159,8 +158,8 @@ test('late chips: skipped when nobody holds a chip; double down allowed with two
   for (const p of t.active()) t.do({ type: 'bet', pid: p.id, chips: [t.fakeKeyNotBy(p.id), t.fakeKeyNotBy(p.id)] });
   t.beat();
   t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id });
-  t.next('stolen'); t.next('flip'); t.beat();
-  assert.equal(t.g.phase, 'reveal');
+  t.next('stolen'); t.next('flipped');
+  assert.equal(t.g.phase, 'closed');
   // and a player who sat out the blind bets may place both late
   const u = tableWhere(faceDownIsFake);
   u.next('read');
@@ -169,7 +168,7 @@ test('late chips: skipped when nobody holds a chip; double down allowed with two
   u.tick(E.BETS_MS + 1);
   u.beat();
   u.do({ type: 'steal', pid: u.dealer, chipId: u.g.chips.find(c => c.ownerId !== u.dealer).id });
-  u.next('stolen'); u.next('flip'); u.beat();
+  u.next('stolen'); u.next('flipped');
   assert.equal(u.g.phase, 'late');
   assert.equal(u.view(u.pid(2)).players.find(p => p.id === u.pid(2)).chipsLeft, 2);
   u.do({ type: 'bet', pid: u.pid(2), chips: [u.realKey(), u.realKey()] });
@@ -282,47 +281,10 @@ test('skip: half the seated players deal a new cartoon; toggles off without `on`
   assert.equal(u.g.message.text, 'The table skipped that one.');
 });
 
-/* ── Bravo and the frame ── */
-test('Bravo (R1): refused before the reveal; a majority of the other players frames a revealed fake; never the real one; never your own', () => {
-  const t = tableWhere(faceDownIsFake, { n: 4 });
-  const [nick, sam, dana, lee] = [t.pid(0), t.pid(1), t.pid(2), t.pid(3)];
-  t.next('read');
-  const samKey = fakeBy(t, 1), real = t.realKey();
-  t.do({ type: 'bravo', pid: nick, key: samKey, on: true }, { expectError: true });   // not during the betting
-  assert.equal(t.g.error, 'Nothing to applaud yet.');
-  playOutFromBets(t);
-  assert.equal(t.g.phase, 'reveal');
-  while (t.g.phase === 'reveal' && !t.captions().find(c => c.key === samKey).revealed) {
-    const shown = t.captions()[t.g.step];
-    if (shown.key !== samKey) t.do({ type: 'bravo', pid: nick, key: samKey, on: true }, { expectError: true });   // not yet shown
-    t.next(`reveal:${t.g.step}`);
-  }
-  t.do({ type: 'bravo', pid: sam, key: samKey, on: true }, { expectError: true });     // your own
-  t.do({ type: 'bravo', pid: nick, key: samKey, on: true });
-  t.do({ type: 'bravo', pid: nick, key: samKey, on: true });                           // set, not toggle: still one
-  assert.equal(t.view(nick).captions.find(c => c.key === samKey).bravos, 1);
-  assert.equal(t.view(nick).captions.find(c => c.key === samKey).bravoMine, true);
-  t.do({ type: 'bravo', pid: nick, key: samKey, on: false });
-  assert.equal(t.view(nick).captions.find(c => c.key === samKey).bravos, 0);
-  t.do({ type: 'bravo', pid: nick, key: samKey, on: true });
-  assert.equal(t.captions().find(c => c.key === samKey).framed, false);
-  t.revealAll();
-  for (const p of [nick, sam, dana, lee]) t.do({ type: 'bravo', pid: p, key: real, on: true }, { expectError: true });   // never the real one
-  t.do({ type: 'bravo', pid: dana, key: samKey, on: true });                           // on the scores screen: 2 of 3 others
-  assert.equal(t.captions().find(c => c.key === samKey).framed, true);
-  assert.equal(t.g.message.text, 'Framed. It hangs in the Gallery.');
-  assert.equal(t.captions().find(c => c.key === real).framed, false);
-  assert.equal(t.g.framedTonight.length, 1);
-  assert.equal(t.g.framedTonight[0].authorId, sam);
-  t.next('scores');
-  t.do({ type: 'bravo', pid: lee, key: samKey, on: true }, { expectError: true });     // the window closed at Next round
-});
+// From the open betting, one blind chip each on a fake, to `closed`
 function playOutFromBets(t) {
-  for (const p of t.active()) t.do({ type: 'bet', pid: p.id, chips: [t.fakeKeyNotBy(p.id)] });
-  t.beat();
-  if (t.g.phase === 'steal') { t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id }); t.next('stolen'); }
-  t.next('flip'); t.beat();
-  if (t.g.phase === 'late') for (const p of t.active()) if (E._.chipsLeft(t.g, p.id)) t.do({ type: 'pass', pid: p.id });
+  t.blindBets((p) => [t.fakeKeyNotBy(p.id)]);
+  t.toClosed();
 }
 
 /* ── next.from idempotency ── */
@@ -337,11 +299,11 @@ test('next: wrong from is ignored (no error, no change); double taps never skip 
   t.do({ type: 'next', pid: t.dealer, from: 'read' });
   assert.equal(t.g.phase, 'bets'); assert.equal(t.g.changed, false);
   playOutFromBets(t);
-  assert.equal(t.g.phase, 'reveal'); assert.equal(t.g.step, t.captions().indexOf(t.captions().find(c => c.revealed)));
-  const step = t.g.step;
-  t.next(`reveal:${step}`);
-  t.do({ type: 'next', pid: t.dealer, from: `reveal:${step}` });
-  assert.equal(t.captions().filter(c => c.revealed).length, 2);
+  assert.equal(t.g.phase, 'closed');
+  t.next('closed');
+  t.do({ type: 'next', pid: t.dealer, from: 'closed' });
+  assert.equal(t.g.phase, 'real'); assert.equal(t.g.changed, false);
+  assert.equal(t.captions().filter(c => c.revealed).length, 1);
 });
 
 /* ── view secrecy ── */
@@ -406,7 +368,7 @@ function playOutRest(t) {
   if (t.g.phase === 'write') t.tick((t.g.settings.timer || 1) * 1000 + 1);
   if (t.g.phase === 'read') t.next('read');
   if (t.g.phase === 'bets') playOutFromBets(t);
-  if (t.g.phase === 'reveal') t.revealAll();
+  if (t.g.phase === 'closed') t.revealAll();
 }
 
 test('leaving mid-game keeps the score, frees the deal; the host passes when gone; lobby removal', () => {
@@ -460,15 +422,16 @@ test('dealer away: after 120 s the mover sees the button; move_on makes the deal
   t.do({ type: 'move_on', pid: sam });          // B2: the step after the steal is the flip itself
   assert.equal(t.g.phase, 'flip');
   assert.ok(t.g.flipped);
-  assert.equal(t.view(sam).dealerAway, false);  // the beat runs on its own
-  t.beat();
-  if (t.g.phase === 'late') for (const p of t.active()) if (E._.chipsLeft(t.g, p.id) && p.id !== nick) t.do({ type: 'pass', pid: p.id });
+  assert.equal(t.view(sam).dealerAway, true);   // the turned Closed Caption waits for the dealer too
+  t.do({ type: 'move_on', pid: sam });
+  assert.equal(t.g.phase, 'late');
+  for (const p of t.active()) if (E._.chipsLeft(t.g, p.id) && p.id !== nick) t.do({ type: 'pass', pid: p.id });
   t.tick(E.AWAY_WAIT_MS + 1);
-  assert.equal(t.g.phase, 'reveal');
-  while (t.g.phase === 'reveal') t.do({ type: 'move_on', pid: sam });
-  assert.equal(t.g.phase, 'frame');            // the Frame moment waits on nobody's button: the off dealer is not waited on, the others tap or pass
-  assert.equal(t.view(sam).dealerAway, false);
-  t.frameAll();
+  for (const phase of ['closed', 'real', 'votes']) {
+    assert.equal(t.g.phase, phase);
+    assert.equal(t.view(sam).dealerAway, true);
+    t.do({ type: 'move_on', pid: sam });
+  }
   assert.equal(t.g.phase, 'scores');
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.phase, 'write');
@@ -530,9 +493,10 @@ test('the ending: host taps through; framed vote; play again resets to the lobby
   assert.equal(t.g.round, 1);
   // no framed: step 2 is skipped
   const u = new Table({ n: 3, seed: 'end2', settings: { length: 'once' } });
-  playGame(u);
+  playGame(u, { betFor: () => [u.realKey()] });   // everyone finds it: nothing beats the real one
+  assert.equal(u.g.framedTonight.length, 0);
   u.next('ending:0', u.host); u.next('ending:1', u.host);
-  assert.equal(u.g.step, u.g.framedTonight.length ? 2 : 3);
+  assert.equal(u.g.step, 3);
 });
 
 test('host away in the ending (REVIEW4_ENG S1): the first other seat moves on; the vote still closes on its clock', () => {
@@ -632,12 +596,18 @@ test('nextDeadline: the beats and clocks', () => {
   assert.equal(E.nextDeadline(t.g, t.now), null);    // the steal has no clock
   t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id });
   assert.equal(E.nextDeadline(t.g, t.now), null);    // stolen holds for the dealer
-  t.next('stolen');                                  // B2: the tap after the steal is the flip; the beat starts at once
+  t.next('stolen');                                  // B2: the tap after the steal is the flip
   assert.ok(t.g.flipped);
-  assert.deepEqual(E.nextDeadline(t.g, t.now), { at: t.now + E.BEAT_FLIP_MS, action: { type: 'clock_end', which: 'beat' } });
-  t.beat();
+  assert.equal(E.nextDeadline(t.g, t.now), null);    // the Closed Caption is up until the dealer moves on
+  t.next('flipped');
   assert.equal(t.g.phase, 'late');
   assert.equal(E.nextDeadline(t.g, t.now).at, t.now + E.LATE_MS);
+  for (const p of t.active()) t.do({ type: 'pass', pid: p.id });
+  for (const phase of ['closed', 'real', 'votes', 'scores']) {   // no clock from here on
+    assert.equal(t.g.phase, phase);
+    assert.equal(E.nextDeadline(t.g, t.now), null);
+    if (phase !== 'scores') t.next(phase);
+  }
 });
 
 /* ── found by the e2e (Dec 24): ticks, names, framed names ── */
@@ -689,16 +659,9 @@ test('a framed caption carries the writer’s first name only', () => {
   const writer = t.pid(1);
   t.g.players[1].name = 'Sam Example';
   t.next('read');
-  for (const p of t.active()) t.do({ type: 'bet', pid: p.id, chips: [t.fakeKeyNotBy(p.id)] });
-  t.beat();
-  if (t.g.phase === 'steal') t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id });
-  if (t.g.phase === 'stolen') t.next('stolen');
-  t.next('flip'); t.beat();
-  if (t.g.phase === 'late') for (const p of t.active()) if (E._.chipsLeft(t.g, p.id)) t.do({ type: 'pass', pid: p.id });
-  assert.equal(t.g.phase, 'reveal');
-  const key = fakeBy(t, 1);
-  while (t.g.captions[t.g.step].key !== key) t.next(`reveal:${t.g.step}`);
-  for (const p of t.active()) if (p.id !== writer) t.do({ type: 'bravo', pid: p.id, key });
+  t.blindBets((p) => [p.id === writer ? t.realKey() : fakeBy(t, 1)]);   // three votes to one
+  t.toClosed();
+  t.revealTo('votes');
   assert.equal(t.g.framedTonight.length, 1);
   assert.equal(t.g.framedTonight[0].author, 'Sam');
 });

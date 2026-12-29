@@ -4,10 +4,11 @@
 - `npm install` then `node server.js` (port `PORT` or 3000). WebSocket at `/ws`; `public/` is static; `/g/:code` serves
   `public/index.html`; `/healthz`, `/ping` (204), `/build.json`, `/status`, `/stats?k=<STATS_KEY>`.
 - Env: `RESTORE_KEY` (seals the room copies; warns and uses `dev` if unset), `DATA_DIR` (store.js Gallery + stats.js),
-  `STATS_KEY`, `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
-- Tests: `npm test` = `node --test test/` (121 tests, ~8 s). `test/sim.js` is the pretend table with a fake clock; use it
+  `STATS_KEY` (`/stats`, `/upgrades`), `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
+- Tests: `npm test` = `node --test test/` (142 tests, ~20 s). `test/sim.js` is the pretend table with a fake clock; use it
   for new engine tests. `test/rulings.test.js` holds the review-round-1 rulings (R1–R15, message lines, hygiene);
-  `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/server.test.js` the socket/HTTP side (incl. S1, S2, S7,
+  `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/reveal.test.js` the
+  Dec 29 reveal (steps, holds, votes, framing, the ballot, restore, upgrades); `test/server.test.js` the socket/HTTP side (incl. S1, S2, S7,
   the mute hook).
 - Env for tests only: `DEALER_AWAY_MS`, `FORCE_CARD_IDS`, `HELLO_MS`, and `TEST_HOOKS=1` (enables `GET /__test/mute?pid=&ms=`,
   PROTOCOL Decisions, round 2). Never set `TEST_HOOKS` in production.
@@ -35,33 +36,36 @@
 ## Timers
 - The engine never looks at a clock. After every change the server asks `nextDeadline(game)` and sets one `setTimeout`
   per room for the earliest of: writing clock (`clock_end timer`), betting clocks (`clock_end clock`), the drop beat 1.5 s
-  and the flip beat 2.4 s (`clock_end beat`), a phone that just went off (25 s in `write`, 12 s in the betting, `tick`),
+  (`clock_end beat`), a phone that just went off (25 s in `write`, 12 s in the betting, `tick`),
   dealer away (120 s, `tick`), gone (15 min, `tick`), the Caption of the Night vote (45 s, `tick`). `tick` is housekeeping
   only; it is also run inside every `apply`. An overdue clock or beat always comes first (it fires now).
 - Writing/betting end early when everyone awaited is in; a phone that is off is waited on the grace above, not the whole clock.
 - R14: when the writing clock ends with nobody on, the clock pauses (`timerPaused`) instead of redealing; the first `connect`
   restarts a full writing clock. An abandoned room therefore makes no changes and is dropped 60 min after its last phone.
-- `stolen` has no timer: it holds until the dealer taps Next (`from:'stolen'`), which is the flip itself (panel B2); the engine
-  refuses that tap inside the 2.5 s hold ("Not yet."), the client keeps its own hold so nobody sees it.
-- `flip` is one phase with two halves: `flipped:false` = waiting for the dealer's tap; `flipped:true` = the 2.4 s turn-over
-  beat, then `late` (or straight to `reveal` if nobody holds a chip). `phaseAt` marks the start of each beat.
-- After a restore the clocks are fresh (`freshClocks`): a full writing/betting clock, beats and the vote restart.
+- `drop` is the only step of the reveal the app ends by itself, and `late` the only one with a clock. From `stolen` to `scores` the
+  table waits on the dealer (`DEALER_PHASES`, so `dealerAway` and `move_on` cover every step).
+- Holds (`heldUntil`): 2.5 s in `stolen`, 5 s on the turned Closed Caption, 6 s in `real`. The dealer's `next` before that is
+  refused with "Not yet."; `move_on` is not held. The view's `nextAt` is the moment the button opens.
+- `flip` is one phase with two halves: `flipped:false` = waiting for the dealer's tap (only when there was no chip to steal);
+  `flipped:true` = the turned Closed Caption, until `next { from: "flipped" }`, then `late`, or `closed` if nobody holds a chip.
+- After a restore the clocks are fresh (`freshClocks`): a full writing/betting clock; the drop, the turned Closed Caption, `real` and the
+  vote start over.
 
 ## For the client engineer
 - Everything decided beyond PROTOCOL.md is under its "## Decisions" heading; the review-round-1 block at the end is the
   current contract (set-not-toggle, `alsoBy`, `placedBy`, `why` values, `nextDealerId`/`lastRound`, `displayName`,
   `voteOpen`/`nightWinners`, `finish`, the `gallery` message, the message lines, `/build.json`, limits). Read it once.
-- `players[].score` updates at each reveal step as the points are shown; `roundScores` is filled in `scores`.
-- `dealerAway` is true only in the steps that wait on the dealer (read, steal, stolen, flip before the tap, reveal, scores);
+- `players[].score`, `fooled`, `fooledPeople` and `framed` move once, at `votes`; `roundScores` is filled in `scores`.
+- `dealerAway` is true only in the steps that wait on the dealer (read, steal, stolen, flip, closed, real, votes, scores) and on
+  the host in the ending;
   `moverId` says whose phone shows the button. One `move_on` = one dealer step.
-- `captions[].letter` is null for the face-down slot. Keys (`k7`) and chip ids (`ch_3`) are unique for the whole game.
+- `captions[0]` is the Closed Caption all round; its `letter` is null. Keys (`k7`) and chip ids (`ch_3`) are unique for the whole game.
 - Captions are stored polished; the real one is polished too. The 100-character rule is on the text as typed (R6).
 - A sealed copy arrives on every step change and at least every 20 s; keep the latest per room with its `boot`.
-- Bravo: send `on`; the server only accepts it in `reveal`/`scores` for a revealed fake. Render `displayName`, never `name`.
+- Render `displayName`, never `name`.
 
 ## Review round 1 (Dec 24, qa/RULINGS_R1.md) — what the engine/server did
-- R1 Bravo window `reveal`+`scores`, counts visible from the reveal; framing majority over *active* others (sitting-out excluded).
-- R2 `bravo`/`skip` set with `on` (toggle when absent). R3 merged real caption (`alsoBy`, writer points, `mine`), refusal
+- R2 `skip` set with `on` (toggle when absent). R3 merged real caption (`alsoBy`, writer points, `mine`), refusal
   wording. R4 revenge by `placedBy`. R6 raw length in code points. R7 vote gate (45 s / everyone), hidden counts, ties.
 - R8 `won`/`last` pools (48/47 lines), 15 cuts, motifs thinned (group chat 4, fantasy 2, book club 4), curly quotes;
   `finish` in standings. R9 15 captions replaced (qa/CAPTIONS.md). R10 `nextDealerId`, `lastRound`. R12/R13 message lines.
@@ -87,13 +91,10 @@
 ## Panel build (Dec 26, qa/PANEL_RESULT.md + qa/BALLOT.md) — what the engine/server did
 - Contract: PROTOCOL.md Decisions, "Panel build (Dec 26)". Tests: `test/panel.test.js` (engine) and the B12(b)/D5 test at the
   end of `test/server.test.js`. `npm test`: 109 pass.
-- B1 `flipIt` is silent; `captions[].wasFaceDown` (view-only, derived: `faceDown && revealed && real`).
-- B2 `dealerStep` case `stolen` → `flipIt` (refuses with "Not yet." inside `HOLD_STOLEN_MS` unless `auto`, i.e. `move_on`).
+- B2 `dealerStep` case `stolen` → `flipIt`.
   `test/sim.js` `next('stolen')` waits the hold out itself. The unflipped `flip` phase exists only after `afterDrop` with
   nothing to steal.
-- B3 `startReveal` sorts fakes by chips ascending, ties by list index (the shuffle), real last.
 - B7 `betsMsFor(n)` (exported) = min(50 s, 30 s + 5 s × (n − 5)); `openBetting` and `freshClocks` use it; view `betsMs`.
-- B9(a) `captions[].fooled` (view-only, chips on a revealed fake).
 - B14 `defaultLength` runs in `settle` while in the lobby, at `start` and after `play_again`: ≥ 6 seated and untouched →
   `once` (`lengthAuto`), back to `twice` under 6 only when the engine set it. `lengthChosen` is set by a host `settings
   { length }` and by `createGame({ settings: { length } })` (so the sims keep their explicit lengths). `estimateMin` in the
@@ -108,65 +109,47 @@
   `__CC_ROOM__` replaced (index.html's own script) or `window.CC_ROOM` injected before the first script. Host names are
   attribute-escaped; the JSON escapes `<`.
 - D12 `verdicts[].provisional` from `rating.settle`'s rows.
-- B32(b) `game.best[pid]` = { caption, fooled, cartoonId, round } updated at each fake's reveal step (`>=` so a tie goes to the
-  later round), reset at `start`/`play_again`; `ending.standings[].best` (null when the player never had a fake revealed).
+- B32(b) `game.best[pid]` = { caption, fooled, cartoonId, round } updated at `votes` (`>=` so a tie goes to the
+  later round), reset at `start`/`play_again`; `ending.standings[].best` (null when the player never wrote a fake that was shown).
 - Not changed: cards.json, deck.js (no item needed a field).
 
 ## Panel round 2 (Dec 27, qa/PANEL2_RESULT.md + qa/BALLOT2.md) — what the engine/server did
-- Contract: PROTOCOL.md Decisions, "Panel round 2 (Dec 27)". Tests: `test/panel2.test.js` (engine) and the C7 socket test at
-  the end of `test/server.test.js`; `test/engine.test.js` scoring A/C, `test/panel.test.js` B9(a)/B32(b) and
-  `test/rulings.test.js` R4 re-pinned to the new numbers. `npm test`: 121 pass.
+- Contract: PROTOCOL.md Decisions, "Panel round 2 (Dec 27)". Tests: `test/panel2.test.js`.
 - C1 `scoreRound` has no `returned` branch (owner's yes, Dec 27). `why` ∈ blind · blind_fd · late · writer · revenge. The
-  stolen-chip-on-the-real-one path is unchanged (`add(ch.ownerId, …)`: the dealer owns it). rules.html "The steal" and the
-  Scoring table rewritten; the How to play beat 4 and COPY.md are the client's/surface's.
-- C7 `stealEye` handler (`steal_eye {chipId|null}`), `game.eye`; cleared in `takeChip` (so by `steal` and by `move_on`'s
-  app-chosen steal) and in `deal`/`playAgain`. View `eye` only while `phase === 'steal'`. `game.eye` is in `stateTag`, so
-  staging is a broadcast; the same chip twice changes nothing (acked, no broadcast). Server routes `steal_eye` (`''`/absent → null).
-- C8 `game.steals` pushed in `takeChip`, reset at `start`/`playAgain`; view `steals` on every phone.
-- C11 view-only: `foundBy` = `placersOn` (distinct `placedBy` in seat order), `takenFrom` = stolen chips on the real one; both
-  from the real caption's reveal. The dealer's own chip is in `foundBy` — the client keys "Nobody found it." to the revenge point.
-- C19 view-only `youFellForIt` by `placedBy === pid` on a revealed fake.
+  stolen-chip-on-the-real-one path is unchanged (`add(ch.ownerId, …)`: the dealer owns it).
 - C22 `players[].gamesHere` (+1 for each seated player at `endGame`); view `firstGame` = no career / 0 games and no game here.
-- C32 `placersOn`/`fooledPeople` helpers; `captions[].fooled` = people, `fooledChips` = chips; `players[].fooledPeople` /
-  `standings[].fooledPeople` summed per revealed fake; `p.fooled` (chips) stays the tie-break; `best` chosen by people, then
-  chips, then the later round, and carries `chips`.
-- C3 nothing to change: `dealerStep` case `stolen` refuses only while `now − phaseAt < HOLD_STOLEN_MS`; `stolen` has no
-  deadline; test pins a tap ten minutes late.
+- C32 `placersOn` / `votesFor`: people, not chips, by who placed them; `players[].fooledPeople` / `standings[].fooledPeople` summed
+  over the rounds; `p.fooled` (chips) stays the tie-break; `best` chosen by people, then chips, then the later round, and carries
+  `chips`.
+- C3 `stolen` has no deadline; a test pins a tap ten minutes late.
 - Defects D1–D14 are all client/surface (layout, copy, routes); nothing engine-side.
 
-## Two honors + the Frame moment (Dec 27, owner's ruling) — what the engine/server did
-- Contract: PROTOCOL.md Decisions, "Two honors (Dec 27)". Tests: `test/honors.test.js` (rule, people not chips, the stolen
-  chip by placer on both sides, the framed record, the rating bonus, the upgrades store, the `frame` phase), the route +
-  `syncFramed` test at the end of `test/server.test.js`; `test/sim.js` `revealAll` now passes through `frame` (`frameAll`:
-  a reveal-step Bravo stands, the rest None). `npm test`: 133 pass.
-- **Beat the real one** is decided in `revealNext`, once, when the fake is shown: `fooledPeople(fake) > fooledPeople(real)`,
-  both `placersOn` (distinct `placedBy`), so the dealer's stolen chip counts for its placer wherever it sits; the real
-  caption's finders include the dealer's own chip, as `foundBy` does. Strictly more, and at least two people (owner's tightening): in a revenge round (nobody on the real one) a fake with a
-  single chip is not a beat; two or more distinct placers are.
-  `c.beatReal`, `p.beatReal` (count, reset at start / play_again), view `captions[].beatReal`, `players[].beatReal`,
-  `standings[].beatReal`. `framedTonight[]` carries `beatReal` and `fooled` (people) for the server.
-- **Rating bonus** (`rating.js`): `BEAT_REAL_BONUS = 4`, `BEAT_REAL_CAP = 3` — `settle(…, bonus)` adds `+4 × min(3, n)`
-  to the Elo delta inside the clamp. Why 4: a settled K is 24, so a full night of beating the real one (+12) is half a
-  clean win over the table and never outranks the standings, but a loser who beat the real one still leaves with something
-  visible (a one-off +4 shows as a different `delta`). `rows[id].beatReal` says how many counted.
+## The reveal, rebuilt (Dec 29, owner's ruling) — what the engine/server did
+- Contract: PROTOCOL.md Decisions, "The reveal, rebuilt (Dec 29…)". Tests: `test/reveal.test.js`; `test/sim.js` walks the new steps.
+  `npm test`: 142 pass.
+- `endWriting` puts the Closed Caption at `captions[0]`. `flipIt` → `afterFlip` → `closeBetting` → `revealReal` → `showVotes` →
+  `toScores`, each a `dealerStep`.
+- `revealReal` runs `scoreRound` and marks only the real caption revealed, so the fakes' writers, votes and points stay out of every
+  view until `votes`; `showVotes` pays the points, tallies `fooled` / `fooledPeople` / `best`, and frames.
+- **Framed**: `beatsReal` = `votesFor(fake) > votesFor(real)`, strictly, people by `placedBy`. With nobody on the real caption one
+  vote is enough. `frameIt` adds to `framedTonight[]` (with `fooled` and `margin`) and `p.framed`, most votes first.
+- **The ballot**: `ballot(game)`, the top six (`BALLOT`) by margin, votes, then the later round; `voters`, `finale_vote` and the
+  view's `ending.framed[].ballot` all go by it.
+- **Rating** (`rating.js`): `FRAMED_BONUS = 4`, `FRAMED_CAP = 3` — `settle(…, bonus)` adds `+4 × min(3, n)` to the Elo delta inside
+  the clamp. A settled K is 24, so a full night of frames (+12) is half a clean win over the table and never outranks the
+  standings. `rows[id].framed` says how many counted.
 - **Upgrades** (`store.js` `createUpgrades`): `DATA_DIR/upgrades.json` (memory when unset), entries
-  `{ cartoonId, caption, author, at, table, fooled }`, deduped by cartoonId + `norm(caption)`, capped at `MAX_ENTRIES`,
-  oldest first, temp-file save. `syncFramed` appends when `f.beatReal` (so the record lands the moment the frame is synced,
-  whichever honor came second — beat-real is always known before a frame can happen). `GET /upgrades?k=STATS_KEY` → the
-  list; otherwise 404 like `/stats`. Never in a view.
-- **The `frame` phase**: `endRound` → `frame` (`clockEnd = now + FRAME_MS`, `frameDone = {}`) unless nobody can vote, then
-  `toScores` (which fills `roundScores` and sets `scores`). `frameIn` (settle) and the `clock_end` end it; `CLOCKED`
-  (`bets`, `late`, `frame`) drives the deadline, the away tick and the view's `clockEnd`; `BETTING` stays the bet-only set.
-  `bravo` now keeps one vote per player (a new key moves it) and marks `frameDone` in `frame`; `frame_none` clears and marks.
-  `BRAVO_PHASES` = reveal · frame · scores (old clients). `DEALER_PHASES` unchanged: no dealer button in `frame`, so no
-  `dealerAway` there — the off dealer is simply not waited on past `AWAY_WAIT_MS`.
-- Server: `frame_none` routed; `/upgrades` route; `syncFramed` upgrade append.
+  `{ cartoonId, caption, author, at, table, fooled }`, deduped by cartoonId + `norm(caption)`, capped at `MAX_ENTRIES`, oldest
+  first. `syncFramed` appends every framed caption. `GET /upgrades?k=STATS_KEY` → the list; otherwise 404 like `/stats`. Never in
+  a view.
+- **Restore**: a sealed copy in a phase that is not in `PHASES` any more comes back at `scores`.
+- Gone: `bravo`, `frame_none`, `steal_eye`, the `reveal` and `frame` phases, `eye`, `steals`, `beatReal`, `foundBy`, `takenFrom`,
+  `youFellForIt`, `wasFaceDown`, `fooledChips`.
 
 ## Open doubts
 1. Timer restart on a skip: the brief does not say; the clock restarts with the new cartoon (feels right, easy to change).
 2. "Once around" with a late joiner: the joiner deals when the deal reaches their seat in the current lap, so a lap can be
    one round longer than the head count at the start. Acceptable, but not literally "everyone has dealt once".
-3. Framing before the reveal is withheld (now moot: Bravo opens at the reveal, R1).
 4. Nobody-wrote rounds redeal with a line; a one-fake round goes ahead (a 50/50 is still a bet). If *every* writer matched the
    real caption (R3) the list is the real caption alone, face-down; the round goes ahead (absurdly rare).
 5. The deal skips a dealer whose phone has been off 2+ minutes (brief says only "passes left"); keeps tables moving.
@@ -176,9 +159,7 @@
    the real caption). They do pay writer points, as ruled.
 13. C32 `fooledPeople` on a player is a sum over rounds (a person fooled twice in two rounds counts twice), so at a four-seat
     table it can still exceed 3 over a game; per fake it never exceeds the table minus one, which was the complaint.
-14. C11 `foundBy` includes the dealer's own chip on the real caption while the revenge point also fires (nobody *else* found
-    it). The client should say "Nick found it." only when it is not also saying "Nobody found it. Nick takes four."; the engine
-    gives both facts rather than hiding one.
+14. With nobody on the real caption a single vote frames a fake, so a revenge round can frame several. As ruled ("no minimum").
 9. R15 display names are recomputed when seats change; in the lobby a departed "Sam" can turn "Sam 2" into "Sam". Mid-game,
    gone seats stay in the list until the next deal (S8), so names hold for the round; at the boundary they are recomputed.
 10. `voters()` for R7 excludes phones that are off at the moment; a phone that reconnects mid-vote may vote if it is still open.
@@ -204,7 +185,7 @@
   over `MAX_PAYLOAD − 1 KB`; test: 8 players × whole deck seen × 1,500 lines × 500 cids fits (≈6 KB), an incompressible 48 KB
   name is skipped.
 - S3 `players[].voted` (true/false while `voteOpen`, else null). S4 verdicts + captions #860/#868/#992 (qa/CAPTIONS.md).
-- S5 tests: Bravo on Scores frames / refused after Next round / refused on an unrevealed caption; deck tag adjacency + level
+- S5 tests: deck tag adjacency + level
   drift (three decks) + the one-tag fallback; First to 20 ends exactly in the crossing round (3, 4, 8 players), `lastRound` agrees.
 - S7 failed hello re-arms `helloTimer` (4001 at HELLO_MS). S8 `pruneGone` at `nextRoundOrEnd` (dealerSeat re-indexed),
   `MAX_SEATS` 16. S9 hashed living names (`living.py`, `living_rehash.py`, index.json regenerated; 470 files renamed).

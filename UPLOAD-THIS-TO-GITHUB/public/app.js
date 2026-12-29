@@ -67,12 +67,18 @@ function once(key, fn) {
 // C12: a dealer's / host's step button is disabled for 500 ms after every step change, so the second tap of a quick double
 // tap cannot advance the next step. The button keeps its look (`hold`); only the tap is refused. onTick lifts it.
 const HOLD_MS = 500;
-const HOLD_REAL_MS = 1500;   // the real caption's reveal step holds the dealer's Next longer: the table reads it (owner, Dec 26)
 function holdAttrs(g) {
-  const real = g && g.phase === 'reveal' && g.captions && (shownCaption(g) || {}).real;
-  const until = S.stepAt + (real ? HOLD_REAL_MS : HOLD_MS);
+  const until = S.stepAt + HOLD_MS;
   if (S.demo || now() >= until) return {};
   return { disabled: true, class: 'btn btn-primary hold', 'data-enable-at': until };
+}
+// The dealer's Next through the reveal. Where the table needs a moment to read (the steal, the Closed Caption, the real
+// caption) the server says when the dealer may move on (`nextAt`), and the button appears then, in room kept for it.
+function DealerNext(g, label, from) {
+  const tap = () => once('next:' + from, () => send({ type: 'next', from }));
+  if (!g.nextAt) return StepBtn(g, label, tap);
+  const ready = now() >= g.nextAt;
+  return Primary(label, tap, { class: 'btn btn-primary appear' + (ready ? ' shown' : ''), disabled: !ready, 'data-enable-at': ready ? null : g.nextAt });
 }
 function StepBtn(g, label, onclick, attrs = {}) {
   // A button disabled for its own reason (R7: the vote is open) gets no hold, so onTick never re-enables it (REVIEW3_GAME 1).
@@ -154,8 +160,7 @@ export function render() {
 }
 
 // Layout decisions that need the screen measured (shared with the How to play demo, which mounts renderPlay itself).
-// - Scores: a print under 200 px would be a stamp; drop it and start the column at the top (REVIEW_DESIGN 3, C5).
-//   The keepsake (the real caption) stays unless the column truly cannot fit it.
+// - The text screens (the real caption, the votes, the points) step their type down until the column fits (fitType).
 // - Eight players on a short phone (C3): with ≥ 7 captions and under 700 px the list gets the screen; the figure is hidden
 //   and "See the cartoon" opens the zoom. Done here, not in CSS, so the rule is "would the list scroll?", not a guess.
 // The print's size and the figure's size depend on each other (the figure's flex basis is the print; the print is fitted to
@@ -175,8 +180,8 @@ function pinWrite(pr) {
   if (widthBound && slack > 24) { fig.style.flex = `0 1 ${pr.offsetHeight + 2}px`; screen.style.setProperty('--write-slack', `${slack - 2}px`); }
 }
 // The two-row strip (Bets, Late, Drop, Steal, Flip): the instruction row changes with every tap and every phase. Its height
-// is reserved once per round for the tallest line any of those phases can show (C15: one line by construction; two at 360
-// for "One chip placed. Add another, or tap Place."), measured in a hidden copy of the strip, so the instruction never
+// is reserved once per round for the tallest line any of those phases can show (C15: one line by construction; a long
+// name wraps to two), measured in a hidden copy of the strip, so the instruction never
 // moves the print or the list (the no-shift rule) and the drawing's top edge holds from the bets to the last chips (C33).
 function reserveStrip(screen, g) {
   const strip = screen.querySelector('.strip.two');
@@ -195,11 +200,11 @@ function reserveStrip(screen, g) {
   }
   strip.style.minHeight = S.stripH.h + 'px';
 }
-const TWO_ROW = new Set(['bets', 'late', 'drop', 'steal', 'flip']);
+const TWO_ROW = new Set(['bets', 'late', 'drop', 'steal', 'flip', 'closed']);
 // C33: on a play phase whose print is width-bound (the drawing narrower than it is tall is height-bound and untouched), the
 // figure is pinned to the print's height so the drawing's top edge sits under the strip and the paper collects under the
 // action, as Write does. Betting screens keep their S3 pin; Reveal keeps its block.
-const TOP_PIN = new Set(['read', 'drop', 'steal', 'flip']);
+const TOP_PIN = new Set(['read', 'drop', 'steal', 'flip', 'closed']);
 function pinTop(pr) {
   const screen = pr.closest('.screen'); const fig = pr.closest('.figure');
   if (!screen || !fig || !TOP_PIN.has(screen.dataset.phase) || screen.classList.contains('howto') || screen.classList.contains('full-list')) return;
@@ -208,7 +213,19 @@ function pinTop(pr) {
   const slack = fig.clientHeight - pr.offsetHeight;
   if (widthBound && slack >= 24) { fig.style.flex = `0 0 ${pr.offsetHeight + 2}px`; screen.classList.add('pinned-top'); fitLists(screen); }
 }
+// The largest type that fits, in six steps (`data-fit`, style.css). The list scrolls, with its cue, only if the last still overflows.
+const FIT_STEPS = 6;
+function fitType(screen) {
+  if (!screen.dataset.fit) return;
+  const act = screen.querySelector('.action'); const list = act && act.querySelector('.votes-list, .points-list'); const fig = screen.querySelector('.figure');
+  const over = () => screen.scrollHeight > screen.clientHeight + 1 || (act && act.scrollHeight > act.clientHeight + 1) || (list && list.scrollHeight > list.clientHeight + 1)
+    || (screen.dataset.phase === 'real' && fig && fig.clientHeight < REAL_FIG_MIN);
+  for (let i = 0; i < FIT_STEPS; i++) { screen.dataset.fit = String(i); if (!over()) break; }
+  const pr = fig && fig.querySelector('.print'); if (pr && pr._refit) pr._refit();
+}
+const REAL_FIG_MIN = 200;   // the real caption is shown under its cartoon, and the cartoon stays a cartoon
 export function fitPlay(screen) {
+  fitType(screen);
   autosize(screen.querySelector('textarea#caption'));
   if (screen.classList.contains('play') && !screen.classList.contains('howto')) reserveStrip(screen, G());
   fitLists(screen);
@@ -222,76 +239,11 @@ export function fitPlay(screen) {
   // C33: the same for every width-bound print from Read to the flip (after the list decisions below; see the end of fitPlay)
   const topPr = TOP_PIN.has(screen.dataset.phase) ? screen.querySelector('.figure .print') : null;
   if (topPr && !topPr._topWired) { topPr._topWired = true; topPr.addEventListener('fit', () => pinTop(topPr)); }
-  // Scores (C5): the print shows only when it is a print (≥ 170 px tall: a spot illustration over the keepsake, not a stamp);
-  // it is the first thing to go, the keepsake the last.
-  const loose = screen.querySelector('.figure.loose .box');
-  const loosePrint = loose && loose.querySelector('.print');
-  const printTooSmall = () => {
-    if (!loose) return false;
-    settlePrint(loosePrint);
-    return loose.clientHeight < LOOSE_MIN || !loosePrint || loosePrint.style.visibility === 'hidden' || loosePrint.offsetHeight < LOOSE_MIN;
-  };
-  const dropPrint = () => { if (!screen.classList.contains('no-print')) { screen.classList.add('no-print'); fitLists(screen); } };
-  const keep = screen.querySelector('.action > .keepsake');
-  const rl = screen.querySelector('.round-list');
-  const shownRows = () => {
-    if (!rl) return 99;
-    const box = rl.getBoundingClientRect(); const cue = rl.querySelector('.more-cue'); const cueH = cue ? cue.offsetHeight : 0;
-    const rows = [...rl.querySelectorAll('li:not(.more-cue)')];
-    return rows.length - rows.filter((li) => li.getBoundingClientRect().bottom > box.bottom - cueH + 1).length;   // whole rows, rule included
-  };
-  const fakesN = rl ? rl.querySelectorAll('li:not(.more-cue)').length : 0;
-  const threeRows = () => {   // the height "This round" needs for its label, three rows and the cue
-    const rows = [...rl.querySelectorAll('li:not(.more-cue)')].slice(0, 3);
-    return Math.ceil(rows[rows.length - 1].getBoundingClientRect().bottom - rl.getBoundingClientRect().top + 24 + 2);
-  };
-  if (loose && printTooSmall() && rl && fakesN > 3) {
-    // A list at full length may be what keeps the print under 200 px: hold the list at three rows (it scrolls, with the cue)
-    // and see whether the print is a print then; if not, the list has its length back and the print goes.
-    rl.style.maxHeight = threeRows() + 'px'; fitLists(screen);
-    if (printTooSmall()) { rl.style.maxHeight = ''; fitLists(screen); }
-  }
-  if (printTooSmall()) dropPrint();
-  // The column is the flex child that clips: a column taller than its box is an overflow the screen's own scrollHeight misses
-  const actEl = screen.querySelector('.action');
-  const overflows = () => screen.scrollHeight > screen.clientHeight + 1 || (actEl && actEl.scrollHeight > actEl.clientHeight + 1);
-  const squeezed = () => (rl && fakesN >= 3 && shownRows() < 3) || overflows();
-  if (squeezed() && loose) { dropPrint(); if (printTooSmall()) dropPrint(); }
-  // The keepsake is the real caption (owner, Dec 26: "make sure the real one is prominent"): before it goes, the list is held
-  // at three rows (it scrolls, with the cue); the keepsake leaves only when the column still cannot hold the three rows
-  if (squeezed() && keep && rl && fakesN > 3) { rl.style.maxHeight = threeRows() + 'px'; fitLists(screen); if (squeezed()) rl.style.maxHeight = ''; fitLists(screen); }
-  // C11(b): the keepsake's by-line (who found it) goes before the keepsake itself does
-  if (squeezed() && keep && keep.querySelector('.by')) { keep.querySelector('.by').remove(); fitLists(screen); }
-  if (squeezed() && keep) { keep.remove(); fitLists(screen); }
-  if (squeezed() && rl && fakesN >= 3) {
-    // Still under three rows: give the list what three rows need (the column, not the list, takes the squeeze)
-    rl.style.minHeight = threeRows() + 'px';
-    fitLists(screen);
-  }
-  if (loose && printTooSmall()) dropPrint();   // the list may have taken the print's room
-  // A list short by less than one row's padding (the last rule a few pixels under the fold) gets that remainder, not a cue (M1)
-  if (rl && !rl.style.maxHeight) {
-    const rows = [...rl.querySelectorAll('li:not(.more-cue)')];
-    const need = rows.length ? Math.ceil(rows[rows.length - 1].getBoundingClientRect().bottom - rl.getBoundingClientRect().top + rl.scrollTop) : 0;   // the rows, rule included, no cue
-    const short = need - rl.clientHeight;
-    if (short > 0 && short <= 24) {
-      const was = rl.style.minHeight;
-      rl.style.minHeight = need + 'px'; fitLists(screen);
-      if (overflows()) { rl.style.minHeight = was; fitLists(screen); }   // no room: the honest cue stays
-    }
-  }
   const caps = screen.querySelector('.caps');
   const rowsN = caps ? caps.querySelectorAll('li:not(.more-cue)').length : 0;
   const howto = screen.classList.contains('howto');
   const play = screen.classList.contains('play');
   const phase = screen.dataset.phase;
-  // REVIEW5_DESIGN M1: on Reveal the block holds the tallest step's height for the whole sequence, so the print never moves on Next
-  const rv = phase === 'reveal' && play && !howto ? screen.querySelector('.action > .reveal') : null;
-  const gr = G();
-  if (rv && gr && gr.captions) {
-    rv.style.minHeight = revealHeight(screen, gr) + 'px';
-    const pr = screen.querySelector('.figure .print'); if (pr && pr._refit) pr._refit();
-  }
   // The measured decisions below are made once per screen (room:round:phase at this viewport, row count) and reused by every
   // later render of it (a tap, a tick, a state update), so nothing jumps under the finger (REVIEW3_DESIGN M2, REVIEW4_DESIGN S3):
   // `cls` the full-list / whole-list class, `figH` the figure's pinned height.
@@ -357,9 +309,6 @@ export function fitPlay(screen) {
   if (topPr) pinTop(topPr);
   fitCardPrint(screen);
   narrowWait(screen);
-  // D4: a list that scrolls is clipped at the last whole row's rule, so the cue's paper band never slices a by-line; the
-  // remainder goes to the column (on Scores, above "deals next")
-  if (rl && !howto) clipToRows(rl);
 }
 // F1: the print under the steal card. The card is first and pinned; the Flip's 48 px slot is in the column from the start
 // (hidden until 2.5 s), so the figure is measured against the room both leave and nothing moves when the Flip appears. Under
@@ -388,28 +337,12 @@ function fitCardPrint(screen) {
     if (pr._refit) pr._refit();
   } else screen.classList.remove('card-print');
 }
-function clipToRows(ul) {
-  const cue = ul.querySelector('.more-cue');
-  if (!cue || ul.scrollHeight <= ul.clientHeight + 1) return;
-  const box = ul.getBoundingClientRect();
-  const rows = [...ul.querySelectorAll('li:not(.more-cue)')];
-  if (!rows.some((li) => rowBottom(li) > box.bottom + 1)) return;   // a hairline of sub-pixel overflow is not a cut row (the honest test, M1)
-  const cueH = cue.offsetHeight || 24;
-  const whole = rows.filter((li) => li.getBoundingClientRect().bottom <= box.bottom - cueH + 1);
-  if (whole.length < 1 || whole.length === rows.length) return;
-  const want = Math.floor(whole[whole.length - 1].getBoundingClientRect().bottom - box.top + ul.scrollTop + cueH);
-  if (want < ul.clientHeight - 1) {
-    const min = parseFloat(ul.style.minHeight) || 0;
-    ul.style.maxHeight = Math.max(want, min) + 'px';
-    fitLists(ul.closest('.screen') || ROOT);
-  }
-}
 
 // The one live region: the plain line of the moment, nothing else (REVIEW_DESIGN 28, D11)
 let lastAnnounced = '';
 function announce() {
   if (!LIVE) return;
-  const el = ROOT.querySelector('.message, .line, .deals-next');
+  const el = ROOT.querySelector('.message, .line, .next-up');
   const text = el ? el.textContent.trim() : '';
   if (text !== lastAnnounced) { lastAnnounced = text; LIVE.textContent = text; }
 }
@@ -437,13 +370,13 @@ function onTick() {
 function fmtClock(s, mss) { return s >= 60 || mss ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}`; }
 // The bottom of a row's text (the last caption line or credit), ignoring the row's bottom padding and rule
 function rowBottom(li) {
-  const t = li.querySelector('.by, .credit') || li.querySelector('.cap-text, .cap-body') || li;
+  const t = li.querySelector('.by, .credit') || li.querySelector('.cap-text, .cap-body, .name') || li;
   if (t !== li) return t.getBoundingClientRect().bottom;
   const r = li.getBoundingClientRect();
   return r.bottom - (parseFloat(getComputedStyle(li).paddingBottom) || 0);
 }
 export function fitLists(root = ROOT) {
-  root.querySelectorAll('.caps, .round-list, .frame-list').forEach((ul) => {
+  root.querySelectorAll('.caps, .votes-list, .points-list').forEach((ul) => {
     const fits = ul.scrollHeight <= ul.clientHeight + 1;
     ul.classList.toggle('fits', fits);
     const cue = ul.querySelector('.more-cue');
@@ -459,7 +392,7 @@ export function fitLists(root = ROOT) {
       const cutBare = rows.some((li) => rowBottom(li) > box.bottom + 1);
       const below = cutBare ? rows.filter((li) => rowBottom(li) > box.bottom - cueH + 1).length : 0;
       const atEnd = ul.scrollTop + ul.clientHeight >= ul.scrollHeight - 2;
-      cue.textContent = !fits && !atEnd && below > 0 ? `${below} more${ul.classList.contains('caps') ? ' below' : ''}` : '';
+      cue.textContent = !fits && !atEnd && below > 0 ? `${below} more${' below'}` : '';
     };
     if (!ul._cueWired) { ul._cueWired = true; ul.addEventListener('scroll', update, { passive: true }); }
     update();
@@ -608,25 +541,17 @@ function Game(oldPrint) {
 }
 
 // The message of the moment: the server's plain line or this phone's refusal, for four seconds, never from an earlier step.
-// B1: the flip itself is silent. That the Closed Caption was the real one is said once, in the body of the real caption's
-// reveal step (the who line, "The Closed Caption.", when the view marks it `wasFaceDown`); the strip says nothing there (F7:
-// the 37-character line truncated beside Leave, and the body already says it). An old server's flip line is suppressed.
-const FD_REAL_LINE = 'The Closed Caption was the real one.';
 function momentLine(g, demoOpts) {
   const msg = g.message && typeof g.message === 'object' ? g.message : g.message ? { text: g.message, at: g.messageAt || g.phaseAt } : null;
   const stale = msg && msg.at != null && msg.at < g.phaseAt - 50;
-  // C7: one sentence per beat. The framed line is in the body on the reveal and the scores; the revenge line's sentence
-  // ("Nobody found it.") is the body of the real caption's step, so the strip stays quiet there. An old server's flip line
-  // is never shown (B1).
-  const dup = msg && (msg.text === FD_REAL_LINE || ((g.phase === 'reveal' || g.phase === 'frame' || g.phase === 'scores') && (/^Framed\./.test(msg.text || '') || (g.phase === 'reveal' && /^Nobody found it\./.test(msg.text || '')))));
-  if (msg && msg.text && !stale && !dup && g.phase !== 'stolen' && now() - (msg.at || g.phaseAt) < 4000) {
+  if (msg && msg.text && !stale && g.phase !== 'stolen' && now() - (msg.at || g.phaseAt) < 4000) {
     return { text: msg.text, at: msg.at || g.phaseAt, error: false };
   }
   if (!demoOpts && S.error && S.errorAt && now() - S.errorAt < 4000) return { text: S.error, at: S.errorAt, error: true };
   return null;
 }
 // B22: the chip(s) a player still holds, in the strip's right slot from "Placed" through the flip
-const HAND_PHASES = new Set(['bets', 'drop', 'steal', 'stolen', 'flip']);
+const HAND_PHASES = new Set(['bets', 'drop', 'steal', 'stolen']);
 function inHand(g) {
   const m = me();
   if (!m || m.sittingOut || !HAND_PHASES.has(g.phase)) return null;
@@ -644,8 +569,13 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     const dealerSteal = g.phase === 'steal' && isDealer();
     const dealerRead = g.phase === 'read' && isDealer();
     const cardShown = g.phase === 'stolen' && !!g.stolen;   // C2(b): the steal card leads the screen; the figure steps back
-    // B19: Scores has no print on any phone; the keepsake carries the round's wit. B18: the dealer's Read is set for reading aloud.
-    const screen = h('main', { class: 'screen play' + (g.phase === 'scores' || g.phase === 'frame' ? ' no-print' : '') + (dealerRead ? ' read-dealer' : '') + (cardShown ? ' stolen-card' : ''), 'data-phase': g.phase });
+    // The steps with no cartoon on them: the turned Closed Caption, the votes, the points
+    const cc = g.phase === 'flip' && g.flipped; const real = g.phase === 'real';
+    const noPrint = cc || g.phase === 'votes' || g.phase === 'scores';
+    // B18: the dealer's Read is set for reading aloud.
+    const screen = h('main', { class: 'screen play' + (noPrint ? ' no-print' : '') + (cc ? ' takeover cc' : real ? ' takeover real' : '') + (dealerRead ? ' read-dealer' : '') + (cardShown ? ' stolen-card' : ''), 'data-phase': g.phase,
+      'data-fit': real || g.phase === 'votes' || g.phase === 'scores' ? '0' : null,
+      style: cc || real ? `--t:${-Math.max(0, now() - g.phaseAt)}ms` : null });   // the takeovers' clock: a re-render picks the turn up where it was
     const moment = momentLine(g, demoOpts);
     const stripMoment = moment && !(g.phase === 'write' && moment.error);
     S.stripText = stripMoment ? moment.text : null;
@@ -656,14 +586,14 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     const bi = betting ? betInfo(g) : null;
     // F2: in a two-row phase the 4 s line takes the instruction row (which reserves two lines), not the label slot, where
     // at 360 it wrapped into the instruction beneath; the instruction returns when the line's time is up (data-hide-at)
-    const twoRow = !demoOpts && TWO_ROW.has(g.phase);
+    const twoRow = !demoOpts && TWO_ROW.has(g.phase) && !cc;
     const rowMoment = stripMoment && twoRow;
     if (stripMoment && !rowMoment) left = h('span', { class: 'message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text);
     else if (down) left = h('span', { class: 'net' }, 'Reconnecting…');
     // C15: on Bets and Late the dealer is irrelevant — the label slot holds the round until you have placed, then the
     // waiting list ("Waiting for Sam and Dana." · "Waiting for Sam and 3 more.")
     else if (betting && bi.done && !bi.sittingOut) left = h('span', { class: 'sc', 'data-waiting': bi.others.length }, waitingShort(bi.others));   // F4: narrowWait may shorten it
-    else if (g.phase === 'write' || g.phase === 'read' || g.phase === 'frame' || g.phase === 'scores' || betting) left = h('span', { class: 'sc' }, `Round ${g.round}`);
+    else if (g.phase === 'write' || g.phase === 'read' || cc || real || g.phase === 'closed' || g.phase === 'votes' || g.phase === 'scores' || betting) left = h('span', { class: 'sc' }, `Round ${g.round}`);
     else left = h('span', { class: 'sc' }, `${dealerName()} deals`);
     // The confirm takes the whole left slot for its 4 s; otherwise Leave sits left of the label (the label moves right of it).
     // The label stays the strip's first child when there is no Leave (the How to play writes its own title into it).
@@ -677,8 +607,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // B25: the writing clock reads m:ss throughout (0:52, never a bare 52); the betting clocks in the tray stay bare numbers
     if (g.phase === 'write' && g.timerEnd) rightParts.push(h('span', { class: 'clock num', 'data-clock': g.timerEnd, 'data-fmt': 'mss' }, ''));
     else if (g.phase === 'write') rightParts.push(h('span', { class: 'clock off sc' }, g.timerPaused ? 'Paused' : 'No timer'));
-    else if (g.phase === 'frame' && g.clockEnd) rightParts.push(h('span', { class: 'clock num', 'data-clock': g.clockEnd }, ''));   // the Frame moment's 20 s
-    else if (g.cartoon && ((g.captions || []).length >= 5 || demoOpts || dealerSteal) && g.phase !== 'reveal' && g.phase !== 'scores') {
+    else if (g.cartoon && ((g.captions || []).length >= 5 || demoOpts || dealerSteal) && !noPrint && !real) {
       // C3: when the figure gives way to a full list, the print is one tap away (fitPlay unhides this); B6: the dealer's
       // steal list too, whenever it would scroll
       rightParts.push(TextBtn('See the cartoon', () => openZoom(imageUrl(g.cartoon), g.cartoon.title), { class: 'btn-text see', hidden: true }));
@@ -698,10 +627,11 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // Figure: the print takes every pixel the action column does not need (none on Scores, B19)
     const fig = h('div', { class: 'figure' });
     const box = h('div', { class: 'box' });
+    if (real) fig.appendChild(h('p', { class: 'take-label' }, 'The real caption'));
     fig.appendChild(box);
-    screen.appendChild(fig);   // on Scores it stays empty and hidden (`.no-print`); the How to play borrows it by selector
+    screen.appendChild(fig);   // empty and hidden under `.no-print`; the How to play borrows it by selector
     let print = null;
-    if (g.cartoon && g.phase !== 'scores' && g.phase !== 'frame') {
+    if (g.cartoon && !noPrint) {
       if (oldPrint && Number(oldPrint.dataset.cartoon) === g.cartoon.id) {
         print = oldPrint; adoptPrint(box, oldPrint);
         if (g.phase !== 'write') freezeCartoon(oldPrint);
@@ -714,25 +644,11 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // Action
     const act = h('div', { class: 'action' });
     screen.appendChild(act);
-    if (g.phase === 'scores') {
-      // The keepsake lives in the column, not the figure, so dropping the print never drops the real caption (C5)
-      const real = (g.captions || []).find((c) => c.real && c.text);
-      // Set apart (owner, Dec 26): a hairline above and below, the label in ink, the caption at 22 px — never confusable with a fake
-      // C11(b): a small-caps by-line under it — FOUND BY DANA AND LEE · SAM’S CHIP, TAKEN BY NICK / NOBODY FOUND IT · NICK TAKES FOUR
-      if (real) act.appendChild(h('p', { class: 'keepsake' }, h('span', { class: 'sc' }, 'The real caption'), real.text,
-        h('span', { class: 'by sc' }, foundSentences(real).map((t) => t.replace(/\.$/, '')).join(' · '))));
-    }
-    const parts = ({ write: Write, read: Read, bets: Bets, drop: Drop, steal: Steal, stolen: Stolen, flip: Flip, late: Late, reveal: Reveal, frame: Frame, scores: Scores }[g.phase] || Unknown)(g, moment);
+    const parts = ({ write: Write, read: Read, bets: Bets, drop: Drop, steal: Steal, stolen: Stolen, flip: Flip, late: Late, closed: Closed, real: Real, votes: Votes, scores: Scores }[g.phase] || Unknown)(g, moment);
     for (const p of parts) if (p) act.appendChild(p);
     // F1: under the steal card the figure lives in the column, between the card and the dealer's Flip; fitPlay shows it when
     // the card leaves ≥ 170 px (fitCardPrint), hidden otherwise (360×640 with a long card)
     if (cardShown) { const card = act.querySelector('.steal-card'); if (card) card.after(fig); }
-    // C6: one accent, one meaning — the accent frame marks a framed fake; the real caption's step gets an ink frame
-    if (print) {
-      const c = g.phase === 'reveal' ? shownCaption(g) : null;
-      print.classList.toggle('accent', !!(c && c.framed && !c.real));
-      print.classList.toggle('real', !!(c && c.real));
-    }
     if (g.dealerAway && (g.moverId ? g.moverId === S.you : isHost()) && !isDealer()) {
       act.appendChild(Secondary(`Move on without ${dealerName()}`, () => once('move_on', () => send({ type: 'move_on' }))));
     }
@@ -988,7 +904,7 @@ function Write(g, moment) {
 }
 
 // ---- Caption list ----
-// opts: { tap(c), tappable(c), staged: [keys], lift(c), showChips, stealable, steal(ch), dropAt, glide: {chipId, fromId, at}, flipAt }
+// opts: { tap(c), tappable(c), staged: [keys], lift(c), showChips, stealable, steal(ch), dropAt }
 function CaptionList(g, opts = {}) {
   const dense = g.captions.length >= 6;
   const ul = h('ul', { class: 'caps' + (dense ? ' dense' : '') + (opts.stealable ? ' steal' : '') + (opts.stage ? ' stage' : ''), 'aria-label': 'Captions' });
@@ -1004,15 +920,11 @@ function CaptionRow(g, c, opts) {
   row.appendChild(h('span', { class: 'cap-letter' }, c.faceDown ? '' : c.letter));
   const body = h('span', { class: 'cap-body' });
   if (c.faceDown) {
-    const flipping = opts.flipAt != null && c.text && now() - opts.flipAt < 2400;
-    // C16: your own face-down caption is marked on the label line — THE CLOSED CAPTION · YOURS — not on a line of its own
-    const flipper = h('span', { class: 'cap-text flipper' }, h('span', { class: 'fd-label' }, 'The Closed Caption', c.mine ? h('span', { class: 'you-tag' }, ' · yours') : null));
-    if (c.text && !flipping) flipper.appendChild(h('span', { class: 'cap-text', style: 'display:block' }, c.text));
-    else if (flipping) {
-      flipper.appendChild(h('span', { class: 'fd-bar turning', style: `animation-delay:${-(now() - opts.flipAt)}ms` }));
-      flipper.appendChild(h('span', { class: 'cap-text turned', style: `display:block;animation-delay:${1200 - (now() - opts.flipAt)}ms` }, c.text));
-    } else flipper.appendChild(h('span', { class: 'fd-bar' }));
-    body.appendChild(flipper);
+    // The Closed Caption is a block of color in the list, on every phone, all round: red while it is hidden, green once it has
+    // turned over (owner, Dec 29). The words say it too, for anyone who does not see red from green.
+    li.classList.add(c.text ? 'turned' : 'hidden');
+    body.appendChild(h('span', { class: 'fd-label' }, 'The Closed Caption', c.mine ? h('span', { class: 'you-tag' }, ' · yours') : null, c.text ? h('span', { class: 'you-tag' }, ' · real or fake?') : null));
+    body.appendChild(c.text ? h('span', { class: 'cap-text' }, c.text) : h('span', { class: 'fd-hidden' }, 'Hidden for now'));
   } else {
     body.appendChild(h('span', { class: 'cap-text' }, c.text));
   }
@@ -1049,10 +961,7 @@ function CaptionRow(g, c, opts) {
         const cls = (ch.blind ? '' : 'late ') + (opts.dropAt != null && now() - opts.dropAt < 1500 ? 'dropping ' : '');
         const extra = {};
         let style = `--c:${colorOf(ch.ownerId)}`;
-        if (opts.glide && opts.glide.chipId === ch.id && now() - opts.glide.at < 1200) {
-          style += `;--from:${colorOf(opts.glide.fromId)};animation-delay:${-(now() - opts.glide.at)}ms`;
-          extra.class = 'chip gliding ' + cls;
-        } else extra.class = 'chip ' + cls;
+        extra.class = 'chip ' + cls;
         if (opts.dropAt != null) style += `;animation-delay:${-(now() - opts.dropAt)}ms`;
         // B6: on the dealer's steal list every chip is its own 44 px target; a tap stages it (the dealer's ghost ring where it
         // sits), a second tap on the staged chip clears it; the button under the list commits.
@@ -1064,8 +973,6 @@ function CaptionRow(g, c, opts) {
           set.appendChild(h('button', { class: 'chip-tap' + (stagedHere ? ' staged' : ''), 'aria-pressed': String(stagedHere), 'aria-label': `${stagedHere ? 'Put back' : 'Take'} ${poss(nameOf(gr.owner))} chip`,
             onclick: () => opts.steal(ch) }, h('i', extra)));   // staging is local: a second tap on the staged chip clears it
         } else {
-          // C7: the chip the dealer is eyeing, ringed in the dealer's color on every other phone
-          if (opts.eyeChip && opts.eyeChip === ch.id) { style += `;--ring:${colorOf(G().dealerId)}`; extra.class += ' eyed'; }
           extra.style = style; set.appendChild(h('i', extra));
         }
       }
@@ -1079,67 +986,12 @@ function CaptionRow(g, c, opts) {
   li.appendChild(row);
   return li;
 }
-// ---- The Frame moment (owner, Dec 27: "not sure anyone really understands the Bravo") ----
-// One clear moment after the real caption, before the Scores, on every phone (the dealer's too): "Frame one?", the round's
-// fakes as tappable rows (not your own), one tap = your frame vote ("Frame it" sends the wire's `bravo {key, on:true}`; a new
-// tap moves it), None at the foot (`frame_none`). A majority of the other players frames it on the spot: the full-width line
-// on every phone, "Your caption is framed." on the writer's. The engine ends the step when everyone has tapped or passed,
-// or at 20 s.
-function Frame(g) {
-  const m = me();
-  const fr = g.frame || { done: [], myVote: null };
-  const sitting = !!(m && m.sittingOut);
-  const fakes = (g.captions || []).filter((c) => !c.real && c.text);
-  const mineVote = fr.myVote || null;
-  const framedNow = fakes.filter((c) => c.framed);
-  const myFramed = framedNow.find((c) => c.mine || c.authorId === S.you);
-  const done = sitting || (fr.done || []).includes(S.you);
-  const vote = (c) => once('frame:' + c.key, () => {
-    for (const x of fakes) { if (x.bravoMine) { x.bravoMine = false; x.bravos = Math.max(0, (x.bravos || 0) - 1); } }
-    c.bravoMine = true; c.bravos = (c.bravos || 0) + 1;
-    g.frame = Object.assign({}, fr, { myVote: c.key, done: [...new Set([...(fr.done || []), S.you])] });
-    send({ type: 'bravo', key: c.key, on: true });
-    refresh();
-  });
-  const none = () => once('frame:none', () => {
-    for (const x of fakes) { if (x.bravoMine) { x.bravoMine = false; x.bravos = Math.max(0, (x.bravos || 0) - 1); } }
-    g.frame = Object.assign({}, fr, { myVote: null, done: [...new Set([...(fr.done || []), S.you])] });
-    send({ type: 'frame_none' });
-    refresh();
-  });
-  const head = h('div', { class: 'frame-head' },
-    h('p', { class: 'headline' }, 'Frame one?'),
-    framedNow.length
-      ? h('p', { class: 'framed-now' + (myFramed ? ' ink' : '') }, myFramed ? 'Your caption is framed.' : 'Framed. It hangs in the Gallery.')
-      : h('p', { class: 'sub' }, sitting ? 'You deal in from the next round.' : 'If a fake beat the real caption, frame it. A majority hangs it in the Gallery.'));
-  const list = h('ul', { class: 'frame-list' + (fakes.length >= 6 ? ' many' : ''), 'aria-label': 'This round’s fakes' }, fakes.map((c) => {
-    const own = c.mine || c.authorId === S.you;
-    const picked = !own && mineVote === c.key;
-    const tappable = !own && !sitting;
-    const votes = c.bravos > 0 ? c.bravos : 0;
-    return h('li', { class: (own ? 'own ' : '') + (picked ? 'picked ' : '') + (c.framed ? 'framed' : '') },
-      h(tappable ? 'button' : 'div', { class: 'frame-tap', 'aria-pressed': tappable ? String(picked) : null, 'aria-label': tappable ? `Frame ${c.letter ? 'caption ' + c.letter : 'this one'}` : null, onclick: tappable ? () => vote(c) : null },
-        h('span', { class: 'cap-text' }, c.text),
-        h('span', { class: 'by sc' },
-          h('span', { class: 'by-text' }, own ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`,
-            c.beatReal ? h('span', { class: 'beat-line' }, ' ·\u00a0Beat the real one.') : null,
-            c.framed ? h('span', { class: 'framed-line' }, ' ·\u00a0Framed.') : null),
-          h('span', { class: 'pick num' }, picked ? 'Your frame' : '', votes ? h('span', { class: 'n' }, picked ? ` · ${votes}` : String(votes)) : null))));
-  }));
-  list.appendChild(h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
-  const others = g.players.filter((p) => !(fr.done || []).includes(p.id) && p.connected && !p.gone && !p.sittingOut && p.id !== S.you).map(shownName);
-  const foot = sitting ? waitLine(waitingFor(others))
-    : done ? h('div', { class: 'frame-foot' }, waitLine(others.length ? waitingFor(others) : 'Waiting.'), mineVote ? Secondary('None', none) : null)
-    : h('div', { class: 'frame-foot' }, Secondary('None', none));
-  return [head, list, foot];
-}
-
 // ---- Read ----
 function Read(g) {
   if (!isDealer()) return [CaptionList(g), waitLine(`${dealerName()} reads them aloud.`)];   // C12: look up from the phone
   // B11: the dealer's job in one line, in the hint style; B18: the list is set at reading size (`.read-dealer`, style.css)
   return [CaptionList(g), h('p', { class: 'note dealer-hint' }, 'Read them aloud. Then open the betting.'),
-    StepBtn(g, 'Open the betting', () => once('next:read', () => send({ type: 'next', from: 'read' })))];
+    DealerNext(g, 'Open the betting', 'read')];
 }
 
 // ---- Bets ----
@@ -1183,25 +1035,12 @@ export function betLine(g, b = betInfo(g)) {
     return b.placed ? 'Passed.' : 'No chips in hand.';
   }
   const s = b.staged;
-  if (s.length === 0) return b.late ? (b.max === 1 ? 'Last chip. It pays one. Place it, or pass.' : 'Last chips. One each. Place them, or pass.') : 'Which one is real? Place one or two chips.';
+  if (s.length === 0) return b.late ? (b.max === 1 ? 'Last chip. 1 point if it’s on the real one.' : 'Last chips. 1 point each on the real one.') : 'Which one is real? Place 1 or 2 chips.';
   if (s.length >= 2) {
     if (s[0] === s[1]) return g.captions.find((c) => c.key === s[0] && c.faceDown) ? 'Blind Double Down. Tap Place.' : 'Double Down. Tap Place.';
     return 'Both chips placed. Tap Place.';
   }
-  return b.max === 1 ? 'Last chip placed. Tap Place.' : 'One chip placed. Add another, or tap Place.';
-}
-// C7: the chip the dealer has staged, as every other phone sees it (`eye` in the view during the steal; cleared by the steal)
-function eyeChipId(g) {
-  if (g.phase !== 'steal') return null;
-  const e = g.eye != null ? g.eye : g.stealEye;
-  if (!e) return null;
-  return typeof e === 'string' ? e : e.chipId || null;
-}
-function eyeLine(g) {
-  const id = eyeChipId(g);
-  const ch = id ? g.captions.flatMap((c) => c.chips || []).find((x) => x.id === id) : null;
-  if (!ch) return `${dealerName()} is choosing a chip.`;
-  return ch.ownerId === S.you ? `${dealerName()} is eyeing your chip.` : `${dealerName()} is eyeing ${poss(nameOf(ch.ownerId))} chip.`;
+  return b.max === 1 ? 'Last chip placed. Tap Place.' : 'One chip placed. Add one, or tap Place.';
 }
 // The instruction row of the two-row strip, by phase
 function instructLine(g, b) {
@@ -1210,19 +1049,20 @@ function instructLine(g, b) {
   if (g.phase === 'steal') {
     if (isDealer()) return STEAL_HEADLINE;
     if (g.dealerAway && S.stripText !== quietLine()) return quietLine();   // R12, never twice (C7 of R2)
-    return eyeLine(g);
+    return `The dealer, ${dealerName()}, takes one chip.`;
   }
-  if (g.phase === 'flip' && !g.flipped) return isDealer() ? '' : (g.dealerAway && S.stripText !== quietLine() ? quietLine() : `${dealerName()} is flipping the Closed Caption.`);
-  return '';   // the flip's turn-over says nothing (B1); the row keeps its height so the drawing holds
+  if (g.phase === 'closed') return 'Betting is closed. Which one is real?';
+  if (g.phase === 'flip') return isDealer() ? '' : (g.dealerAway && S.stripText !== quietLine() ? quietLine() : `${dealerName()} is flipping the Closed Caption.`);
+  return '';
 }
 // Every instruction the two-row strip can show this round, for the height reserved once per round (fitPlay: no shift)
 function stripLines(g) {
   const longest = g.players.map(shownName).sort((a, b) => b.length - a.length)[0] || 'Someone';
   return ['Placed.', 'Passed.', 'No chips in hand.', 'You deal in from the next round.',
-    'Which one is real? Place one or two chips.', 'One chip placed. Add another, or tap Place.',
-    'Last chip. It pays one. Place it, or pass.', 'Last chips. One each. Place them, or pass.', 'Last chip placed. Tap Place.',
+    'Which one is real? Place 1 or 2 chips.', 'One chip placed. Add one, or tap Place.',
+    'Last chip. 1 point if it’s on the real one.', 'Last chips. 1 point each on the real one.', 'Last chip placed. Tap Place.',
     'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Both chips placed. Tap Place.',
-    'The chips are down.', STEAL_HEADLINE, `${longest} is eyeing ${poss(longest)} chip.`, `${longest} is flipping the Closed Caption.`];
+    'The chips are down.', STEAL_HEADLINE, `The dealer, ${longest}, takes one chip.`, 'Betting is closed. Which one is real?', `${longest} is flipping the Closed Caption.`];
 }
 function BetUI(g) {
   const b = betInfo(g);
@@ -1289,7 +1129,7 @@ function stealStaged(g) {
 // C4 / C9: under the list, two reserved rows — a muted note and the button's 48 px slot. Nothing staged: the note is empty
 // and the slot carries "Any chip but your own. On the real caption it pays you."; staged: the note says the stakes
 // ("Real: the points are yours. Fake: nothing.") and the slot holds the one button, "Take Sam’s chip". No question, no
-// disabled button. C7: staging tells the table (`steal_eye`), so every other phone sees the ring and the line.
+// disabled button.
 const STEAL_NOTE = 'Any chip but your own. On the real caption it pays you.';
 const STEAL_STAKES = 'Real: the points are yours. Fake: nothing.';
 function Steal(g) {
@@ -1298,262 +1138,148 @@ function Steal(g) {
     const chip = st.chipId ? g.captions.flatMap((c) => c.chips || []).find((ch) => ch.id === st.chipId) : null;
     if (!chip) st.chipId = null;
     const owner = chip ? poss(nameOf(chip.ownerId)) : null;
-    const stage = (ch) => { st.chipId = st.chipId === ch.id ? null : ch.id; send({ type: 'steal_eye', chipId: st.chipId }); refresh(); };
+    const stage = (ch) => { st.chipId = st.chipId === ch.id ? null : ch.id; refresh(); };
     const take = () => once('steal', () => { if (st.chipId) send({ type: 'steal', chipId: st.chipId }); });
     return [CaptionList(g, { showChips: true, stealable: true, stagedChip: st.chipId, steal: stage }),
       h('p', { class: 'line steal-note' }, chip ? STEAL_STAKES : ''),
       chip ? Primary(`Take ${owner} chip`, take) : h('p', { class: 'line steal-slot' }, STEAL_NOTE)];
   }
-  return [CaptionList(g, { showChips: true, eyeChip: eyeChipId(g) })];   // the line is the strip's instruction row (C7)
+  return [CaptionList(g, { showChips: true })];   // the line is the strip's instruction row
 }
-// B2: one tap after the steal — the held button (after the 2.5 s glide) is the flip itself; the server turns the Closed
-// Caption over on `next { from: "stolen" }`.
-// The steal is a moment (owner, Dec 26: "it should piss someone off"). For the first 4 s of the stolen phase every phone
-// gets a full-width card in place of the list: the victim "Nick took your chip.", the table "Nick took Sam’s chip.", the dealer
-// "You took Sam’s chip." — the caption it sat on, and one dry line. The lines rotate by round (the same line on every phone
-// at the table); the dealer's Flip waits the 4 s. No exclamation marks, the house voice.
-const STEAL_HEADLINE = 'Take a chip. Choose your enemy.';
-const STEAL_MS = 2500;   // the dealer's Flip appears under the card after 2.5 s (the server's own hold); the card itself stays until the flip (C3)
-const STEAL_VICTIM = [
-  'You were using that.', '{dealer} will be hearing about this.', 'It was a good chip.', 'Nobody saw anything.',
-  'Consider it a loan.', 'Dealers. Honestly.', 'It is not coming back.', 'Remember this when you deal.',
-  'The chip knew too much.', 'Let it go. Or don’t.', 'Breathe.', 'There is no appeals process.',
-];
-// C8: lines with memory, from `steals` (every steal this game: { round, dealerId, fromId }); they come before the pool
-const STEAL_MEMORY = {
-  payback: { victim: 'You had this coming.', table: 'Payback. {victim} started this.' },
-  type: { victim: '{dealer} has a type. It is you.', table: '{dealer} has a type.' },
-  again: { victim: 'Again. {dealer} has a favorite.', table: '{dealer}, again. {victim}, again.' },
-  marked: { victim: 'Again. The table has found its mark.', table: '{victim}, again. Different dealer, same idea.' },
-};
-function stealMemory(g, dealerId, victimId) {
-  const hist = (g.steals || []).filter((s) => s && s.round < g.round);
-  if (hist.some((s) => s.dealerId === victimId && s.fromId === dealerId)) return 'payback';
-  const same = hist.filter((s) => s.dealerId === dealerId && s.fromId === victimId).length;
-  if (same >= 2) return 'type';
-  if (same === 1) return 'again';
-  if (hist.some((s) => s.fromId === victimId)) return 'marked';
-  return null;
-}
-const STEAL_TABLE = [
-  '{victim} had plans for that one.', 'A word with {dealer}, later.', 'The table notes it.', '{victim} is taking it well. Outwardly.',
-  'Somebody check on {victim}.', 'The deal passes left. So does the grudge.', '{dealer} chose {victim}. Draw your own conclusions.',
-  '{victim} will remember this.', 'Nobody is surprised.', 'That one had {victim}’s name on it. Had.',
-  '{dealer}, with the confidence of a dealer.', '{victim} is counting to ten.',
-];
-const STEAL_DEALER = 'If that caption is the real one, the points are yours.';
-export function stealLine(pool, g, dealer, victim) {
-  let seed = 0; for (const ch of String(g.code || '')) seed = (seed * 31 + ch.charCodeAt(0)) % 997;
-  const line = pool[(seed + (g.gameNo || 0) * 5 + (g.round || 0)) % pool.length];
-  return line.replace(/\{dealer\}/g, dealer).replace(/\{victim\}/g, victim);
-}
-// The card (C2 b): it leads the screen on every phone, the print stepped back; the headline names the letter (C6), the
-// caption the chip sat on ("yours" when it is the reader's own fake, D10), the victim's stakes (C5 a), one dry line.
+// The steal, told once and plainly on every phone: whose chip, off which caption, and what it changes. No banter (owner, Dec 29:
+// "Forget about the verbiage"). The card holds until the dealer's tap, which is the flip itself (B2).
+const STEAL_HEADLINE = 'You deal, so you take one chip.';
 export function StealCard(g) {
   const st = g.stolen; if (!st) return null;
   const dealer = dealerName(), victim = nameOf(st.fromId);
   const on = g.captions.find((c) => c.key === st.captionKey || (c.chips || []).some((ch) => ch.id === st.chipId));
-  const chip = on ? (on.chips || []).find((ch) => ch.id === st.chipId) : null;
-  const role = st.fromId === S.you ? 'victim' : isDealer() ? 'dealer' : 'table';
-  const off = on ? (on.faceDown ? ' off the Closed Caption' : on.letter ? ` off ${on.letter}` : '') : '';
-  const big = role === 'victim' ? `${dealer} took your chip${off}.` : role === 'dealer' ? `You took ${poss(victim)} chip${off}.` : `${dealer} took ${poss(victim)} chip${off}.`;
-  const mem = stealMemory(g, g.dealerId, st.fromId);
-  const fill = (s) => s.replace(/\{dealer\}/g, dealer).replace(/\{victim\}/g, victim);
-  const dry = role === 'dealer' ? STEAL_DEALER
-    : mem ? fill(STEAL_MEMORY[mem][role]) : stealLine(role === 'victim' ? STEAL_VICTIM : STEAL_TABLE, g, dealer, victim);
-  // C5(a): what the victim stands to lose — the chip's price on the real caption
-  const pts = chip && chip.blind === false ? 'that point is' : chip && on && on.faceDown && chip.blind ? 'those five points are' : 'those two points are';
-  const stakes = role === 'victim' ? `If that one is real, ${pts} ${poss(dealer)} now.` : null;
-  return h('section', { class: 'steal-card ' + role, role: 'status' },
+  const big = st.fromId === S.you ? `${dealer} took your chip.` : isDealer() ? `You took ${poss(victim)} chip.` : `${dealer} took ${poss(victim)} chip.`;
+  const to = isDealer() ? 'you' : dealer;
+  return h('section', { class: 'steal-card', role: 'status' },
     h('p', { class: 'big' }, big),
-    on && on.text ? h('p', { class: 'on' }, on.text, on.mine ? h('span', { class: 'you-tag' }, 'yours') : null) : on && on.faceDown ? h('p', { class: 'on sc' }, 'The Closed Caption') : null,
-    stakes ? h('p', { class: 'stakes' }, stakes) : null,
-    h('p', { class: 'dry' }, dry));
+    on ? h('p', { class: 'sc on-label' }, 'It was on') : null,
+    on ? (on.faceDown ? h('p', { class: 'on closed' }, 'The Closed Caption') : h('p', { class: 'on' }, on.text)) : null,
+    h('p', { class: 'stakes' }, `If that is the real one, its points go to ${to}.`));
 }
-// C3: the card holds on every phone until the dealer flips; the dealer's Flip comes under it after 2.5 s (B2: it is the
-// flip itself). The list with the recolored chip returns at the flip, where the last chips need it.
 function Stolen(g) {
-  const st = g.stolen;
-  const parts = st ? [StealCard(g)] : [CaptionList(g, { showChips: true })];
-  if (isDealer()) {
-    const ready = now() - g.phaseAt >= STEAL_MS;
-    parts.push(Primary('Flip the Closed Caption', () => once('next:stolen', () => send({ type: 'next', from: 'stolen' })), { class: 'btn btn-primary appear' + (ready ? ' shown' : ''), disabled: !ready, 'data-enable-at': ready ? null : g.phaseAt + STEAL_MS }));
-  }
+  const parts = g.stolen ? [StealCard(g)] : [CaptionList(g, { showChips: true })];
+  if (isDealer()) parts.push(DealerNext(g, 'Flip the Closed Caption', 'stolen'));
   return parts;
 }
 
-// ---- Flip ----
+// ---- The flip: the Closed Caption, full screen ----
+// Red, a beat and a half; then it turns green with its text, as big as the phone allows, and it stays until the dealer has
+// seen everyone read it (style.css times the turn from `--t`). Green says "turned over", not "real": the line under it does too.
 function Flip(g) {
-  if (!g.flipped) {
+  if (!g.flipped) {   // nobody had a chip to take: the dealer's own tap turns it
     return [CaptionList(g, { showChips: true }),
-      isDealer() ? StepBtn(g, 'Flip the Closed Caption', () => once('next:flip', () => send({ type: 'next', from: 'flip' }))) : waitLine(`${dealerName()} is flipping the Closed Caption.`)];
+      isDealer() ? DealerNext(g, 'Flip the Closed Caption', 'flip') : waitLine(`${dealerName()} is flipping the Closed Caption.`)];
   }
-  return [CaptionList(g, { showChips: true, flipAt: g.phaseAt })];
+  const c = g.captions.find((x) => x.faceDown);
+  const more = g.players.some((p) => !p.gone && !p.sittingOut && p.chipsLeft > 0);
+  return [h('section', { class: 'take' },
+    h('p', { class: 'take-label' }, 'The Closed Caption'),
+    h('div', { class: 'take-turn' },
+      h('p', { class: 'take-cover', 'aria-hidden': 'true' }, 'Turning over'),
+      h('p', { class: 'take-text' + sizeOf(c && c.text), role: 'status' }, c ? c.text : '')),
+    h('p', { class: 'take-note' }, 'It may be real. It may be a fake.')),
+  isDealer() ? DealerNext(g, more ? 'Start the last bets' : 'Back to the captions', 'flipped')
+    : waitLine(more ? `${dealerName()} starts the last bets.` : `${dealerName()} goes back to the captions.`)];
+}
+// A caption's size on a full screen, by its length
+const sizeOf = (t) => { const n = cpLen(t || ''); return n > 80 ? ' long' : n > 45 ? ' mid' : ''; };
+
+// ---- Betting closed: the whole board, once, before the answer ----
+function Closed(g) {
+  return [CaptionList(g, { showChips: true }),
+    isDealer() ? DealerNext(g, 'Reveal the real caption', 'closed') : waitLine(`${dealerName()} reveals the real caption.`)];
 }
 
-// ---- Reveal ----
-const WHY = { blind: 'blind', blind_fd: 'blind, face-down', 'blind-face-down': 'blind, face-down', late: 'late', writer: 'writer', revenge: 'revenge' };   // C1: no `returned`
-// C11: who found the real caption (by original placer) and whose chip was taken from whom — from the view, else from the chips
-function foundBy(c) {
-  if (Array.isArray(c.foundBy) && (c.foundBy.length || !(c.chips || []).length)) return c.foundBy;
-  const seen = [];
-  for (const ch of c.chips || []) { const p = ch.placedBy || (ch.stolen ? ch.fromId : ch.ownerId); if (p && !seen.includes(p)) seen.push(p); }
-  return seen;
+// ---- The real caption: full screen, alone, under its cartoon ----
+// Two seconds of "The real caption is", then the answer in black and gold. Nothing else in the game looks like this.
+function voterNames(c) { const v = c.votes || []; return v.includes(S.you) ? ['You', ...v.filter((p) => p !== S.you).map(nameOf)] : v.map(nameOf); }
+function Real(g) {
+  const c = g.captions.find((x) => x.real); if (!c) return [Line('')];
+  const who = voterNames(c);
+  const stolen = (c.chips || []).filter((ch) => ch.stolen && ch.fromId);
+  const by = c.alsoBy ? `${c.alsoBy === S.you ? 'You' : nameOf(c.alsoBy)} wrote the same caption, word for word.` : null;
+  return [h('p', { class: 'real-wait', 'aria-hidden': 'true' }, 'The real caption is'),
+    h('section', { class: 'take real-show' },
+      h('p', { class: 'take-text' + sizeOf(c.text), role: 'status' }, c.text),
+      c.faceDown ? h('p', { class: 'cc-tag' }, 'It was the Closed Caption') : null,
+      h('p', { class: 'take-note' }, who.length ? `${listNames(who)} picked it.` : 'Nobody picked it.',
+        stolen.length ? ` ${stolen[0].ownerId === S.you ? 'You' : nameOf(stolen[0].ownerId)} stole ${stolen[0].fromId === S.you ? 'your' : poss(nameOf(stolen[0].fromId))} chip, and its points.` : null),
+      by ? h('p', { class: 'take-note' }, by) : null),
+    isDealer() ? DealerNext(g, 'See who wrote what', 'real') : waitLine(`${dealerName()} shows who wrote what.`)];
 }
-function takenFrom(c) {
-  if (Array.isArray(c.takenFrom) && c.takenFrom.length) return c.takenFrom;
-  return (c.chips || []).filter((ch) => ch.stolen && ch.fromId).map((ch) => ({ chipId: ch.id, fromId: ch.fromId, byId: ch.ownerId }));
+
+// ---- The votes: who wrote what, most votes first ----
+// The real caption sits in the list in its black and gold, so what is above it beat it, and what is above it is framed.
+function Votes(g) {
+  const n = (c) => (c.votes || []).length;
+  const rows = g.captions.map((c, i) => ({ c, i })).sort((a, b) => n(b.c) - n(a.c) || (b.c.real ? 1 : 0) - (a.c.real ? 1 : 0) || a.i - b.i).map((x) => x.c);
+  const framed = rows.filter((c) => c.framed);
+  const authors = framed.map((c) => (c.authorId === S.you ? 'you' : nameOf(c.authorId)));
+  const uniq = authors.filter((a, i) => authors.indexOf(a) === i).sort((a, b) => (b === 'you') - (a === 'you'));
+  const head = !framed.length ? 'No fake beat the real caption.' : framed.length > 1 ? `Fakes by ${listNames(uniq)} beat the real caption.` : `${uniq[0] === 'you' ? 'Your' : poss(uniq[0])} fake beat the real caption.`;
+  const sub = framed.length ? (framed.length === 1 ? 'It got more votes, so it is framed.' : 'They got more votes, so they are framed.') : 'A fake needs more votes than the real one.';
+  const list = h('ul', { class: 'votes-list', 'aria-label': 'Who wrote what' }, rows.map((c) => {
+    const voters = c.votes || [];
+    return h('li', { class: (c.real ? 'real ' : '') + (c.framed ? 'framed' : '') },
+      h('span', { class: 'n num' }, h('b', null, n(c)), h('span', { class: 'sc' }, n(c) === 1 ? 'vote' : 'votes')),
+      h('div', { class: 'body' },
+        c.real || c.framed || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.framed ? h('span', { class: 'tag frame' }, 'Framed') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
+        h('p', { class: 'cap-text' }, c.text),
+        h('p', { class: 'by' }, c.real ? null : h('b', null, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`),
+          voters.length ? h('span', null, 'Picked by') : null,
+          // a dot for every chip they put on it: a vote is a person, the points are by the chip
+          voters.map((pid) => h('span', { class: 'voter' }, (c.chips || []).filter((ch) => ch.placedBy === pid).map(() => Chip(pid)), pid === S.you ? 'You' : nameOf(pid))))));
+  }), h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
+  return [h('div', { class: 'step-head' }, h('p', { class: 'headline' }, head), h('p', { class: 'sub' }, sub)), list,
+    isDealer() ? DealerNext(g, 'See the points', 'votes') : waitLine(`${dealerName()} shows the points.`)];
 }
-const youFirst = (pids) => { const names = pids.filter((p) => p !== S.you).map(nameOf); if (pids.includes(S.you)) names.unshift('you'); return names; };
-// The sentences: "Found by Dana and Lee." · "You found it." · "Nobody found it. Nick takes four." · "Sam’s chip, taken by Nick."
-function foundSentences(c) {
-  const out = [];
-  const f = foundBy(c);
-  // F6: on the dealer's own phone, second person — "Nobody found it. You take four." (beside "+4 you, revenge")
-  if (!f.length) out.push((c.points || []).some((p) => p.why === 'revenge') ? (isDealer() ? 'Nobody found it. You take four.' : `Nobody found it. ${dealerName()} takes four.`) : 'Nobody found it.');
-  else if (f.length === 1 && f[0] === S.you) out.push('You found it.');
-  else out.push(`Found by ${listNames(youFirst(f))}.`);
-  for (const t of takenFrom(c)) out.push(`${t.fromId === S.you ? 'Your' : poss(nameOf(t.fromId))} chip, taken by ${t.byId === S.you ? 'you' : nameOf(t.byId)}.`);
+
+// ---- The points: who got the most this round, and why ----
+function pointsWhy(g, pid) {
+  const out = []; const mine = pid === S.you;
+  for (const c of g.captions) {
+    for (const p of c.points || []) if (p.pid === pid) {
+      if (p.why === 'writer') out.push({ pts: p.pts, text: c.real ? 'wrote the real one too' : `for ${(c.chips || []).length === 1 ? '1 chip' : `${(c.chips || []).length} chips`} on ${mine ? 'your' : 'their'} fake` });
+      if (p.why === 'revenge') out.push({ pts: p.pts, text: 'nobody else picked the real one' });
+    }
+    if (!c.real) continue;
+    let own = 0; const val = (ch) => (ch.blind === false ? 1 : c.faceDown ? 5 : 2);
+    for (const ch of c.chips || []) if (ch.ownerId === pid) { if (ch.stolen) out.push({ pts: val(ch), text: `with ${ch.fromId === S.you ? 'your' : poss(nameOf(ch.fromId))} stolen chip` }); else own += val(ch); }
+    if (own) out.unshift({ pts: own, text: 'picked the real one' });
+  }
   return out;
 }
-// C19: this phone's own chips on a fake, by the chips placed by it (the view's flag says so; the count is in `chips[]`)
-function fellForIt(c) {
-  if (c.real || !c.revealed) return { n: 0, late: false };
-  const mine = (c.chips || []).filter((ch) => (ch.placedBy ? ch.placedBy === S.you : (ch.stolen ? ch.fromId === S.you : ch.ownerId === S.you)));
-  if (!mine.length && c.youFellForIt !== true) return { n: 0, late: false };
-  return { n: Math.max(1, mine.length), late: mine.length > 0 && mine.every((ch) => ch.blind === false) };
-}
-function shownCaption(g) {
-  let c = g.captions[g.step];
-  if (!c || !c.revealed) { const rev = g.captions.filter((x) => x.revealed); c = rev[rev.length - 1] || c; }
-  return c;
-}
-function chipLabel(ch) {
-  const owner = ch.ownerId === S.you ? 'yours' : poss(nameOf(ch.ownerId));
-  if (ch.stolen && ch.fromId) return `${ch.fromId === S.you ? 'yours' : poss(nameOf(ch.fromId))}, now ${owner}`;
-  return ch.ownerId === S.you ? 'you' : nameOf(ch.ownerId);
-}
-export function RevealBlock(g, c, opts = {}) {
-  const shown = g.captions.filter((x) => x.revealed).length;
-  const total = g.captions.length;
-  const also = c.alsoBy || (c.real && c.authorId && c.authorId !== 'real' ? c.authorId : null);
-  // C17(a) / C18: the kicker names the letter on every step ("C · 4 of 5"; the face-down one "The Closed Caption · 2 of 5");
-  // the real caption's step carries THE REAL CAPTION there, in ink, with no counter (it is always last).
-  const kicker = c.real ? 'The real caption' : `${c.faceDown ? 'The Closed Caption' : c.letter || ''} · ${shown} of ${total}`;
-  // The who line keeps only what is new: a fake's writer (C19: "You fell for it." on the phone whose chip sits on it); on the
-  // real caption's step "The Closed Caption." (B1) and "Sam wrote it too." (R3)
-  let who;
-  if (c.real) {
-    const bits = [];
-    if (c.wasFaceDown) bits.push('The Closed Caption.');
-    if (also) bits.push(`${also === S.you ? 'You' : nameOf(also)} wrote it too.`);
-    who = h('p', { class: 'who real' }, bits.join(' '));
-  } else {
-    const fell = fellForIt(c);
-    const second = fell.n >= 2 ? ' You fell for it twice.' : fell.n === 1 ? (fell.late ? ' You fell for it late.' : ' You fell for it.') : '';
-    who = h('p', { class: 'who' + (fell.n ? ' ink' : '') }, (c.authorId === S.you ? 'You wrote it.' : `${nameOf(c.authorId)} wrote it.`) + second);
-  }
-  // REVIEW5_DESIGN M1: every slot is rendered on every step (empty when unused, each with its min-height in CSS), the framed
-  // line in a slot of its own, so the block's height does not depend on the step and the print above it never moves.
-  const block = h('section', { class: 'reveal' + (c.real ? ' real' : '') },   // the real caption's step is set heavier (owner, Dec 26)
-    h('p', { class: 'progress sc' + (c.real ? ' ink' : '') }, kicker),
-    h('p', { class: 'big' }, c.text),
-    who);
-  if (c.real) {
-    // C11: who found it, and whose chip was taken from whom, in ink, in place of the chips
-    block.appendChild(h('div', { class: 'chips-line found' }, foundSentences(c).join(' ')));
-  } else if (c.chips && c.chips.length) {
-    block.appendChild(h('div', { class: 'chips-line' }, c.chips.map((ch) => h('span', { class: 'chipset' }, Chip(ch.ownerId, ch.blind ? '' : 'late'), h('span', { class: 'who' }, chipLabel(ch))))));
-  } else block.appendChild(h('div', { class: 'chips-line' }, c.framed ? null : h('span', { class: 'muted' }, 'Nobody fell for it.')));   // B35(f): a framed fake keeps its framed line alone
-  // Points by reason; a stolen chip's points on the real caption read "+2 Nick, Sam’s chip" (C11)
-  const taken = c.real ? takenFrom(c).slice() : [];
-  const whyOf = (p) => {
-    if (c.real && ['blind', 'blind_fd', 'late'].includes(p.why)) {
-      const i = taken.findIndex((t) => t.byId === p.pid);
-      if (i >= 0) { const t = taken.splice(i, 1)[0]; return `${t.fromId === S.you ? 'your' : poss(nameOf(t.fromId))} chip`; }
-    }
-    return WHY[p.why] || '';
-  };
-  block.appendChild(h('div', { class: 'pts num' }, (c.points || []).map((p) => { const w = whyOf(p);
-    return h('span', null, h('b', null, (p.pts > 0 ? '+' : '') + p.pts), ' ', p.pid === S.you ? 'you' : nameOf(p.pid), w ? `, ${w}` : ''); })));
-  // Two honors (owner, Dec 27): BEAT THE REAL ONE (ink, automatic: more of the table than the real caption) above the framed
-  // line (accent, the Bravo majority); both in the one reserved slot, each its own line
-  block.appendChild(h('div', { class: 'framed' },
-    c.beatReal ? h('span', { class: 'beat-line' }, 'Beat the real one.') : null,
-    c.framed ? h('span', { class: 'framed-line' }, 'Framed. It hangs in the Gallery.') : null));
-  // C20: the wait line sits above the Bravo! button on the other phones; the dealer's Next follows the block
-  if (opts.wait) block.appendChild(h('div', { class: 'wait' }, opts.wait));
-  // (the Bravo! foot left the reveal, owner Dec 27: one Frame moment after the real caption instead)
-  return block;
-}
-// M1: the one thing the slots cannot reserve is wrapping (a three-line caption, a chips line or a points line that wraps on a
-// narrow phone). Once per reveal sequence the block is measured for every caption of the round (text and chips are known
-// from the bets; the points of an unrevealed caption are stood in for by one entry per chip plus the writer's, which is what
-// the engine awards at most) and the tallest becomes the block's min-height for the whole sequence.
-function revealHeight(screen, g) {
-  const key = `${g.code}:${g.round}:reveal:${window.innerWidth}x${window.innerHeight}`;
-  if (S.revealH && S.revealH.key === key) return S.revealH.h;
-  const act = screen.querySelector('.action');
-  const probe = h('div', { style: `position:absolute;left:0;top:0;width:${act ? act.clientWidth : screen.clientWidth}px;visibility:hidden;pointer-events:none` });
-  screen.appendChild(probe);
-  let max = 0;
-  for (const c of g.captions) {
-    const chips = c.chips || [];
-    const points = c.revealed ? c.points : [...chips.map((ch) => ({ pid: ch.ownerId, pts: 2, why: ch.blind ? 'blind' : 'late' })), { pid: c.authorId || S.you, pts: 1, why: 'writer' }];
-    const stand = Object.assign({}, c, { revealed: true, text: c.text || '', authorId: c.authorId || S.you, real: !!c.real, points, framed: true, beatReal: !c.real });   // both honors stood in, so the slot's two lines are reserved
-    const b = RevealBlock(g, stand, isDealer() ? {} : { wait: waitLine(`${dealerName()} is revealing.`) }); probe.appendChild(b);
-    max = Math.max(max, b.getBoundingClientRect().height); b.remove();
-  }
-  probe.remove();
-  S.revealH = { key, h: Math.ceil(max) };
-  return S.revealH.h;
-}
-function Reveal(g) {
-  const c = shownCaption(g);
-  if (!c) return [Line('')];
-  const last = g.captions.filter((x) => x.revealed).length >= g.captions.length;
-  if (isDealer()) return [RevealBlock(g, c), StepBtn(g, 'Next', () => once('next:reveal', () => send({ type: 'next', from: `reveal:${g.step}` })))];   // the last Next opens the Frame moment (Dec 27), so no "Scores" label
-  return [RevealBlock(g, c, { wait: waitLine(`${dealerName()} is revealing.`) })];
-}
-
-// ---- Scores ----
 function Scores(g) {
-  const rows = seated(g).slice().sort((a, b) => b.score - a.score || b.fooled - a.fooled);
-  // C3: six or more seated → compact standings; under 700 px the Round column goes and the round points follow the name
-  const compact = rows.length >= 6;
-  const inline = compact && window.innerHeight <= 700;
-  const rp = (p) => ((g.roundScores[p.id] || 0) > 0 ? '+' + g.roundScores[p.id] : '0');
-  const table = h('table', { class: 'table num' + (compact ? ' compact' : '') },
-    h('thead', null, h('tr', null, h('th', null, ''), inline ? null : h('th', { class: 'r' }, 'Round'), h('th', { class: 'r' }, 'Total'))),
-    h('tbody', null, rows.map((p) => h('tr', { class: p.id === S.you ? 'you' : '' },
-      h('td', null, h('span', { class: 'name' }, Chip(p.id), shownName(p), inline ? h('span', { class: 'rp num' }, rp(p)) : null)),
-      inline ? null : h('td', { class: 'r muted' }, rp(p)),
-      h('td', { class: 'r' }, p.score)))));
-  // B9(a) / C32: the fakes by people fooled, most first (ties: framed first, then Bravo count, then list order); the count on
-  // the by-line. An old server sends no `fooled`: then the by-line counts chips and says so (D13).
-  const people = (g.captions || []).some((c) => typeof c.fooled === 'number');
-  const fooledOf = (c) => (typeof c.fooled === 'number' ? c.fooled : (c.chips || []).length);
-  const fooledText = (n) => (people ? ` · fooled ${n}` : ` · ${n} ${n === 1 ? 'chip' : 'chips'}`);
-  const fakes = (g.captions || []).filter((c) => !c.real && c.text)
-    .map((c, i) => ({ c, i })).sort((a, b) => fooledOf(b.c) - fooledOf(a.c) || (b.c.framed ? 1 : 0) - (a.c.framed ? 1 : 0) || (b.c.bravos || 0) - (a.c.bravos || 0) || a.i - b.i).map((x) => x.c);
-  const list = fakes.length ? h('div', { class: 'round-list' + (fakes.length >= 6 ? ' many' : '') },
-    h('p', { class: 'h sc' }, 'This round'),
-    // B20: one column — the caption spans the full measure and the Bravo! control (or your own row's muted count, L1) sits
-    // on the by-line, right-aligned on its baseline
-    h('ul', null, fakes.map((c) => { const own = c.mine || c.authorId === S.you; const n = fooledOf(c); return h('li', null,
-      h('span', { class: 'cap' },
-        h('span', { class: 'cap-text' }, c.text),
-        h('span', { class: 'by sc' }, h('span', { class: 'by-text' }, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`, n > 0 ? fooledText(n) : '',
-          // the stolen chip that paid this writer, named in ink (owner, Dec 26: the steal is a moment)
-          ...(c.chips || []).filter((ch) => ch.stolen && ch.fromId).slice(0, 1).map((ch) => h('span', { class: 'stolen-from' }, ` · stolen from ${ch.fromId === S.you ? 'you' : nameOf(ch.fromId)}`)),
-          c.beatReal ? h('span', { class: 'beat-line' }, ' ·\u00a0Beat the real one.') : null,   // two honors: automatic, in ink
-          c.framed ? h('span', { class: 'framed-line' }, ' ·\u00a0Framed.') : null)))); }),   // no frame control here (owner, Dec 27): the Frame moment came before
-    h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }))) : null;
-  const last = lastRound(g);
-  const nd = nextDealerId(g);
-  return [table, list,
-    !last && nd ? h('p', { class: 'deals-next' + (nd === S.you ? ' ink' : '') }, nd === S.you ? 'You deal next.' : `${nameOf(nd)} deals next.`) : null,   // C28(a)
-    isDealer() ? StepBtn(g, last ? 'See the results' : 'Next round', () => once('next:scores', () => send({ type: 'next', from: 'scores' }))) : waitLine(`Waiting for ${dealerName()}.`)].filter(Boolean);
+  const rp = (p) => g.roundScores[p.id] || 0;
+  const rows = seated(g).slice().sort((a, b) => rp(b) - rp(a) || b.score - a.score);
+  const best = rows.length ? rp(rows[0]) : 0;
+  const top = best > 0 ? rows.filter((p) => rp(p) === best) : [];
+  const names = (ps) => { const n = ps.map((p) => (p.id === S.you ? 'You' : shownName(p))).sort((a, b) => (b === 'You') - (a === 'You')); return listNames(n); };
+  const hero = h('div', { class: 'hero' + (top.length > 2 ? ' many' : '') },
+    h('p', { class: 'hero-label' }, best > 0 ? 'Most points this round' : 'This round'),
+    best > 0 ? h('p', { class: 'hero-name' }, names(top)) : h('p', { class: 'hero-name' }, 'Nobody scored'),
+    best > 0 ? h('p', { class: 'hero-pts num' }, `+${best}`, top.length > 1 ? h('span', { class: 'each' }, ' each') : null) : null);
+  const list = h('ul', { class: 'points-list', 'aria-label': 'Points' },
+    h('li', { class: 'th sc', 'aria-hidden': 'true' }, h('span', null, ''), h('span', { class: 'r' }, 'Round'), h('span', { class: 'r' }, 'Total')),
+    rows.map((p) => {
+      const why = pointsWhy(g, p.id);
+      return h('li', { class: (p.id === S.you ? 'you ' : '') + (best > 0 && rp(p) === best ? 'top' : '') },
+        h('div', { class: 'who' }, h('p', { class: 'name' }, Chip(p.id), p.id === S.you ? 'You' : shownName(p)),
+          why.length ? h('p', { class: 'why' }, why.map((w) => `+${w.pts} ${w.text}`).join(', ')) : null),
+        h('span', { class: 'r num round' }, rp(p) > 0 ? `+${rp(p)}` : '0'),
+        h('span', { class: 'r num' }, p.score));
+    }), h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
+  const last = lastRound(g); const nd = nextDealerId(g);
+  const high = Math.max(...rows.map((p) => p.score)); const lead = rows.filter((p) => p.score === high);
+  const leads = high > 0 ? `${names(lead)} ${lead.length > 1 || lead[0].id === S.you ? 'lead' : 'leads'} the game with ${high}.` : '';
+  const deals = !last && nd ? ` ${nd === S.you ? 'You deal' : `${nameOf(nd)} deals`} next.` : '';
+  return [hero, list, h('p', { class: 'next-up' }, (leads + deals).trim()),
+    isDealer() ? DealerNext(g, last ? 'See the results' : 'Next round', 'scores') : waitLine(`Waiting for ${dealerName()}.`)];
 }
 function Unknown() { return [Line('One moment.')]; }
 
@@ -1663,7 +1389,7 @@ function Ending(oldPrint) {
       const you = pid === S.you;   // D10: the reader's own row is marked, as on the scores
       const fooledN = st ? (typeof st.fooledPeople === 'number' ? st.fooledPeople : st.fooled) : 0;   // C32: people, not chips
       // F5: the per-player count is people summed over rounds, so it reads as events — "fooled 9 times", never "9 fooled" at a four-seat table
-      const beat = st && st.beatReal > 0 ? ` · beat the real one ${timesWord(st.beatReal)}` : '';   // two honors: omitted at 0
+      const beat = st && st.framed > 0 ? ` · framed ${timesWord(st.framed)}` : '';
       const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${fooledTimes(fooledN)}${beat}` : '';
       return h('li', { class: you ? 'you' : '' },
         h('div', { class: 'row' },
@@ -1683,8 +1409,10 @@ function Ending(oldPrint) {
         : g.players.filter((p) => !p.gone && !p.sittingOut && p.connected !== false && p.voted === false).map((p) => p.id);
       const meLeft = pendingIds.includes(S.you);
       const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
-      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' }, 'Pick one. Not your own.'));
-      body.appendChild(h('ul', { class: 'vote-list' + (framed.length >= 3 ? ' three' : '') }, framed.map((f) => {
+      // Every frame hangs; the vote is between the ones on the ballot (at most six, the server's pick)
+      const ballot = framed.filter((f) => f.ballot !== false);
+      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' }, `${ballot.length < framed.length ? `${framed.length} fakes beat the real caption tonight. Here are the ${ballot.length} that won by the most. ` : 'These fakes beat the real caption tonight. '}Vote for the best, not your own.`));
+      body.appendChild(h('ul', { class: 'vote-list' + (ballot.length >= 3 ? ' three' : '') }, ballot.map((f) => {
         const own = f.authorId === S.you;
         const src = imageUrl(f.image || `card_${f.cartoonId}.jpg`);
         return h('li', null, h('button', { class: own ? 'own' : null, 'aria-pressed': String(!!f.myVote), disabled: own, 'aria-label': own ? 'Your caption' : `Vote for ${poss(f.author || 'Someone')} caption`,

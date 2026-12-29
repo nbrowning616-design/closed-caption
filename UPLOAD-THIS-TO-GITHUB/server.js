@@ -75,7 +75,7 @@ app.get('/stats', (req, res, next) => {
   if (!want || !crypto.timingSafeEqual(a, b)) return next();
   res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex').json(Stats.report());
 });
-// Deck upgrades (owner, Dec 27): the framed-and-beat-the-real-one candidates, oldest first: /upgrades?k=<STATS_KEY>; without the key it does not exist
+// Deck upgrades (owner, Dec 27): the fakes that beat the real caption, oldest first: /upgrades?k=<STATS_KEY>; without the key it does not exist
 app.get('/upgrades', (req, res, next) => {
   const want = process.env.STATS_KEY || '', k = typeof req.query.k === 'string' ? req.query.k : '';
   const a = crypto.createHash('sha256').update(want).digest(), b = crypto.createHash('sha256').update(k).digest();
@@ -223,7 +223,7 @@ function unseal(blob) {
 function sealTag(room) {
   const g = room.game;
   return [g.phase, g.step, g.round, g.gameNo, g.players.length, g.players.map(p => p.id + (p.gone ? 'g' : '') + (p.connected ? '' : 'd')).join(','),
-    Object.keys(g.subs).length, g.chips.length, g.captions.map(c => c.bravos.length + (c.framed ? 'f' : '')).join(''), g.flipped, g.stolen ? g.stolen.chipId : '',
+    Object.keys(g.subs).length, g.chips.length, g.captions.map(c => (c.framed ? 'f' : '-')).join(''), g.flipped, g.stolen ? g.stolen.chipId : '',
     g.hostId, g.dealerId, JSON.stringify(g.settings), Object.keys(g.finaleVotes).length, Object.keys(room.keys).join(','), g.lastActivity].join('|');
 }
 
@@ -304,10 +304,7 @@ function syncFramed(room) {
     const f = list[room.framedSynced];
     Store.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table || [], at: f.at, sig: signFrame(f) });   // B29: the table travels
     log('room', room.code, 'framed', f.cartoonId);
-    if (f.beatReal) {   // two honors: framed AND beat the real one → a deck-upgrade candidate for the owner (never shown in the game)
-      Store.addUpgrade({ cartoonId: f.cartoonId, caption: f.caption, author: f.author, at: f.at, table: f.table || [], fooled: f.fooled || 0 });
-      log('room', room.code, 'upgrade', f.cartoonId);
-    }
+    if (f.margin > 0) Store.addUpgrade({ cartoonId: f.cartoonId, caption: f.caption, author: f.author, at: f.at, table: f.table || [], fooled: f.fooled || 0 });   // it beat the real one: a deck-upgrade candidate for the owner (never shown in the game)
   }
   if (room.framedSynced > list.length) room.framedSynced = list.length;   // a new game: the list started over
   const ws = (room.game.ending && room.game.ending.nightWinners) || [];
@@ -446,6 +443,7 @@ function restore(ws, msg) {
     room.restoredAt = now(); room.sealedAt = plain.sealedAt;
     room.framedSynced = 0;   // Store.add dedupes, so re-adding tonight's frames after a restart is safe and keeps the store whole
     for (const p of room.game.players) if (p.connected) { p.connected = false; p.disconnectedAt = now(); }   // nobody is back yet
+    if (!E.PHASES.includes(room.game.phase)) room.game.phase = 'scores';   // a copy from before Dec 29, caught in a step that no longer exists
     freshClocks(room.game);
     // Phones already seated in the copy this one replaces come along, and are connected again in the engine's eyes
     if (cur) for (const [pid, s] of cur.sockets) { room.sockets.set(pid, s); E.apply(room.game, { type: 'connect', pid }, now()); }
@@ -462,7 +460,7 @@ function freshClocks(g) {
   if (g.phase === 'write' && g.timerEnd) g.timerEnd = t + (g.settings.timer || 0) * 1000;
   if (g.phase === 'bets' && g.clockEnd) g.clockEnd = t + E.betsMsFor((g.captions || []).length);   // B7
   if (g.phase === 'late' && g.clockEnd) g.clockEnd = t + E.LATE_MS;
-  if (g.phase === 'drop' || (g.phase === 'flip' && g.flipped) || (g.phase === 'ending' && g.step === 2)) g.phaseAt = t;
+  if (g.phase === 'drop' || (g.phase === 'flip' && g.flipped) || g.phase === 'real' || (g.phase === 'ending' && g.step === 2)) g.phaseAt = t;
 }
 
 /* ── the socket ── */
@@ -546,11 +544,8 @@ function onMessage(ws, raw) {
     case 'bet': return act(room, ws, { type: 'bet', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [] }, key);
     case 'more_time': return act(room, ws, { type: 'more_time', pid }, key);
     case 'steal': return act(room, ws, { type: 'steal', pid, chipId: String(msg.chipId || '') }, key);
-    case 'steal_eye': return act(room, ws, { type: 'steal_eye', pid, chipId: msg.chipId === null || msg.chipId === undefined || msg.chipId === '' ? null : String(msg.chipId) }, key);   // C7
     case 'next': return act(room, ws, { type: 'next', pid, from: String(msg.from || '') }, key);
     case 'pass': return act(room, ws, { type: 'pass', pid }, key);
-    case 'frame_none': return act(room, ws, { type: 'frame_none', pid }, key);   // the Frame moment: None
-    case 'bravo': return act(room, ws, { type: 'bravo', pid, key: String(msg.key || ''), ...(typeof msg.on === 'boolean' ? { on: msg.on } : {}) }, key);
     case 'finale_vote': return act(room, ws, { type: 'finale_vote', pid, cartoonId: Number(msg.cartoonId), caption: String(msg.caption || '') }, key);
     case 'move_on': return act(room, ws, { type: 'move_on', pid }, key);
     case 'remove': return act(room, ws, { type: 'remove', by: pid, pid: String(msg.pid || '') }, key);

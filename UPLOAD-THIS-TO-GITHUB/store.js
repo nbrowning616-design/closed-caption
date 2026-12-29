@@ -148,7 +148,7 @@ function createDeck(FILE = null, quiet = true) {
 
 const server = createDeck(FILE, false);
 
-// Deck upgrades (owner, Dec 27): a fake that was BOTH framed and beat the real one is a candidate for the deck. The server
+// Deck upgrades (owner, Dec 27): a fake that beat the real caption is a candidate for the deck. The server
 // appends it here for the owner to review in batches (/upgrades?k=STATS_KEY); never shown in the game.
 //   DATA_DIR set:  DATA_DIR/upgrades.json (loaded at start, saved after each add)
 //   otherwise:     memory only

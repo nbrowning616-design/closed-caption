@@ -1,6 +1,7 @@
 // Table-mates for a solo test: `node qa/bot.mjs <wss://host> <CODE> <Name> [Name2 ...]`
-// Each bot joins the room, writes a fake, bets, steals when dealing, taps through its own reveals at a human pace,
-// applauds now and then, votes, and plays again when the host does. Ctrl-C to leave.
+// Each bot joins the room, writes a fake, bets, steals when dealing, taps the table through the reveal at a human pace
+// (never before the server lets the dealer move on: `nextAt`), votes for the Caption of the Night, and plays again when the
+// host does. Ctrl-C to leave.
 import WebSocket from 'ws';
 let [,, base, code, ...names] = process.argv;
 if (!base || !code || !names.length) { console.log('usage: node qa/bot.mjs wss://host CODE Name [Name...]'); process.exit(1); }
@@ -19,8 +20,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function bot(name, create = false) {
   const url = base.replace(/\/$/, '') + '/ws';
-  let ws, me = null, cid = 0, last = '', busy = false, seat = null;
-  const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ ...m, cid: `${name}_${++cid}` })); };
+  let ws, me = null, cid = 0, last = '', busy = false, seat = null, skew = 0, latest = null, acted = null, sent = false;
+  const send = (m) => { sent = true; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ ...m, cid: `${name}_${++cid}` })); };
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), name, ...a);
   const connect = () => {
     ws = new WebSocket(url);
@@ -31,26 +32,35 @@ function bot(name, create = false) {
   };
   const onMsg = async (m) => {
     if (m.type === 'seat') { seat = m.seat || { pid: m.pid, key: m.key }; return; }
-    if (m.type === 'error') { log('refused:', m.message); return; }
+    if (m.type === 'error') { log('refused:', m.message); acted = null; setTimeout(() => { if (!pending) pending = latest; run(); }, 500); return; }   // look again, and try again if it is still ours to do
     if (m.type === 'caption_check') { send({ type: 'caption', text: m.text || lastCaption, keep: true }); return; }
     if (m.type !== 'state') return;
-    me = m.you; const g = m.game; if (create && code === 'NEW') { code = g.code; }
-    const key = `${g.phase}:${g.step}:${g.round}:${g.gameNo || 0}`;
+    me = m.you; const g = m.game; if (m.now) skew = m.now - Date.now(); if (create && code === 'NEW') { code = g.code; }
+    const key = `${g.phase}:${g.step}:${g.flipped ? 'f' : ''}:${g.round}:${g.gameNo || 0}:${!!(g.ending && g.ending.voteOpen)}`;
     const my = g.players.find((p) => p.id === me) || {};
     const dealer = g.dealerId === me, host = g.hostId === me;
-    if (key !== last) { last = key; log(g.phase, g.step ?? '', dealer ? '(dealing)' : ''); }
-    pending = { g, my, dealer, host };
+    if (key !== last) { last = key; log(`round ${g.round}`, g.phase === 'flip' && g.flipped ? 'flipped' : g.phase === 'ending' ? `ending:${g.step}` : g.phase, dealer ? '(dealing)' : ''); }
+    pending = latest = { g, my, dealer, host, key };
+    await run();
+  };
+  const run = async () => {
     if (busy) return;
     busy = true;
-    try { while (pending) { const p = pending; pending = null; await act(p.g, p.my, p.dealer, p.host); } } finally { busy = false; }
+    // One action a step: the states that arrived while this bot was thinking still ask for what it has just done
+    try { while (pending) { const p = pending; pending = null; if (p.key === acted) continue; sent = false; await act(p.g, p.my, p.dealer, p.host); if (sent) acted = p.key; } } finally { busy = false; }
   };
   let pending = null;
   let lastCaption = '';
+  // The dealer's tap: a human pause, and never inside the step's hold
+  const tapNext = async (g, from, ms) => {
+    const hold = g.nextAt ? g.nextAt - (Date.now() + skew) + 200 : 0;
+    await delay(Math.max(ms, hold)); send({ type: 'next', from });
+  };
   const act = async (g, my, dealer, host) => {
     const ph = g.phase;
     if (ph === 'lobby' && host && create && g.players.length >= 3 && g.round <= 1) { await delay(1500); send({ type: 'settings', length: 'once' }); send({ type: 'settings', timer: 60 }); await delay(500); send({ type: 'start' }); return; }
     if (ph === 'write' && !my.wrote) { await delay(4000 + rnd(9000)); lastCaption = pick(FAKES); send({ type: 'caption', text: lastCaption }); return; }
-    if (ph === 'read' && dealer) { await delay(9000 + 1500 * (g.captions || []).length); send({ type: 'next', from: 'read' }); return; }
+    if (ph === 'read' && dealer) return tapNext(g, 'read', 9000 + 1500 * (g.captions || []).length);
     if (ph === 'bets' && !my.placed) {
       await delay(5000 + rnd(10000));
       const opts = (g.captions || []).filter((c) => !c.mine).map((c) => c.key);
@@ -64,30 +74,25 @@ function bot(name, create = false) {
       const chips = (g.captions || []).flatMap((c) => (c.chips || []).filter((ch) => ch.ownerId !== me));
       if (chips.length) send({ type: 'steal', chipId: pick(chips).id }); return;
     }
-    if (ph === 'stolen' && dealer) { await delay(3500); send({ type: 'next', from: 'stolen' }); return; }
-    if (ph === 'flip' && dealer && !g.flipped) { await delay(2500); send({ type: 'next', from: 'flip' }); return; }
+    if (ph === 'stolen' && dealer) return tapNext(g, 'stolen', 3500);              // turns the Closed Caption over
+    if (ph === 'flip' && dealer && !g.flipped) return tapNext(g, 'flip', 2500);     // only when there was no chip to take
+    if (ph === 'flip' && dealer) return tapNext(g, 'flipped', 6000 + rnd(2000));    // the turned Closed Caption, full screen
     if (ph === 'late' && my.chipsLeft > 0 && !my.placed) {
       await delay(3000 + rnd(5000));
       const opts = (g.captions || []).filter((c) => !c.mine).map((c) => c.key);
       if (Math.random() < 0.5 && opts.length) send({ type: 'bet', chips: [pick(opts)] }); else send({ type: 'pass' }); return;
     }
-    if (ph === 'reveal' && dealer) { await delay(6000 + rnd(3000)); send({ type: 'next', from: `reveal:${g.step}` }); return; }
-    if (ph === 'reveal' && !dealer && Math.random() < 0.08) {
-      const c = (g.captions || [])[g.step]; if (c && !c.mine && c.revealed && c.real === false && !c.bravoMine) send({ type: 'bravo', key: c.key, on: true });
-      await delay(2000); return;
-    }
-    if (ph === 'scores') {
-      if (Math.random() < 0.3) { const c = pick((g.captions || []).filter((x) => !x.mine && x.real === false)); if (c && !c.bravoMine) send({ type: 'bravo', key: c.key, on: true }); }
-      if (dealer) { await delay(12000 + rnd(6000)); send({ type: 'next', from: 'scores' }); } else await delay(3000);
-      return;
-    }
+    if (ph === 'closed' && dealer) return tapNext(g, 'closed', 4000 + rnd(3000));   // the whole board, betting over
+    if (ph === 'real' && dealer) return tapNext(g, 'real', 7000 + rnd(2000));       // the real caption, alone
+    if (ph === 'votes' && dealer) return tapNext(g, 'votes', 8000 + rnd(4000));     // who wrote what
+    if (ph === 'scores' && dealer) return tapNext(g, 'scores', 10000 + rnd(5000));
     if (ph === 'ending') {
       const e = g.ending || {};
       if (g.step === 2 && e.voteOpen && !(e.framed || []).some((f) => f.myVote)) {
-        const opts = (e.framed || []).filter((f) => f.authorId !== me);
+        const opts = (e.framed || []).filter((f) => f.ballot !== false && f.authorId !== me);   // at most six are on the ballot
         if (opts.length) { await delay(2000 + rnd(4000)); const f = pick(opts); send({ type: 'finale_vote', cartoonId: f.cartoonId, caption: f.caption }); }
       }
-      if (host) { await delay(10000); if (!(g.step === 2 && e.voteOpen)) send({ type: 'next', from: `ending:${g.step}` }); }
+      if (host && g.step < 3) { await delay(10000); if (!(g.step === 2 && e.voteOpen)) send({ type: 'next', from: `ending:${g.step}` }); }
       else await delay(3000);
       return;
     }

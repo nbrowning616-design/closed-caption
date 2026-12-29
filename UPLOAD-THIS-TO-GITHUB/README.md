@@ -1,7 +1,7 @@
 # Closed Caption
 
 A caption game for phones at a table. Everyone sees the same wordless cartoon, writes a fake caption, and bets
-on which caption is the real one. A fake that beats the real one gets framed.
+on which caption is the real one. A fake that gets more votes than the real one is framed.
 
 Rebuilt from scratch in December 2026 to a magazine standard: paper, ink, one serif, one thing to tap per screen.
 `BRIEF.md` is the product spec; `PROTOCOL.md` the wire format; `qa/RULINGS_R1.md` the owner's rulings after the
@@ -13,7 +13,8 @@ first review round.
     node server.js            # http://localhost:3000
 
 Env: `PORT`, `RESTORE_KEY` (seals the room copies phones hold; set in Render), `DATA_DIR` (framed captions and the
-anonymous tally persist there; unset = memory only), `STATS_KEY` (enables `/stats?k=`).
+anonymous tally persist there; unset = memory only), `STATS_KEY` (enables `/stats?k=` and `/upgrades?k=`, the fakes that
+beat the real caption).
 
 ## Layout
 
@@ -24,8 +25,10 @@ anonymous tally persist there; unset = memory only), `STATS_KEY` (enables `/stat
   and listed in `public/living/index.json`.
 - `polish.js` — caption tidying; `rating.js` + `public/verdicts.js` — the chess-style rating and the lines.
 - `public/` — the phone client: `app.js`, `net.js`, `living.js`, `zoom.js`, `gallery.js`, `howto.js`, `style.css`.
-- `test/` — `npm test` (node --test, 95 tests). `qa/` — `shots.mjs` (fixture screens) and `e2e.mjs` (phones play a
-  whole game against the real server at four viewport sizes; it starts the server with `TEST_HOOKS=1`).
+- `test/` — `npm test` (node --test, 142 tests). `qa/` — `shots.mjs` (fixture screens), `e2e.mjs` (phones play a
+  whole game against the real server at four viewport sizes; it starts the server with `TEST_HOOKS=1`) and `bot.mjs` (bots
+  that fill a table, no browser needed). `shots.mjs` and `e2e.mjs` need a browser and have not been run since the reveal
+  was rebuilt on Dec 29.
 - `tools/VIDEO_PIPELINE.md` — how to turn a still card into a 5-second acted scene with an image-to-video model;
   the client plays `video` cards already.
 

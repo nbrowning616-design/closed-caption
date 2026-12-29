@@ -21,9 +21,7 @@ function fit(container, print, ratio) {
   const pad = 26; // 12 px margin + 1 px frame, each side
   let w = cw - pad, h = w / ratio;
   if (h > ch - pad) { h = ch - pad; w = h * ratio; }
-  // Too small to read is worse than absent: a loose figure (scores) shows the print only from 100 px wide (the app
-  // drops it under 170 px tall; see fitPlay)
-  const min = container.closest && container.closest('.figure.loose') ? 100 : 40;
+  const min = 40;
   if (w < min || h < min) { print.style.width = '0px'; print.style.height = '0px'; print.style.visibility = 'hidden'; return; }
   print.style.visibility = '';
   print.style.width = Math.round(w + pad) + 'px';
