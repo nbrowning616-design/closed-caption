@@ -62,7 +62,7 @@ steal to the points today; what it replaced has been taken out of the older sect
   cartoonId + `norm(caption)`), career applied once per `code|gameNo|verdicts`.
 - `living.js` the cartoon print (§5, still since Dec 26): frame + 12 px margin + the plain image, fitted to the box at the
   image's aspect; `.print.appear` fades it in over 240 ms on a cartoon's first mount (the UI's ease; the reduced-motion block
-  cancels it); nothing transforms the print or the image, ever. `freezeCartoon` is a safe no-op. Video cards (for later) play once
+  cancels it); nothing transforms the print or the image, ever. Video cards (for later) play once
   muted and hold the last frame; seen again they show the poster. The print dispatches a `fit` event whenever it is sized (Write's
   pin listens). `cartoon.living` may still arrive in the view; the client ignores it and never requests `/living/*`.
   `zoom.js`, `gallery.js`, `howto.js` (ten beats of the real screens; your caption B is yours from the first list; the betting beat
@@ -140,7 +140,7 @@ Green Dec 25: `npm test` 96, `node qa/shots.mjs` 228 / no failures, e2e 360×640
 
 ## Dec 26: motion removed
 Owner's ruling on the tilt-depth demo: "No tilt and no movement. Too distracting." The cartoon is still. `public/living.js` is
-now the plain print (image, fit, `fit` event, video-card support kept for later; `freezeCartoon` a no-op); the ink-in, the camera
+now the plain print (image, fit, `fit` event, video-card support kept for later); the ink-in, the camera
 choreography, the layered bg/subject planes, the tilt code, `requestMotion` / `motionAllowed` and the `cc.motion` key are gone,
 with their calls in `app.js`. The only motion left is a 240 ms opacity fade on a cartoon's first mount (`.print.appear`), none
 under reduced motion. The server still sends `cartoon.living` in the view (harmless, untouched); the client never requests
