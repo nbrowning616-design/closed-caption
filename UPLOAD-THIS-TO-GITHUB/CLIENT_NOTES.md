@@ -1,12 +1,13 @@
 # Client notes (Dec 2026)
 
-The dated sections are a build log, oldest first. "The reveal, rebuilt (Dec 29)" near the end is how the round runs from the
-steal to the points today; what it replaced has been taken out of the older sections.
+The dated sections are a build log, oldest first. "The reveal, rebuilt (Dec 29)" and "One framed a night, and the sweep (Dec 29)"
+near the end are how the game runs today; where an older section says otherwise (framing in the round, the Caption of the Night,
+"Nick has the deck.", "placed" before Place is tapped), they win. The strings are COPY.md's.
 
 ## What exists (public/)
 - `index.html` app shell. Cache-busting: every literal `__CC_BUILD__` is replaced by the server; `window.CC_BUILD` is set
   (the page keeps a server-injected value if one comes first); `style.css?v=`, `app.js?v=` and an **import map** that maps
-  `/net.js`, `/living.js`, `/zoom.js`, `/gallery.js`, `/howto.js`, `/dev/fixtures.js` to their `?v=` URLs, so the plain
+  every module (`/net.js`, `/nav.js`, `/wake.js`, `/howto.js`, …) to their `?v=` URLs, so the plain
   relative imports inside the modules are versioned too (browsers without import maps still load the unversioned files
   under the server's `no-cache`). `#app` is not live; `#live` (visually hidden, `aria-live=polite`) carries the line of the moment.
 - `style.css` the visual system (BRIEF §4). Layout root: `.figure` is elastic (`flex: 1 1 auto; min-height: 22%`), the
@@ -19,8 +20,8 @@ steal to the points today; what it replaced has been taken out of the older sect
   Staged chips = ghost rings, filled once placed (own phone only). Stealable chips = 44 px buttons with an ink ring; the dealer's
   steal list (`.caps.steal`) spaces wrapped chip lines 22 px so the targets never overlap.
 - **Measured layout (`fitPlay`, app.js)** — the decisions CSS cannot make, run after every render (and by the How to play):
-  - Lists with ≥ 5 captions (≥ 4 in the demo): if the list would scroll beside a print under 200 px, the list shows whole and
-    the print takes what is left (`whole-list`); if that leaves under 110 px of print, or the whole list cannot fit, the figure
+  - Lists with ≥ 5 captions (≥ 4 in the demo): if the list would scroll beside the print, the list shows whole and
+    the print takes what is left (`whole-list`); if that leaves under 170 px of print, or the whole list cannot fit, the figure
     goes (`full-list`), "See the cartoon" appears in the strip (opens the zoom) and, under 700 px with ≥ 7 captions (`many`),
     rows go compact (15 px italic, 40 px). Eight players at 360×640: nine rows, no scroll, no stamp (C3).
     The decision is made once per screen and kept (`S.listCls`, keyed room:round:phase + viewport + row count), so a tap, a tick
@@ -41,16 +42,15 @@ steal to the points today; what it replaced has been taken out of the older sect
   `lastRound` → "See the results"). Lobby: QR (`qrcode.js`, loaded on demand) of `/g/CODE?via=qr`, the link, Copy link / Invite
   (share), inline "Remove Sam / Keep" confirm, length estimate (R11) under the value column; one hairline between seats and
   settings. Home: "1,312 · Candidate" / "1,188 · provisional" (first three games) / "Rating 1,350" (settled, no title) — never a
-  bare number (C9); the returning beat dims Host / Join, Leave stays live (C10). Ending: step 2 honours `voteOpen` (Next disabled,
-  counts hidden, "Waiting for Sam and Dana to vote." from `players[].voted`, C14), the closed line is "Lee." / "Shared."; verdict
+  bare number (C9); the returning beat dims Host / Join, Leave stays live (C10). Ending: the vote while `voteOpen`
+  (no button, no counts, "Waiting for Sam and Dana to vote." from `players[].voted`, C14); verdict
   rows "1,412 · Candidate +24" on one baseline; step 3 is a fixed, non-scrolling screen.
   Same-control taps are debounced 400 ms (`once(key)`); every dealer / host step button (`StepBtn`) is also disabled for 500 ms
   after a step change (`S.stepAt`, class `hold`: same look, tap refused) so a double tap never advances two steps (C12). A step
-  button disabled for its own reason (the host's Next while the vote is open, R7) gets no hold, so `onTick` never re-enables it
-  (REVIEW3_GAME 1). The flip line wraps in the strip beside "See the cartoon" instead of truncating (`full-list`, M4).
+  button disabled for its own reason gets no hold, so `onTick` never re-enables it (REVIEW3_GAME 1). The flip line wraps in the strip beside "See the cartoon" instead of truncating (`full-list`, M4).
   The 250 ms tick runs only on screens with a clock, a timed control or a timed line (REVIEW2_ENG 12).
-  `skip {on}`: set, not toggle. Names: `players[].displayName` everywhere (R15); `framed[].author` as sent.
-  Caption length: code points (R6). `players[].sittingOut` → read-only screens with "You deal in from the next round."
+  `skip {on}`: set, not toggle. Names: `players[].displayName` everywhere (R15); `finalists[].author` and `framed.author` as sent.
+  Caption length: code points (R6). `players[].sittingOut` → read-only screens with "You join in the next round."
 - `net.js` socket, hello (`via: qr|link|code`), outbox (a refused cid is dropped; entries older than 15 s are not replayed and
   are reported as `dropped` — a caption, bet or pass that aged out shows "That didn’t go through. Try again." for 4 s, surviving
   the next state; S10), liveness (10 s heartbeat; no server message for 40 s = dead → `close` emitted and `reconnectNow()` at
@@ -83,9 +83,9 @@ steal to the points today; what it replaced has been taken out of the older sect
   the C13 dead-socket wait) and `node qa/e2e.mjs 360x640 --players 8` (eight phones, one round and the scores, → `qa/e2e/<WxH>-8p/`;
   a ninth phone refused, nine captions on every list with no hidden rows at 360/390, the stolen chip changing color in place,
   "Last chip.", then the reveal's five steps at eight seats). The server is started with `TEST_HOOKS=1`.
-- Neither script has been run since the reveal was rebuilt on Dec 29 (no browser was at hand): they are written for the new
-  screens and pass `node --check`. Run both, at every size, before trusting the layout.
-- `node qa/bot.mjs <ws://host> CODE Name [Name…]` fills a table with bots; `NEW` for CODE has the first one host.
+- Neither script has been run since the Dec 29 changes (no browser was at hand): they are written for the new
+  screens, fields and strings and pass `node --check`. Run both, at every size, before trusting the layout.
+- `node qa/bot.mjs <ws://host> CODE Name [Name…]` fills a table with bots; `NEW` for CODE has the first one host. No browser.
 
 ## What the e2e now covers beyond the first pass
 (The ink-in / push / tilt checks of earlier rounds are gone with the motion, Dec 26; the e2e now checks the print is still.) The invite QR; cache-busted scripts, styles and module imports; two Sams told apart; a copy of another player's
@@ -286,9 +286,10 @@ The contract is PROTOCOL.md "The reveal, rebuilt (Dec 29…)"; the strings are C
 - **Colors** (`style.css` `:root`): `--closed` red, `--turned` green, `--night` + `--gold` for the real caption only. In a list the
   Closed Caption is the first row, `li.facedown.hidden` (red, "Hidden for now") then `li.facedown.turned` (green, its text). The
   words say the state too, for anyone who cannot tell red from green. Chips on the block sit on a paper pill.
-- **The takeovers** (`.screen.takeover.cc`, `.screen.takeover.real`): the whole phone, painted by `::before`. `--t` on the screen is
+- **The takeovers** (`.screen.takeover.cc`, `.screen.takeover.real`): the whole phone, painted by `::before`
+  (the Closed Caption's green is `::after`, which comes down over the red like a blind). `--t` on the screen is
   minus the time since `phaseAt` and every animation's delay is counted from it, so a re-render or a late phone picks the moment up
-  where the others are. Closed Caption: red to 1.5 s, turned by 2.2 s, text at 1.9 s, "It may be real. It may be a fake." at 2.9 s;
+  where the others are. Closed Caption: red to 1.5 s, turned by 1.85 s, text at 1.9 s, "It may be real. It may be a fake." at 2.9 s;
   no strip instruction, no print. Real: "The real caption is" to 1.7 s, then at 2 s the label, the cartoon in a gold frame and the
   caption, who picked it, "It was the Closed Caption" (`.cc-tag`) when it was. Reduced motion shows the end state.
 - **`DealerNext`**: the dealer's one button. With `nextAt` in the view it is in the DOM from the start (`.appear`, hidden, its room
@@ -296,16 +297,38 @@ The contract is PROTOCOL.md "The reveal, rebuilt (Dec 29…)"; the strings are C
   are waiting for (`waitLine`).
 - **`Closed`**: the list with every chip, the two-row strip saying "Betting is closed. Which one is real?".
 - **`Votes`** (`.votes-list`): the headline names who beat the real caption, "You" first; rows by votes, the real one first on a
-  tie, so whatever is above the black-and-gold row beat it and wears the frame (`li.framed`).
+  tie, so whatever is above the black-and-gold row beat it and is tagged "Beat the real one" (`li.beat`).
 - **`Scores`**: `.hero` (the most points this round, shared if tied), `.points-list` (round, total, and why: `pointsWhy` from
   `captions[].points` and the chips), `.next-up` (who leads, who deals next).
-- **`fitType`**: the real caption, the votes and the points carry `data-fit`, stepped 0 → 4 until the column fits (and the cartoon
-  on the real caption keeps 200 px); at 4 the votes' sub-line and the points' reasons go. The list scrolls, with its cue, only if
-  step 4 still overflows.
-- **The vote** at the ending shows `framed[]` with `ballot` true, six at most.
+- **`fitType`**: the real caption, the votes and the points carry `data-fit`, stepped 0 → 5 (the votes 0 → 6) until the column fits
+  (and the cartoon on the real caption keeps 200 px); at the last step the votes' sub-line and the points' reasons go. The list
+  scrolls, with its cue, only if that still overflows.
 - **The steal card** is plain: whose chip, off which caption, where its points go.
-- Fixtures: `flip_red`, `flip`, `flip_turned_dealer`, `flip_long`, `closed*`, `real*`, `votes*`, `scores*`, `ending_vote_six`, and the
+- Fixtures: `flip_red`, `flip`, `flip_turned_dealer`, `flip_long`, `closed*`, `real*`, `votes*`, `scores*`, and the
   eight-player `closed_eight` / `real_eight` / `votes_eight` / `scores_eight`.
+
+## One framed a night, and the sweep (Dec 29, owner's second ruling) — client side
+The contract is PROTOCOL.md "One framed a night, and the sweep's rules" and "The connection".
+- **Framing.** In a round only the tag: `captions[].beat`. `endingKind`: steps 0–1 the verdicts, step 2 while `voteOpen` the vote
+  ("Which one gets framed?", `ending.finalists`, two or three, `.vote-list.two` / `.three`), else the last screen ("Framed
+  tonight", `ending.framed` with `votes`, `cast`, `tied`, and a line that says why when it was not an outright win). Nobody has a
+  button under the vote; `autoAdvance` moves past step 1 and past the closed vote. The Gallery takes `ending.framed` alone
+  (`net.js rememberFromView`). The thick frame (`.framed-card:not(.best)`) is for that one caption and nothing else.
+- **Words.** "Picked" until Place is tapped, "placed" after. The steal's strip lines name the job ("The dealer, Nick, takes one
+  chip."). A phone whose caption did not make it reads so on Read (`missed`).
+- **Nothing scrolls in play.** `tighten` sets a list that would still scroll tighter, five steps of `data-tight`, captions never
+  under 15 px; remembered in `S.listCls` and never loosened within a step. `refit` measures again when the phone is turned.
+- **Back** (`nav.js`): one history entry per layer (table, side screen, enlarged cartoon). Back closes the top one; at a table it
+  asks "Leave the table?" and never leaves by itself. `render()` calls `nav.sync()`; nothing else calls `pushState`.
+- **The zoom** closes at every change of step or screen (`closeZoom` in `render` and `leftRoute`); the lesson waits under it.
+- **The screen stays on** from the deal to the last screen (`wake.js`, `keepAwake`), where the browser has the Wake Lock.
+- **An update** (`net.js staleBuild`): a page older than the server's build reloads itself once per build and tab; the table, the
+  unacked messages and the draft come along in `sessionStorage` (`cc.carry`).
+- **Seats.** `cc.phone` is this phone's random join token, so a join whose reply was lost does not make a second player. One seat,
+  one tab: the older tab shows "This game is open in another tab." with "Use this one" (`Elsewhere`, `net.takeOver`).
+- **Said aloud once** (`data-say`): on the steal card, the turned Closed Caption and the real caption the live region speaks when
+  the text shows, not before. `paintTheme` gives the phone's status bar the color of the full screen.
+- Fixtures: `ending_vote_two`, `ending_vote_all_yours`, `ending_night_tied`, `ending_night_novotes` (86 in all).
 
 ## Not done, and why
 - **B30(a) / B33 engine halves**: the server still has four ending steps and no close → next; the client covers it (above).

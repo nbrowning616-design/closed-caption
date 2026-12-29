@@ -110,7 +110,7 @@ function DealerNext(g, label, from) {
   return Primary(label, tap, { class: 'btn btn-primary appear' + (ready ? ' shown' : ''), disabled: !ready, 'data-enable-at': ready ? null : g.nextAt });
 }
 function StepBtn(g, label, onclick, attrs = {}) {
-  // A button disabled for its own reason (R7: the vote is open) gets no hold, so onTick never re-enables it (REVIEW3_GAME 1).
+  // A button disabled for its own reason gets no hold, so onTick never re-enables it (REVIEW3_GAME 1).
   const hold = attrs.disabled ? {} : holdAttrs(g);
   return Primary(label, onclick, Object.assign({}, attrs, hold, attrs.disabled ? { disabled: true } : {}));
 }
@@ -679,7 +679,7 @@ function momentLine(g, demoOpts) {
   if (!demoOpts && S.error && S.errorAt && now() - S.errorAt < 4000) return { text: S.error, at: S.errorAt, error: true };
   return null;
 }
-// B22: the chip(s) a player still holds, in the strip's right slot from "Placed" through the flip
+// B22: the chip(s) a player still holds, in the strip's right slot from "Placed" through the steal card
 const HAND_PHASES = new Set(['bets', 'drop', 'steal', 'stolen']);
 function inHand(g) {
   const m = me();
@@ -745,8 +745,9 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     if (asking) right = h('span', { class: 'strip-right' });   // the question has the row to itself for its 4 s
     // Betting (owner, Dec 26): the instruction, big and in ink, by the state of the bet, on a full-width line of its own under
     // the strip's first row (Leave · the label · the held chip / See the cartoon); fitPlay reserves its tallest height once
-    // per round. The same two rows carry the drop ("The chips are down."), the dealer's steal ("Take a chip. Choose your
-    // enemy."), the table's steal (C7: "Nick is eyeing Sam’s chip.") and the flip, so the drawing's top edge holds (C33).
+    // per round. The same two rows carry the drop ("The chips are down."), the dealer's steal ("You deal, so you
+    // take one chip."), the table's ("The dealer, Nick, takes one chip."), the flip and the closed board, so the drawing's top
+    // edge holds (C33).
     if (twoRow) screen.classList.add('two-row');   // F2: the one-row wrap rule (full-list) does not apply here
     screen.appendChild(twoRow
       ? h('div', { class: 'strip two' }, h('div', { class: 'strip-row' }, leftParts, right),
@@ -1346,7 +1347,7 @@ function Real(g) {
 }
 
 // ---- The votes: who wrote what, most votes first ----
-// The real caption sits in the list in its black and gold, so so what is above it beat it.
+// The real caption sits in the list in its black and gold, so what is above it beat it.
 function Votes(g) {
   const n = (c) => (c.votes || []).length;
   const rows = g.captions.map((c, i) => ({ c, i })).sort((a, b) => n(b.c) - n(a.c) || (b.c.real ? 1 : 0) - (a.c.real ? 1 : 0) || a.i - b.i).map((x) => x.c);
@@ -1478,11 +1479,11 @@ function Ending(oldPrint) {
   const next = () => once('next:ending', () => send({ type: 'next', from: `ending:${step}` }));
   const finalists = e.finalists || []; const winner = e.framed || null;
   const kind = endingKind(g);
-  const vote = kind === 'vote';   // R7: the host's Next waits for the vote; the winner's count shows when it closes
+  const vote = kind === 'vote';   // R7: it closes by itself, so nobody has a button under it; no count shows while it is open
   const last = kind === 'final';
   // the picture is warm by the time the control is tapped (the share sheet needs the gesture)
   if (winner) { try { prewarmShare(winner); } catch (er) { /* a picture that will not warm still shares */ } }
-  const screen = h('main', { class: 'screen ending ' + (last ? 'fixed' : vote ? 'fixed vote' : 'scrolls') });   // D11: the vote's body scrolls, Next stays at the foot
+  const screen = h('main', { class: 'screen ending ' + (last ? 'fixed' : vote ? 'fixed vote' : 'scrolls') });   // D11: the vote's body scrolls inside the screen if it must
   const title = kind === 'verdicts' ? 'The verdicts' : vote ? 'Which one gets framed?' : winner ? 'Framed tonight' : 'Closed Caption';
   const ask = LeaveCtl();   // Leave on the ending too (owner, Dec 26); Done below leaves without the question
   const asking = ask && ask.classList.contains('leave-confirm');
@@ -1491,7 +1492,7 @@ function Ending(oldPrint) {
   screen.appendChild(body);
 
   if (kind === 'verdicts') {
-    // B33: the winner line, then one row per player — name with "30 points · fooled 12 times" beneath, rating and delta on the right,
+    // B33: the winner line, then one row per player — name with "30 points · fooled others 12 times" beneath, rating and delta on the right,
     // the verdict line under — winner first, then by finish. B32(b): the winner's best fake, quoted, under the winner line.
     const w = (e.winnerIds || []).map(nameOf);
     const winnerBlock = h('div', { class: 'winner' },
@@ -1508,7 +1509,7 @@ function Ending(oldPrint) {
       const v = vOf(pid); const st = sOf(pid);
       const you = pid === S.you;   // D10: the reader's own row is marked, as on the scores
       const fooledN = st ? (typeof st.fooledPeople === 'number' ? st.fooledPeople : st.fooled) : 0;   // C32: people, not chips
-      // F5: the per-player count is people summed over rounds, so it reads as events — "fooled 9 times", never "9 fooled" at a four-seat table
+      // F5: the per-player count is people summed over rounds, so it reads as events — "fooled others 9 times", never "9 fooled" at a four-seat table
       const beat = st && st.beat > 0 ? ` · beat the real one ${timesWord(st.beat)}` : '';
       const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${fooledTimes(fooledN)}${beat}` : '';
       return h('li', { class: you ? 'you' : '' },
