@@ -44,6 +44,7 @@ test.before(async () => { const srv = await S.listen(0); url = `ws://localhost:$
 test.after(async () => { await S.close(); if (process.env.CC_DEBUG_EXIT) setTimeout(() => console.error('still active:', process.getActiveResourcesInfo()), 1000).unref(); });
 
 async function table(n = 3) {
+  S._forTest.limits.clear();   // every table here comes from one address
   const host = new Phone(url); await host.ready;
   const c1 = host.send({ type: 'hello', name: 'Nick', create: true, seen: [], career: { rating: 1300, games: 5, seenLines: [] } });
   await host.ack(c1);
@@ -746,4 +747,171 @@ test('framed: on entering `votes` every framed caption goes to the Gallery and t
   assert.deepEqual(list[list.length - 1], e);
   if (saved === undefined) delete process.env.STATS_KEY; else process.env.STATS_KEY = saved;
   phones.forEach(p => p.close());
+});
+
+/* ── The connection sweep (Dec 29): newer copies, join tokens, waiting captions, tap guards ── */
+// Everything the engine is handed while `fn` runs
+async function actionsDuring(fn) {
+  const E = require('../engine'), real = E.apply, seen = [];
+  E.apply = (g, a, t) => { seen.push(a); return real(g, a, t); };
+  try { await fn(); } finally { E.apply = real; }
+  return seen;
+}
+const forgetRoom = (code) => { const r = S.rooms.get(code); clearTimeout(r.timer); S.rooms.delete(code); };
+async function rejoin(code, seat, extra = {}) {
+  const p = new Phone(url); await p.ready;
+  const r = await p.ack(p.send({ type: 'hello', name: 'Back', code, seat: seat && seat.key, ...extra }));
+  return Object.assign(p, { answer: r });
+}
+
+test('welcome carries the boot and the build', async () => {
+  const p = new Phone(url); const w = await p.wait(m => m.type === 'welcome');
+  assert.equal(w.boot, S.BOOT); assert.equal(w.build, S.BUILD); p.close();
+});
+
+test('restore: an older copy back first is replaced by a newer one even after someone acted; play since then is put onto it', async () => {
+  const { code, phones, host } = await table(4);
+  await host.ack(host.send({ type: 'settings', timer: 0 }));
+  await host.ack(host.send({ type: 'start' }));
+  await host.stateWhere(g => g.phase === 'write');
+  const room = S.rooms.get(code), seats = phones.map(p => p.seat);
+  await phones[1].ack(phones[1].send({ type: 'caption', text: 'Sam wrote this.', keep: true }));
+  const older = S.seal(room);
+  await new Promise(r => setTimeout(r, 5));
+  await phones[2].ack(phones[2].send({ type: 'caption', text: 'Dana wrote this.', keep: true }));
+  const newer = S.seal(room);
+  forgetRoom(code); phones.forEach(p => p.close());
+  const lee = new Phone(url); await lee.ready;
+  assert.equal((await lee.ack(lee.send({ type: 'restore', data: older }))).type, 'ack');
+  await lee.ack(lee.send({ type: 'hello', name: 'Lee', code, seat: seats[3].key }));
+  const cid = lee.send({ type: 'caption', text: 'Lee wrote this.', keep: true });
+  assert.equal((await lee.ack(cid)).type, 'ack');
+  assert.equal(Object.keys(S.rooms.get(code).game.subs).length, 2);
+  // someone new sits down on the older table as well
+  const kim = await rejoin(code, null, { name: 'Kim' }); assert.equal(kim.answer.type, 'ack');
+  const nick = new Phone(url); await nick.ready;
+  assert.equal((await nick.ack(nick.send({ type: 'restore', data: newer }))).type, 'ack');
+  const g = S.rooms.get(code).game;
+  assert.deepEqual([seats[1], seats[2], seats[3]].map(s => g.subs[s.pid]), ['Sam wrote this.', 'Dana wrote this.', 'Lee wrote this.']);
+  assert.ok(g.players.some(p => p.id === kim.seat.pid && p.connected), 'the newcomer kept the seat');
+  await lee.stateWhere(v => v.players.filter(p => p.wrote).length === 3);
+  // Lee's message is known here too: a replay of it is acked and inert
+  lee.sendRaw({ type: 'caption', cid, text: 'Again.' }); await new Promise(r => setTimeout(r, 50));
+  assert.equal(g.subs[seats[3].pid], 'Lee wrote this.');
+  // the newcomer's key works on the table that took over
+  kim.close(); const again = await rejoin(code, kim.seat); assert.equal(again.seat.pid, kim.seat.pid);
+  [lee, nick, again].forEach(p => p.close());
+});
+
+test('restore: a newer copy from a later round takes over from an old round someone has tapped in; never the other way round', async () => {
+  const t = await tableAtSteal(), seats = t.phones.map(p => p.seat);
+  const old = S.seal(t.room), oldStep = t.room.game.phase;
+  await new Promise(r => setTimeout(r, 5));
+  await t.host.ack(t.host.send({ type: 'steal', chipId: t.chip.id }));
+  await tapTo(t.room, t.phones, t.host, 'write');
+  const late = S.seal(t.room), score = t.room.game.players.map(p => p.score);
+  forgetRoom(t.code); t.phones.forEach(p => p.close());
+  const a = new Phone(url); await a.ready;
+  await a.ack(a.send({ type: 'restore', data: old }));
+  await a.ack(a.send({ type: 'hello', name: 'Nick', code: t.code, seat: seats[0].key }));
+  assert.equal(S.rooms.get(t.code).game.phase, oldStep);
+  assert.equal((await a.ack(a.send({ type: 'steal', chipId: t.chip.id }))).type, 'ack');   // the dealer plays the old step again
+  const b = new Phone(url); await b.ready;
+  await b.ack(b.send({ type: 'restore', data: late }));
+  let g = S.rooms.get(t.code).game;
+  assert.equal(g.phase, 'write'); assert.equal(g.round, 2); assert.deepEqual(g.players.map(p => p.score), score);
+  // the old copy again, and a copy of an earlier step sealed later than the room's own: neither takes the table back
+  await b.ack(b.send({ type: 'hello', name: 'Sam', code: t.code, seat: seats[1].key }));
+  await b.ack(b.send({ type: 'caption', text: 'Played on.', keep: true }));
+  await b.ack(b.send({ type: 'restore', data: old }));
+  S.rooms.get(t.code).sealedAt = 0;
+  await b.ack(b.send({ type: 'restore', data: old }));
+  g = S.rooms.get(t.code).game;
+  assert.equal(g.round, 2); assert.equal(g.subs[seats[1].pid], 'Played on.');
+  // past the window a table that has been played on stays, whatever the copy
+  S.rooms.get(t.code).restoredAt -= S._forTest.RESTORE_WINDOW_MS;
+  await b.ack(b.send({ type: 'restore', data: late }));
+  assert.equal(S.rooms.get(t.code).game.subs[seats[1].pid], 'Played on.');
+  [a, b].forEach(p => p.close());
+});
+
+test('restore: a refusal says whether the copy is no use or the code is another table’s', async () => {
+  const one = await table(3), two = await table(3);
+  const p = new Phone(url); await p.ready;
+  assert.equal((await p.ack(p.send({ type: 'restore', data: 'junk' }))).reason, 'bad_copy');
+  const r = S.rooms.get(one.code), data = S.seal({ ...r, game: { ...r.game, code: two.code } });
+  assert.equal((await p.ack(p.send({ type: 'restore', data }))).reason, 'other_game');
+  [p, ...one.phones, ...two.phones].forEach(x => x.close());
+});
+
+test('join token: a join whose reply was lost gets the same seat; a seat left or removed is never handed back', async () => {
+  const { code, phones, host } = await table(2);
+  const join = 'a'.repeat(32), names = () => S.rooms.get(code).game.players.map(p => p.displayName);
+  const lost = await rejoin(code, null, { name: 'Dana', join }), pid = lost.seat.pid;
+  lost.close();                                                        // the phone never heard `seat`
+  const back = await rejoin(code, null, { name: 'Dana', join });
+  assert.equal(back.seat.pid, pid); assert.deepEqual(names(), ['Nick', 'Sam', 'Dana']);
+  // the token travels in the sealed copy
+  const data = S.seal(S.rooms.get(code)); forgetRoom(code);
+  assert.equal((await back.ack(back.send({ type: 'restore', data }))).type, 'ack');
+  const third = await rejoin(code, null, { name: 'Dana', join }); assert.equal(third.seat.pid, pid);
+  await third.ack(third.send({ type: 'leave' })); assert.deepEqual(names(), ['Nick', 'Sam']);
+  const anew = await rejoin(code, null, { name: 'Dana', join }); assert.notEqual(anew.seat.pid, pid);
+  const h = await rejoin(code, host.seat); await h.ack(h.send({ type: 'remove', pid: anew.seat.pid }));
+  const after = await rejoin(code, null, { name: 'Dana', join }); assert.notEqual(after.seat.pid, anew.seat.pid);
+  // another phone with the same name, and a token that is not one, are their own players
+  const other = await rejoin(code, null, { name: 'Dana', join: 'b'.repeat(32) }), odd = await rejoin(code, null, { name: 'Dana', join: { x: 1 } });
+  assert.equal(new Set([after, other, odd].map(p => p.seat.pid)).size, 3);
+  [...phones, back, third, anew, h, after, other, odd].forEach(p => p.close());
+});
+
+test('ws: `cartoonId` on skip and caption and `from` on move_on reach the engine, by type only', async () => {
+  const { code, phones, host } = await table(3);
+  await host.ack(host.send({ type: 'start' })); await host.stateWhere(g => g.phase === 'write');
+  const id = S.rooms.get(code).game.cartoon.id;
+  const got = await actionsDuring(async () => {
+    await host.ack(host.send({ type: 'skip', on: false, cartoonId: id }));
+    await host.ack(host.send({ type: 'skip', on: false, cartoonId: String(id) }));
+    await host.ack(host.send({ type: 'caption', text: 'Fine by me.', keep: true, cartoonId: id }));
+    await host.ack(host.send({ type: 'move_on', from: 'read' }));
+    await host.ack(host.send({ type: 'move_on', from: 7 }));
+  });
+  assert.deepEqual(got.map(a => [a.type, a.cartoonId, a.from]), [['skip', id, undefined], ['skip', undefined, undefined], ['caption', id, undefined], ['move_on', undefined, 'read'], ['move_on', undefined, undefined]]);
+  // a caption for a cartoon that is gone gets no spelling question; the engine is told which cartoon it was for
+  let answer; const late = await actionsDuring(async () => { answer = await phones[1].ack(phones[1].send({ type: 'caption', text: 'He has teh briefcase', cartoonId: id + 100000 })); });
+  assert.equal(answer.type, 'ack'); assert.equal(late[0].cartoonId, id + 100000);
+  phones.forEach(p => p.close());
+});
+
+test('ws: a caption waiting on the spelling question is filed as sent when the writing ends', async () => {
+  const { code, phones, host } = await table(3), room = S.rooms.get(code);
+  await host.ack(host.send({ type: 'start' })); await host.stateWhere(g => g.phase === 'write');
+  assert.equal((await phones[1].ack(phones[1].send({ type: 'caption', text: 'He has teh briefcase' }))).type, 'caption_check');
+  assert.equal((await phones[2].ack(phones[2].send({ type: 'caption', text: 'Not teh one' }))).type, 'caption_check');
+  await phones[2].ack(phones[2].send({ type: 'caption', text: 'Not teh one', fix: true }));   // this one answers
+  room.game.timerEnd = Date.now() + 30; S._forTest.schedule(room);
+  await host.stateWhere(g => g.phase === 'read');
+  assert.equal(room.game.subs[pidOf(phones[1])], 'He has teh briefcase.');
+  assert.equal(room.game.subs[pidOf(phones[2])], 'Not the one.');
+  assert.deepEqual(room.pending, {});
+  phones.forEach(p => p.close());
+});
+
+test('ws: a waiting caption counts when its phone has gone off, and never for the next cartoon', async () => {
+  const { code, phones, host } = await table(3), room = S.rooms.get(code);
+  await host.ack(host.send({ type: 'settings', timer: 0 }));
+  await host.ack(host.send({ type: 'start' })); await host.stateWhere(g => g.phase === 'write');
+  await phones[1].ack(phones[1].send({ type: 'caption', text: 'He has teh briefcase' }));
+  const first = room.game.cartoon.id;
+  await host.ack(host.send({ type: 'skip', on: true })); await phones[2].ack(phones[2].send({ type: 'skip', on: true }));
+  assert.notEqual(room.game.cartoon.id, first);
+  for (const p of [host, phones[2]]) await p.ack(p.send({ type: 'caption', text: `By ${pidOf(p)}.`, keep: true }));
+  assert.equal(room.game.phase, 'write');
+  await phones[1].ack(phones[1].send({ type: 'caption', text: 'Now teh other one' }));
+  const pid = pidOf(phones[1]); phones[1].close();
+  await host.stateWhere(g => g.players.length === 3 && g.players[1].connected === false);
+  room.game.players[1].disconnectedAt -= require('../engine').AWAY_WAIT_WRITE_MS - 30; S._forTest.schedule(room);
+  await host.stateWhere(g => g.phase === 'read');
+  assert.equal(room.game.subs[pid], 'Now teh other one.');
+  [host, phones[2]].forEach(p => p.close());
 });
