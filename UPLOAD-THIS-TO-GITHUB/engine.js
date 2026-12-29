@@ -156,13 +156,14 @@ function apply(game, action, now = Date.now()) {
   const before = JSON.stringify(stateTag(game));
   h(game, action, now);
   settle(game, now);   // after a refused action too: housekeeping that has come due never waits on somebody's good tap
+  game.settledAt = now;
   game.changed = JSON.stringify(stateTag(game)) !== before;
   if (game.changed && !game.error && action.type !== 'tick') game.lastActivity = now;
   return game;
 }
 // What "changed" means (anything a view could show)
 function stateTag(game) {
-  const { error, changed, lastActivity, cids, rngState, players, usedCardIds, ...rest } = game;
+  const { error, changed, lastActivity, settledAt, cids, rngState, players, usedCardIds, ...rest } = game;
   rest.players = players.map(({ seen, career, ...p }) => p);   // the seen lists only change on a deal, which changes the cartoon anyway
   return rest;
 }
@@ -845,10 +846,12 @@ function nextDeadline(game, now = Date.now()) {
   if (game.phase === 'write') add(game.timerEnd, { type: 'clock_end', which: 'timer' });
   if (BETTING.has(game.phase)) add(game.clockEnd, { type: 'clock_end', which: 'clock' });
   if (game.phase === 'drop') add(game.phaseAt + BEAT_DROP_MS, { type: 'clock_end', which: 'beat' });
-  // Housekeeping ticks are only ever in the future: an overdue tick has already been settled inside the last apply,
-  // and firing one that changes nothing again and again would spin. Clocks and beats may be overdue (after a restore):
-  // they always move the game on, so they fire at once.
-  const tick = (at) => { if (at > now) add(at, { type: 'tick' }); };
+  // A housekeeping tick is due once: one the last apply already settled is done, and firing it again and again would spin.
+  // That is measured from the moment of that apply, not from `now`: a millisecond can pass between the two, and a tick that
+  // fell in it was lost, so the table waited for a phone that was off until somebody tapped. Clocks and beats may be overdue
+  // (after a restore): they always move the game on, so they fire at once.
+  const settled = Number.isFinite(game.settledAt) ? game.settledAt : now;
+  const tick = (at) => { if (at > settled) add(at, { type: 'tick' }); };
   for (const p of game.players) {
     if (p.connected || !p.disconnectedAt || p.gone) continue;
     const base = p.disconnectedAt;
@@ -859,8 +862,8 @@ function nextDeadline(game, now = Date.now()) {
     tick(base + GONE_MS);
   }
   if (voteOpen(game)) add(game.phaseAt + VOTE_MS, { type: 'tick' });   // like a clock, it always moves the game on, so it may be overdue
-  const overdue = due.filter(d => d.at <= now);   // only clocks and beats can be overdue: they fire now, ahead of any tick
-  if (overdue.length) return overdue[0];
+  const overdue = due.filter(d => d.at <= now);   // these fire now, the clocks and beats ahead of any tick
+  if (overdue.length) return overdue.find(d => d.action.type !== 'tick') || overdue[0];
   if (!due.length) return null;
   return due.reduce((a, b) => (b.at < a.at ? b : a));
 }

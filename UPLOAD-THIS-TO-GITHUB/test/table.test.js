@@ -382,3 +382,18 @@ test('late: nobody sees where, or how many, last chips go until the betting clos
   assert.equal(t.g.phase, 'closed');
   for (const pid of t.pids) assert.equal(board(pid).length, before.length + 3);
 });
+
+test('housekeeping: a tick that comes due between an action and the scheduling after it still fires, once', () => {
+  const t = new Table({ n: 3, seed: 'lost tick' });
+  t.start();
+  for (const i of [0, 1]) t.do({ type: 'caption', pid: t.pid(i), text: `Fake ${i}.` });
+  t.do({ type: 'disconnect', pid: t.pid(2) });
+  const due = t.now + E.AWAY_WAIT_WRITE_MS;
+  E.apply(t.g, { type: 'tick' }, due - 1);                       // the last apply was a millisecond too early …
+  const d = E.nextDeadline(t.g, due);                            // … and the server schedules a millisecond later
+  assert.deepEqual(d, { at: due, action: { type: 'tick' } });
+  E.apply(t.g, d.action, due);
+  assert.equal(t.g.phase, 'read', 'the table moves on without the phone that is off');
+  const n = E.nextDeadline(t.g, due);
+  assert.ok(!n || n.at > due, 'and it does not fire again');
+});

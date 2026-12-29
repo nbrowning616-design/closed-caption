@@ -267,18 +267,19 @@ function schedule(room) {
   room.timer = setTimeout(() => {
     room.timer = null;
     if (rooms.get(room.code) !== room) return;
-    try { fileWaiting(room, d.action); act(room, null, d.action); } catch (e) { console.error('timer failed', room.code, e); room.timer = setTimeout(() => { room.timer = null; schedule(room); }, 1000); }   // back off: an overdue clock would fire again at once
+    try { fileWaiting(room, d); act(room, null, d.action); } catch (e) { console.error('timer failed', room.code, e); room.timer = setTimeout(() => { room.timer = null; schedule(room); }, 1000); }   // back off: an overdue clock would fire again at once
   }, Math.max(0, d.at - now()));
 }
 
 // A caption still waiting on "Fix the spelling?" when the writing ends (the clock, or its phone off too long) is filed as sent
-function fileWaiting(room, action) {
+function fileWaiting(room, due) {
   if (room.game.phase !== 'write') return;
+  const at = Math.max(now(), due.at);   // a timer can fire a millisecond early
   for (const [pid, w] of Object.entries(room.pending)) {
     const g = room.game, p = g.players.find(x => x.id === pid);
     if (g.phase !== 'write' || !g.cartoon || w.cartoonId !== g.cartoon.id || g.subs[pid] !== undefined) { delete room.pending[pid]; continue; }
-    const off = p && !p.connected && p.disconnectedAt && now() - p.disconnectedAt >= E.AWAY_WAIT_WRITE_MS;
-    if (action.which !== 'timer' && !off) continue;
+    const off = p && !p.connected && p.disconnectedAt && at - p.disconnectedAt >= E.AWAY_WAIT_WRITE_MS;
+    if (due.action.which !== 'timer' && !off) continue;
     delete room.pending[pid];
     act(room, null, { type: 'caption', pid, text: w.text, raw: w.raw, cartoonId: w.cartoonId });
   }
