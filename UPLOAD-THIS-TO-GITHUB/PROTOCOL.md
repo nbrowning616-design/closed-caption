@@ -5,7 +5,8 @@
 ```jsonc
 { "type": "state", "you": "p_ab12", "now": 1766600000000, "game": <View> }
 { "type": "ack", "cid": "c_17" }
-{ "type": "error", "message": "That room doesn't exist.", "cid": "c_3" }   // cid when it answers one
+{ "type": "error", "message": "That room doesn't exist.", "cid": "c_3", "reason": "no_room" }   // cid when it answers one; reason: no_room | limited | bad_copy | other_game
+{ "type": "welcome", "boot": "<server boot id>", "build": "<build id>" }                          // first on every connection
 { "type": "seal", "code": "WXYZ", "boot": "<server boot id>", "data": "<opaque string>" }
 { "type": "kicked" }
 { "type": "caption_check", "cid": "c_9", "typos": [{ "from": "teh", "to": "the" }] } // phone shows "Fix the spelling?" then re-sends caption with fix:true or keep:true
@@ -73,18 +74,19 @@ Rules of the view:
 
 ```jsonc
 { "type": "hello", "cid": "c_1", "name": "Nick", "code": "WXYZ" | null, "create": true | false,
-  "seat": "<seat key or null>", "seen": [878, 1007], "career": { "rating": 1300, "games": 4, "seenLines": ["a1b2c3"] } }
+  "seat": "<seat key or null>", "seen": [878, 1007], "career": { "rating": 1300, "games": 4, "seenLines": ["a1b2c3"] },
+  "join": "<this phone's random token>" }
 { "type": "settings", "cid": "…", "timer": 120 } | { "length": "once" } | { "deck": "family" }   // host
 { "type": "start", "cid": "…" }                                        // host, ≥3 players
-{ "type": "caption", "cid": "…", "text": "…", "fix": true | "keep": true }
-{ "type": "skip", "cid": "…", "on": true }                             // set my skip vote (R2; no `on` = toggle)
+{ "type": "caption", "cid": "…", "text": "…", "cartoonId": 878, "fix": true | "keep": true }
+{ "type": "skip", "cid": "…", "on": true, "cartoonId": 878 }           // set my skip vote (R2; no `on` = toggle)
 { "type": "bet", "cid": "…", "chips": ["k1", "k3"] }                   // 1 or 2 keys; places & locks
 { "type": "more_time", "cid": "…" }
 { "type": "steal", "cid": "…", "chipId": "ch_7" }                     // dealer
 { "type": "next", "cid": "…", "from": "read" | "stolen" | "flip" | "flipped" | "closed" | "real" | "votes" | "scores" | "ending:1" }  // dealer (ending: host)
 { "type": "pass", "cid": "…" }                                         // late chips: keep my chip
 { "type": "finale_vote", "cid": "…", "cartoonId": 878, "caption": "…" }
-{ "type": "move_on", "cid": "…" }                                      // host, when dealerAway
+{ "type": "move_on", "cid": "…", "from": "read" }                      // host, when dealerAway; from: as in `next`
 { "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host (lobby) 
 { "type": "play_again", "cid": "…" }                                   // host, from ending
 { "type": "leave", "cid": "…" }
@@ -94,16 +96,46 @@ Rules of the view:
 Server → phone, added: `{ "type": "gallery", "entries": [...] }` after `seat` (see Decisions).
 
 `next.from` must match the current phase/step or it is ignored (and acked), so a double tap never
-advances twice. The server replies `state` to everyone after any change, and `ack` to the sender.
+advances twice. `move_on.from` and the `cartoonId` of `caption` and `skip` work the same way (the step, or the cartoon, on
+screen at the tap; optional, sent by type or not at all). The server replies `state` to everyone after any change, and `ack` to the sender.
 
 ## Keys
 
 - Seat key: `localStorage['cc.seat.' + code]` = `{ pid, key }` issued by the server on the first hello
   in a room; sent back as `seat` to reclaim the seat.
 - `localStorage['cc.name']`, `cc.seen` (array of ids, capped 2000), `cc.career` (`{rating, games,
-  seenLines}`), `cc.gallery` (array of framed entries), `cc.seal.<code>` (the sealed copy + boot).
+  seenLines}`), `cc.gallery` (array of framed entries), `cc.seal.<code>` (the sealed copy + boot), `cc.phone` (the join token).
 
 ## Decisions
+
+### The connection (Dec 29, after the sweep)
+
+- **Order on a connection.** `welcome` (server) → `restore` (only when `welcome.boot` differs from the `boot` kept with this
+  phone's copy) → `hello` → `seat` → the outbox. The phone sends nothing else before its `seat` arrives, so a caption or a bet
+  tapped during a restart waits for the table to be back.
+- **Which copy wins.** The first copy in brings the room back. A copy of the same game (`createdAt`) sealed later replaces it
+  while nobody has acted, and for 60 s after the first restore (`RESTORE_WINDOW_MS`) even if someone has, unless the table has
+  already got further than that copy (game, round, deal, step). What players did since the restore is then put onto the newer
+  copy: someone who joined or left stays joined or left; any other action is applied again only at the exact moment it was made
+  at (same step, cartoon and list). Otherwise the copy already has that step played, and the copy stands. After 60 s a table
+  that has been played on is never replaced.
+- **Refused copies.** `error` with `reason: "bad_copy"` (the phone still says `hello`: another copy may have brought the room
+  back) or `"other_game"` (the code is another table's now; the phone does not say hello).
+- **The outbox belongs to a room.** An entry goes only to the room it was sent in and is dropped on leaving. `leave` is sent once
+  and never queued. `caption_check` settles the first send.
+- **Refused entry.** An `error` answering a `hello` (or close 4003) ends the connection: the phone drops the seat, the copy and
+  `cc.room`, and shows Join with the reason.
+- **One seat, one tab.** Close 4000 (the seat was taken by another tab) is not reconnected. The page shows "This game is open in
+  another tab." and "Use this one".
+- **An old page.** When `welcome.build` is not the page's `window.CC_BUILD` the page reloads itself, once per build and tab
+  (`sessionStorage` `cc.reloaded`), taking the join under way, the outbox and the draft along (`cc.carry`).
+- **The address.** `/g/CODE` while seated, `/` after leaving, removal or a lost seat. Leaving deletes `cc.seat.<code>`, so a
+  reload does not go back.
+- **Join token.** `hello.join` (16–64 characters, random per phone). A hello with no valid seat key but a token this room has
+  seated gets that seat again: its `seat` was lost on the way. One token per seat; it goes with the seat key on leave or removal, and it
+  travels in the sealed copy.
+- **A caption waiting on the spelling question** is held by the server. If the writing ends first (the clock, or that phone off
+  for 25 s), it is filed as sent, uncorrected. An answer replaces it; a new cartoon drops it.
 
 ### The reveal, rebuilt (Dec 29, owner's ruling after play)
 
@@ -249,7 +281,7 @@ Added after review round 2 (Dec 25 2026, qa/RULINGS_R2.md; the engine/server imp
 - **Sealed copy (S2).** The copy leaves out `players[].seen` and `players[].career.seenLines` (both come back in the next
   `hello` and are merged by `connect`) and carries the last 200 cids. A copy that would exceed 31 KB is not sent (logged).
 - **Restore (REVIEW2_ENG 17).** `restore` for a code now held by a *different* game (a fresh room on the same code, or
-  another night's copy) answers `error "That copy can’t be used."` instead of acking into a stranger's room.
+  another night's copy) answers `error "That copy can’t be used."` (`reason: "other_game"`) instead of acking into a stranger's room.
 - **Client address (S1).** The per-address key is `True-Client-IP`, else `CF-Connecting-IP`, else the FIRST `X-Forwarded-For`
   entry, else the socket; the server logs the header it used for the first 20 connections after boot.
 - **Living assets (S9).** `cartoon.living.bg` / `.m` are content-hashed file names (`card_143_bg.5ce919d1.jpg`,
@@ -264,12 +296,12 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
   `{ "type": "seat", "code": "WXYZ", "pid": "p_ab12", "key": "<random>", "seat": { "pid": "p_ab12", "key": "<random>" } }`.
   Store `seat` (or `{pid,key}`) as `cc.seat.<code>`. In `hello`, `seat` may be the bare key string or the stored object; the
   server finds the seat by key. A wrong or unknown key is simply a new seat (the name gets a " 2" if taken).
-- **Welcome / boot.** On connection the server sends `{ "type": "welcome", "boot": "<boot id>" }`. A different `boot` than
-  the one stored with `cc.seal.<code>` means the server restarted.
+- **Welcome / boot.** See "The connection". A different `boot` than the one stored with `cc.seal.<code>` means the server
+  restarted.
 - **Unknown room.** `hello` for a room the server does not know answers `{ "type": "error", "message": "That room doesn’t
-  exist.", "reason": "no_room", "cid": … }`. The phone then sends `restore { data }` (its latest `seal.data`); the server
+  exist.", "reason": "no_room", "cid": … }`. A phone that has not offered its copy yet then sends `restore { data }` (its latest `seal.data`); the server
   answers `ack { cid, restored: "WXYZ" }` (or an `error` if the copy is unusable), and the phone sends `hello` again with
-  its seat. First copy in wins; a newer copy replaces a restored room only while nobody has acted on it. Copies older
+  its seat. Which copy wins: "The connection". Copies older
   than 6 h are refused. The sealed copy is AES-256-GCM (authenticated, and unreadable on the phone: it holds the real caption
   and every bet), keyed from `RESTORE_KEY`.
 - **Pings.** The phone's `{type:'ping'}` gets `{type:'pong'}`. The server also sends `{type:'ping'}` every 25 s (ignore it or

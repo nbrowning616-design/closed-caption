@@ -15,7 +15,7 @@ const LIVE = document.getElementById('live');
 const BUILD = window.CC_BUILD || '';
 
 export const S = {
-  route: 'home',          // home | join | host | gallery | howto | game
+  route: 'home',          // home | join | host | gallery | howto | game | elsewhere (open in another tab)
   view: null, you: null,
   staged: [], stagedKey: null,     // staged bet chips and the phase/round they belong to
   error: null, busy: false,
@@ -115,6 +115,10 @@ function StepBtn(g, label, onclick, attrs = {}) {
   return Primary(label, onclick, Object.assign({}, attrs, hold, attrs.disabled ? { disabled: true } : {}));
 }
 
+// The step a tap is meant for, by the names `next.from` uses: the server ignores a tap whose step is already over
+const stepOf = (g) => (g.phase === 'ending' ? `ending:${g.step || 0}` : g.phase === 'flip' && g.flipped ? 'flipped' : g.phase);
+const cardId = () => (G() && G().cartoon ? G().cartoon.id : undefined);   // the cartoon a caption or a skip is meant for
+
 // ---------- lookups ----------
 const G = () => S.view;
 const me = () => (G() ? G().players.find((p) => p.id === S.you) : null);
@@ -168,6 +172,7 @@ export function render() {
     case 'host': screen = Join(true); break;
     case 'gallery': screen = Gallery(); break;
     case 'howto': screen = Howto(); break;
+    case 'elsewhere': screen = Elsewhere(); break;
     default: screen = G() ? Game(oldPrint) : Home();
   }
   const key = `${S.route}:${S.route === 'game' && G() ? G().phase + (G().phase === 'ending' ? ':' + endingKind(G()) : '') : ''}`;
@@ -522,7 +527,7 @@ function Chip(pid, cls = '', extra = {}) {
 // inline — "Leave the table? Leave · Stay" — for 4 s; the second Leave sends `leave`, clears the seat and goes Home.
 // A host leaving passes the host (the server); a dealer leaving is the dealer-away flow. Not in the How to play.
 const LEAVE_ASK_MS = 4000;
-function leaveTable() { clearTimeout(S.leaveTimer); clearTimeout(S.returnTimer); S.leaveAsk = 0; S.returning = null; net.leaveRoom(); S.view = null; S.error = null; go('home'); }
+function leaveTable() { net.leaveRoom(); offTable(); S.error = null; go('home'); }
 function askLeave() {   // the Leave control, and the phone's own Back at a table
   S.leaveAsk = now(); clearTimeout(S.leaveTimer);
   S.leaveTimer = setTimeout(() => { S.leaveAsk = 0; if (S.route === 'game') render(); }, LEAVE_ASK_MS);
@@ -586,7 +591,25 @@ function Home() {
       ? h('p', { class: 'rating returning-line', style: 'display:flex;justify-content:center;align-items:center;gap:4px' }, `Back to room ${S.returning}.`, TextBtn('Leave', leaveNow))
       : rating ? h('p', { class: 'rating num' }, h('a', { href: '/rules.html#rating', 'aria-label': `${rating}. What the rating means` }, rating)) : h('p', { class: 'rating' }, ''));   // B34(a): the number explains itself one tap away
 }
-function leaveNow() { S.returning = null; clearTimeout(S.returnTimer); net.leaveRoom(); S.view = null; S.error = null; go('home'); }
+const leaveNow = leaveTable;
+
+// Whatever this phone still held of the table it is no longer at: the view, the clocks, the prompt; Join asks for a code again
+function offTable() {
+  clearTimeout(S.leaveTimer); clearTimeout(S.returnTimer); clearTimeout(S.netTimer);
+  S.leaveAsk = 0; S.returning = null; S.netDown = 0; S.busy = false; S.errorSticky = false;
+  S.view = null; S.serverView = null; S.typo = null; S.draft = ''; S.sentDraft = null;
+  S.codeDraft = null; S.codeTyped = true; S.via = null;
+}
+// The same game, open twice on this phone: only one of them has the seat
+function Elsewhere() {
+  return h('main', { class: 'screen scrolls' },
+    h('header', { class: 'head', style: 'justify-content:center' }, h('span', { class: 'wordmark' }, 'Closed Caption')),
+    h('p', { class: 'line ink', style: 'margin-top:28px' }, 'This game is open in another tab.'),
+    Primary('Use this one', () => {
+      if (net.takeOver()) { S.returning = net.currentRoom(); S.returningSince = 0; S.returnLink = true; }   // the same way back as after a reload
+      go('home');
+    }, { style: 'margin-top:28px' }));
+}
 
 // ---------- Join / Host ----------
 function Join(create) {
@@ -755,7 +778,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // the card leaves ≥ 170 px (fitCardPrint), hidden otherwise (360×640 with a long card)
     if (cardShown) { const card = act.querySelector('.steal-card'); if (card) card.after(fig); }
     if (g.dealerAway && (g.moverId ? g.moverId === S.you : isHost()) && !isDealer()) {
-      act.appendChild(Secondary(`Move on without ${dealerName()}`, () => once('move_on', () => send({ type: 'move_on' }))));
+      act.appendChild(Secondary(`Move on without ${dealerName()}`, () => once('move_on', () => send({ type: 'move_on', from: stepOf(g) }))));
     }
     return screen;
   } finally {
@@ -957,7 +980,7 @@ function Write(g, moment) {
     parts.push(h('p', { class: 'sent-caption asking' }, marked));
     parts.push(h('p', { class: 'line ink' }, 'Fix the spelling? ', t.typos.map((x, i) => h('span', null, i ? ', ' : '', h('i', null, x.from), ' → ', h('i', null, x.to)))));
     const answer = (fix) => {
-      S.captionCid = send({ type: 'caption', text: S.draft, [fix ? 'fix' : 'keep']: true });
+      S.captionCid = send({ type: 'caption', text: S.draft, cartoonId: cardId(), [fix ? 'fix' : 'keep']: true });
       S.typo = null; S.sentDraft = tidyDraft(S.draft, fix ? t.typos : []); render();
     };
     parts.push(h('div', { class: 'btn-row' }, Secondary('Keep it', () => answer(false)), Primary('Fix it', () => answer(true))));
@@ -968,7 +991,7 @@ function Write(g, moment) {
     const label = g.skipVotes > 0 ? `Skip this cartoon · ${g.skipVotes} of ${g.skipNeeded || Math.ceil(seated(g).length / 2)}` : 'Skip this cartoon';
     return TextBtn(label, () => once('skip', () => {
       const on = !mySkip;
-      send({ type: 'skip', on });
+      send({ type: 'skip', on, cartoonId: cardId() });
       if (!S.demo && m) { m.skip = on; g.skipVotes = Math.max(0, (g.skipVotes || 0) + (on ? 1 : -1)); render(); }
     }), { 'aria-pressed': String(!!mySkip), style: 'margin-left:-8px' });
   };
@@ -984,7 +1007,7 @@ function Write(g, moment) {
     if (e) e.preventDefault();
     const text = S.draft.trim();
     if (!text || cpLen(S.draft) > 100) return;
-    S.captionCid = send({ type: 'caption', text });
+    S.captionCid = send({ type: 'caption', text, cartoonId: cardId() });
     S.sentDraft = tidyDraft(text);
     if (S.demo) return;
     m.wrote = true; render();   // optimistic: the waiting line until the state arrives
@@ -1570,7 +1593,7 @@ function Ending(oldPrint) {
     else if (g.dealerAway && g.moverId === S.you) {
       // REVIEW4_ENG S1: the host's phone has been off DEALER_AWAY_MS in the ending; this phone may move the table on
       // (the vote step still waits for the vote to close on its own clock, so the button waits with it)
-      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on' })), waits ? { disabled: true } : {}));
+      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on', from: stepOf(g) })), waits ? { disabled: true } : {}));
     } else if (!waits) foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));   // M2: the vote line already says what the table waits on
   } else {
     if (hostMe) foot.appendChild(Primary('Play again', () => once('play_again', () => send({ type: 'play_again' }))));
@@ -1632,6 +1655,7 @@ function wire() {
     dropOldDraft(m.game);
     if (S.returning) {
       // An automatic return gets a short beat on the home screen ("Back to room WXYZ." with Leave) before the table
+      takeCarried(m.game);
       const left = 1500 - (Date.now() - S.returningSince);
       if (left > 0) {
         clearTimeout(S.returnTimer);
@@ -1653,15 +1677,34 @@ function wire() {
     render();
   });
   net.on('error', (m) => {
+    if (m.refused) { notSeated(m); return; }
     S.busy = false; S.error = m.message || 'That didn’t take. Try again.'; S.errorAt = now(); S.errorSticky = false;
     if (S.view && S.serverView) S.view = JSON.parse(S.serverView);   // undo any optimistic tap the server refused
-    if (S.returning) { S.returning = null; clearTimeout(S.returnTimer); net.disconnect(); }   // the room is gone: stay home, quietly
-    else if (S.route === 'game' && !S.view) S.route = 'join';
-    if (S.route === 'join' && m.reason === 'no_room') S.codeTyped = true;   // the greeted table is gone: the code field comes back
     render();
   });
+  // The server will not seat this phone (net.js has let go of the seat and the address). Off a table, or back from a link: Join,
+  // with the reason. A quiet return to the last room from the home screen stays home. A first try stays on its form.
+  function notSeated(m) {
+    const quiet = !!S.returning && !S.returnLink, was = !!S.view || !!S.returning;
+    const why = m.held && m.reason === 'no_room' ? `Room ${m.room} has closed.` : m.message || 'That didn’t take. Try again.';
+    S.busy = false;
+    if (was) offTable();
+    if (m.held && m.reason !== 'no_room') S.codeDraft = m.room;   // the table is still there (full): the code stays in the box
+    if (m.reason === 'no_room') S.codeTyped = true;   // the greeted table is gone: the code field comes back
+    S.error = quiet ? null : why; S.errorAt = now();
+    if (was && !quiet) go('join'); else render();
+  }
+  // Mid-caption the page reloaded itself for an update, or another tab had the seat: what was typed comes back, if its cartoon is still up
+  function takeCarried(g) {
+    const c = S.carry; S.carry = null;
+    if (!c || g.phase !== 'write' || c.code !== g.code || !g.cartoon || c.cartoonId !== g.cartoon.id) return;
+    S.draft = c.draft || ''; S.sentDraft = c.sentDraft || null; S.captionCid = c.captionCid || null;
+  }
+  const draftNow = () => { const g = S.view; return g && g.phase === 'write' && g.cartoon ? { code: g.code, cartoonId: g.cartoon.id, draft: S.draft, sentDraft: S.sentDraft, captionCid: S.captionCid } : null; };
+  net.on('replaced', () => { S.carry = draftNow(); offTable(); S.error = null; go('elsewhere'); });
+  net.on('reload', (carry) => { carry.app = draftNow(); });
   net.on('ack', (m) => { if (m && m.text && S.captionCid && m.cid === S.captionCid) { S.sentDraft = m.text; if (S.route === 'game') render(); } });
-  net.on('kicked', () => { S.view = null; S.error = 'The host removed you from the table.'; go('join'); });   // go(): a demo under it stops (D9)
+  net.on('kicked', () => { offTable(); S.error = 'The host removed you from the table.'; go('join'); });   // go(): a demo under it stops (D9)
   // The answer to this phone's last send and no other: a question about a skipped cartoon's caption is dropped
   net.on('caption_check', (m) => { if (m.cid && m.cid !== S.captionCid) return; S.typo = m; render(); });
   net.on('gallery', () => { if (S.route === 'gallery') render(); });
@@ -1717,10 +1760,17 @@ export function boot() {
   // Back to a seat this phone holds: the room in the address, or (no code in the address) the last room
   const room = net.store.get('cc.room', null);
   const seatFor = (c) => c && net.store.get('cc.seat.' + c, null);
-  const back = urlCode ? (seatFor(urlCode) ? urlCode : null) : (seatFor(room) ? room : null);
+  const carry = net.carried;                                  // this page reloaded itself for an update
+  S.carry = (carry && carry.app) || null;
+  const going = (carry && carry.want) || null;                 // where it was going: back to a seat, or a first hello
+  const code = (going && going.code) || urlCode;
+  const back = code ? (seatFor(code) ? code : null) : going ? null : (seatFor(room) ? room : null);
   if (back && net.getName()) {
-    S.returning = back; S.returningSince = Date.now();
+    S.returning = back; S.returningSince = carry ? 0 : Date.now(); S.returnLink = !!code;
     net.hello({ name: net.getName(), code: back, create: false });
+  } else if (going) {
+    S.route = going.create ? 'host' : 'join'; S.codeDraft = going.code; S.nameDraft = going.name; S.busy = true;
+    net.hello(going);
   } else if (urlCode) { S.route = 'join'; S.codeDraft = urlCode; }
   firstRoute = S.route;
   render();

@@ -1,23 +1,23 @@
-// net.js — the socket. hello / outbox with cids and acks / heartbeat / liveness / reconnect / seal + restore.
-// Also the phone's own memory: cc.name, cc.seat.<code>, cc.seen, cc.career, cc.gallery, cc.seal.<code>.
+// net.js — the socket. welcome → (restore) → hello → seat → outbox; cids and acks / heartbeat / liveness / reconnect.
+// Also the phone's own memory: cc.name, cc.seat.<code>, cc.seen, cc.career, cc.gallery, cc.seal.<code>, cc.phone.
 
 const listeners = {};
 export function on(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }
 function emit(type, data) { for (const fn of listeners[type] || []) fn(data); }
 
 // ---------- storage: localStorage behind try/catch, with an in-memory fallback (private mode, full, disabled) ----------
-const mem = new Map();
+const mem = new Map();   // only what localStorage would not take: anything else is read fresh, so two tabs of one phone agree
 export const store = {
   get(k, d) {
-    try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch (e) { /* fall through */ }
-    return mem.has(k) ? mem.get(k) : d;
+    if (mem.has(k)) return mem.get(k);
+    try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch (e) { /* off, or not ours */ }
+    return d;
   },
   set(k, v) {
-    mem.set(k, v);
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or private: memory keeps it for this page */ }
+    try { localStorage.setItem(k, JSON.stringify(v)); mem.delete(k); } catch (e) { mem.set(k, v); /* full or private: kept for this page */ }
   },
   del(k) { mem.delete(k); try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
-  keys() { try { return Object.keys(localStorage); } catch (e) { return [...mem.keys()]; } },
+  keys() { try { return [...new Set([...Object.keys(localStorage), ...mem.keys()])]; } catch (e) { return [...mem.keys()]; } },
 };
 export const getName = () => store.get('cc.name', '');
 export const setName = (n) => store.set('cc.name', n);
@@ -33,6 +33,14 @@ export function codeFromUrl() {
   const q = new URLSearchParams(location.search).get('code');
   return q ? q.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) : null;
 }
+// The address follows the room: /g/CODE while seated (so a reload comes back to the table), / once out of it. Same history
+// entry, same state: nothing here is a step Back can undo.
+function setAddress(code) {
+  if (!code) window.CC_ROOM = null;   // the room the page was served for is no longer where this phone is going
+  const path = code ? `/g/${code}` : '/';
+  if (location.pathname === path && !location.search) return;
+  try { history.replaceState(history.state, '', path); } catch (e) { /* not allowed here: the address stays */ }
+}
 // How this phone arrived: a QR (?via=qr), a link (/g/CODE or ?via=link), or a code typed by hand.
 export function viaFromUrl() {
   const v = new URLSearchParams(location.search).get('via');
@@ -40,13 +48,43 @@ export function viaFromUrl() {
   return codeFromUrl() ? 'link' : null;
 }
 
+// ---------- a page older than the server ----------
+// The server names its build in `welcome`. A page from before an update may not know a step of the game the server now has, so
+// it reloads: once per build and tab (cc.reloaded), so two servers in the middle of an update can never keep it reloading.
+// What was under way comes along in cc.carry: the table it was joining, the unacked messages, and what the app adds (the draft).
+const inTab = (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) || d; } catch (e) { return d; } };
+function staleBuild(build) {
+  const mine = window.CC_BUILD;
+  if (!build || !mine || mine.startsWith('__') || build === mine) return false;
+  if (new URLSearchParams(location.search).has('fixture')) return false;
+  const done = inTab('cc.reloaded', []);
+  if (done.includes(build)) return false;
+  try { sessionStorage.setItem('cc.reloaded', JSON.stringify([...done, build])); } catch (e) { return false; }
+  return inTab('cc.reloaded', []).includes(build);   // no memory of having done it, no reload
+}
+function reloadPage() {
+  const carry = { at: Date.now(), want, outbox: outbox.slice() };
+  emit('reload', carry);
+  try { sessionStorage.setItem('cc.carry', JSON.stringify(carry)); } catch (e) { /* the seat is in localStorage; only the draft is lost */ }
+  disconnect();
+  location.reload();
+}
+// What the page before this one was doing, for the app's boot; null on an ordinary load
+export const carried = (() => {
+  const c = inTab('cc.carry', null);
+  try { sessionStorage.removeItem('cc.carry'); } catch (e) { /* ignore */ }
+  return c && Date.now() - c.at < 60000 ? c : null;
+})();
+
 // ---------- connection ----------
 let ws = null;
 // cids are deduped per seat on the server, so they must never repeat across page loads: a random prefix per load
 // (a counter in sessionStorage would start over in a new tab and the first messages would be dropped as repeats).
 let cidN = 0;
 const CID_RUN = Math.random().toString(36).slice(2, 8);
-const outbox = [];          // [{cid, msg, at}] unacked
+// Unacked messages: [{cid, msg, at, room}]. Each belongs to the room it was sent in and is never sent into another; nothing
+// goes out before this socket has its seat there (`seated`), so what is tapped during a restart waits for the table to be back.
+const outbox = carried && Array.isArray(carried.outbox) ? carried.outbox : [];
 const OUTBOX_MAX_AGE = 15000;   // a message older than this is not replayed on a reconnect (REVIEW_ENG 1)
 const DEAD_AFTER = 40000;       // no message from the server for this long = a dead socket (REVIEW_ENG 2)
 const CONNECT_MS = 10000;       // a handshake with no reply for this long is abandoned (REVIEW3_ENG N2)
@@ -56,7 +94,12 @@ let want = null;            // the hello we re-send on every (re)connect
 let offset = 0;             // serverNow - Date.now()
 let closedByUs = false;
 let room = null;            // current code
-let restoring = false;
+let seated = null;          // the room this socket holds a seat in (null until its `seat` arrives)
+let boot = null;            // this socket's server (its welcome); null until then
+let helloCid = null;        // the hello waiting for its answer
+let restoreCid = null;      // the sealed copy waiting for its answer
+let offered = false;        // this socket has offered its copy
+let parked = false;         // the game is open in another tab, which has the seat: no reconnecting until takeOver()
 let lastMsgAt = 0;
 let hiddenAt = 0;
 
@@ -73,16 +116,18 @@ function raw(obj) {
 export function send(msg) {
   const cid = nextCid();
   const m = Object.assign({ cid }, msg);
-  outbox.push({ cid, msg: m, at: Date.now() });
-  raw(m);
+  if (!room) return cid;    // no table: nobody to tell
+  outbox.push({ cid, msg: m, at: Date.now(), room });
+  if (seated === room) raw(m);
   return cid;
 }
+function forgetSent(cid) { const i = outbox.findIndex((o) => o.cid === cid); if (i >= 0) outbox.splice(i, 1); }
 
 function flushOutbox() {
   const now = Date.now();
   // An entry past its age is not replayed; the app is told, so a caption or a bet that never landed is explained (S10)
   for (let i = outbox.length - 1; i >= 0; i--) if (now - outbox[i].at > OUTBOX_MAX_AGE) { const [o] = outbox.splice(i, 1); emit('dropped', o); }
-  for (const o of outbox) raw(o.msg);
+  for (const o of outbox) if (o.room === seated) raw(o.msg);
 }
 
 function wsUrl() {
@@ -92,7 +137,7 @@ function wsUrl() {
 
 export function connect() {
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
-  closedByUs = false;
+  closedByUs = false; seated = null; boot = null; helloCid = null; restoreCid = null; offered = false;
   try { ws = new WebSocket(wsUrl()); } catch (e) { scheduleReconnect(); return; }
   const sock = ws;
   lastMsgAt = Date.now();
@@ -103,11 +148,8 @@ export function connect() {
   }, CONNECT_MS);
   sock.addEventListener('open', () => {
     clearTimeout(watchdog);
-    backoff = 500;
     lastMsgAt = Date.now();
-    emit('open');
-    if (want) raw(helloMsg());
-    flushOutbox();
+    emit('open');           // the server speaks first: its welcome brings the hello (greet)
     clearInterval(heartbeat);
     heartbeat = setInterval(() => {
       if (sock !== ws) return;
@@ -122,10 +164,15 @@ export function connect() {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     handle(m);
   });
-  sock.addEventListener('close', () => {
+  sock.addEventListener('close', (ev) => {
     clearTimeout(watchdog);
     if (sock !== ws) return;
     clearInterval(heartbeat);
+    seated = null;
+    // 4000: another tab took this seat. Taking it back would only make the two fight over it, so this one stops and says so.
+    if (ev && ev.code === 4000) { ws = null; parked = true; outbox.length = 0; emit('replaced', { code: room }); return; }
+    // 4003: the server will not seat this phone (its error says why, and usually got here first)
+    if (ev && ev.code === 4003) { refused({ message: 'The table didn’t let this phone back in.' }); return; }
     emit('close');
     if (!closedByUs) scheduleReconnect();
   });
@@ -142,12 +189,12 @@ function scheduleReconnect(ms) {
 // Close whatever socket we hold (it may look open and be dead). Every caller reconnects (reconnectNow); a dropped
 // socket must never be the end of the story (REVIEW2_ENG 1).
 function dropSocket() {
-  const old = ws; ws = null;
+  const old = ws; ws = null; seated = null;
   clearInterval(heartbeat);
   if (old) { try { old.onclose = null; old.close(); } catch (e) { /* ignore */ } }
 }
 export function reconnectNow() {
-  if (closedByUs && !want) return;
+  if (!want || parked) return;
   dropSocket();
   backoff = 500;
   scheduleReconnect(0);
@@ -156,7 +203,8 @@ export function reconnectNow() {
 export const socketState = () => (ws && ws.readyState === 1 ? 'open' : ws && ws.readyState === 0 ? 'connecting' : 'down');
 
 export function disconnect() {
-  closedByUs = true; want = null; room = null;
+  closedByUs = true; want = null; room = null; seated = null; parked = false;
+  outbox.length = 0;        // what was not acked belonged to the room just left
   clearInterval(heartbeat); clearTimeout(reconnectTimer);
   if (ws) { try { ws.close(); } catch (e) { /* ignore */ } }
   ws = null;
@@ -167,7 +215,7 @@ function wireLifecycle() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
     const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
-    if (!want) return;
+    if (!want || parked) return;
     if (away > 5000 || !ws || ws.readyState !== 1) reconnectNow(); else raw({ type: 'ping' });
   });
   window.addEventListener('pageshow', (e) => { if (e.persisted && want) reconnectNow(); });
@@ -178,14 +226,53 @@ function wireLifecycle() {
 wireLifecycle();
 
 // ---------- hello ----------
+// This phone's own random token: a join whose reply never arrived is recognised by it, instead of making a second player
+function joinToken() {
+  let t = store.get('cc.phone', null);
+  if (typeof t !== 'string' || t.length < 16) {
+    t = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    store.set('cc.phone', t);
+  }
+  return t;
+}
+const sealOf = (code) => { const s = code ? store.get('cc.seal.' + code, null) : null; return s && s.data && Date.now() - (s.at || 0) < 6 * 3600 * 1000 ? s : null; };
+// Hello, once the server has said welcome. After a restart (another boot than the copy's) this phone's copy goes first: the
+// first phone back may hold an older one, and the server keeps the newest it is offered.
+function greet() {
+  if (!want || !boot) return;
+  const seal = sealOf(want.code);
+  if (seal && seal.boot !== boot && !offered) offer(seal); else raw(helloMsg());
+}
+function offer(seal) { offered = true; restoreCid = nextCid(); raw({ type: 'restore', cid: restoreCid, data: seal.data }); }
+// The server will not seat this phone: no reconnecting, and a seat it held there is gone. The app shows why.
+function refused(m) {
+  const code = want && want.code, held = !!(code && store.get('cc.seat.' + code, null));
+  if (code) forgetSeat(code);
+  if (held) setAddress(null);
+  disconnect();
+  emit('error', Object.assign({}, m, { refused: true, held, room: code || null }));
+}
+function forgetSeat(code) {
+  store.del('cc.seat.' + code); store.del('cc.seal.' + code);
+  if (store.get('cc.room', null) === code) store.del('cc.room');
+}
+// "Use this one": this tab takes the seat back from the other. False when the other tab has left the table since.
+export function takeOver() {
+  if (!want || !store.get('cc.seat.' + want.code, null)) { disconnect(); setAddress(null); return false; }
+  parked = false;
+  connect();
+  return true;
+}
+
 function helloMsg() {
   const code = want.code || null;
   const seat = code ? store.get('cc.seat.' + code, null) : null;
   const career = store.get('cc.career', { rating: null, games: 0, seenLines: [] });
+  helloCid = nextCid();
   const m = {
-    type: 'hello', cid: nextCid(),
+    type: 'hello', cid: helloCid,
     name: want.name, code, create: !!want.create,
-    seat, seen: store.get('cc.seen', []), career,
+    seat, seen: store.get('cc.seen', []), career, join: joinToken(),
   };
   if (want.via) m.via = want.via;
   return m;
@@ -195,9 +282,10 @@ function helloMsg() {
 export function hello(h) {
   want = { name: h.name, code: h.code ? h.code.toUpperCase() : null, create: !!h.create, via: h.via || null };
   setName(h.name);
-  room = want.code;
+  room = want.code; parked = false;
+  for (let i = outbox.length - 1; i >= 0; i--) if (outbox[i].room !== room) outbox.splice(i, 1);
   closedByUs = false;
-  if (ws && ws.readyState === 1) raw(helloMsg()); else connect();
+  if (ws && ws.readyState === 1) greet(); else connect();
 }
 
 // ---------- incoming ----------
@@ -206,9 +294,8 @@ let appliedEnding = store.get('cc.applied', []);
 function handle(m) {
   switch (m.type) {
     case 'ack': {
-      const i = outbox.findIndex((o) => o.cid === m.cid);
-      if (i >= 0) outbox.splice(i, 1);
-      if (m.restored && want) { restoring = false; raw(helloMsg()); }
+      forgetSent(m.cid);
+      if (m.cid === restoreCid) { restoreCid = null; if (want) raw(helloMsg()); }
       emit('ack', m);
       break;
     }
@@ -219,6 +306,7 @@ function handle(m) {
         room = g.code; want = want || { name: getName(), code: g.code };
         want.code = g.code; want.create = false;
         store.set('cc.room', g.code);
+        setAddress(g.code);
         if (m.you && m.seat) store.set('cc.seat.' + g.code, m.seat);
         if (Array.isArray(g.galleryEntries)) mergeGallery(g.galleryEntries);
       }
@@ -236,35 +324,42 @@ function handle(m) {
       break;
     case 'seat':
       if (m.code && (m.seat || m.key)) store.set('cc.seat.' + m.code, m.seat || { pid: m.pid, key: m.key });
+      if (want && (want.create || want.code === m.code)) { helloCid = null; room = seated = m.code; want.code = m.code; want.create = false; flushOutbox(); }
       break;
     case 'error': {
-      // A refused message must not be replayed on the next reconnect (REVIEW_ENG 1)
-      if (m.cid) { const i = outbox.findIndex((o) => o.cid === m.cid); if (i >= 0) outbox.splice(i, 1); }
-      // After a server restart the room is unknown: the first phone back restores it from its seal.
-      const unknown = m.reason === 'no_room' || m.code === 'no_room' || /doesn.t exist|unknown room|no such room|not found/i.test(m.message || '');
-      const seal = room ? store.get('cc.seal.' + room, null) : null;
-      if (unknown && seal && !restoring && Date.now() - (seal.at || 0) < 6 * 3600 * 1000) {
-        restoring = true;
-        send({ type: 'restore', data: seal.data });
-        setTimeout(() => { restoring = false; }, 2000);
+      if (m.cid) forgetSent(m.cid);   // a refused message must not be replayed on the next reconnect (REVIEW_ENG 1)
+      if (m.cid && m.cid === restoreCid) {
+        // The copy is no use. Another phone's may have brought the table back, so ask; but not in a stranger's room.
+        restoreCid = null;
+        if (m.reason === 'other_game') refused(m); else if (want) raw(helloMsg());
         break;
       }
-      if (unknown && room) { store.del('cc.room'); }
+      if (m.cid && m.cid === helloCid) {
+        // The room is unknown on the same server that sealed this phone's copy (it closed when every phone was off): offer it
+        const seal = (m.reason === 'no_room' || m.reason === 'limited') && !offered ? sealOf(room) : null;
+        if (seal) offer(seal); else refused(m);
+        break;
+      }
       emit('error', m);
       break;
     }
     case 'kicked':
-      if (room) { store.del('cc.seat.' + room); store.del('cc.seal.' + room); }
-      store.del('cc.room');
-      want = null; room = null;
+      if (room) forgetSeat(room);
+      setAddress(null);
+      disconnect();
       emit('kicked', m);
       break;
     case 'caption_check':
+      forgetSent(m.cid);   // answered with a question: the answer (Fix it / Keep it) is the message that counts now
       emit('caption_check', m);
       break;
     case 'pong':
     case 'ping':
+      break;
     case 'welcome':
+      if (staleBuild(m.build)) { reloadPage(); break; }
+      boot = m.boot; backoff = 500;
+      greet();
       break;
     default:
       emit(m.type, m);
@@ -339,8 +434,10 @@ function rememberFromView(m) {
   }
 })();
 
+// Leaving is said once, on this socket, and never replayed; the seat goes with it, so a reload does not walk back in.
 export function leaveRoom() {
-  if (room) send({ type: 'leave' });
+  if (room) { raw({ type: 'leave', cid: nextCid() }); forgetSeat(room); }
   store.del('cc.room');
+  setAddress(null);
   disconnect();
 }
