@@ -419,8 +419,9 @@ function rememberFromView(m) {
         while (c.seenLines.length > 400) c.seenLines.shift();
         store.set('cc.career', c);
       }
-      mergeGallery((g.ending.framed || []).map((f) => Object.assign({ at: serverNow() }, f)));
     }
+    // The night's one framed caption, once the vote (if there is one) has settled it; mergeGallery drops repeats
+    if (g.ending.framed) mergeGallery([Object.assign({ at: serverNow() }, g.ending.framed)]);
   }
 }
 

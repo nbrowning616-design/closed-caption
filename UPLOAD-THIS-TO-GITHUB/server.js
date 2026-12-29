@@ -233,7 +233,7 @@ function sealTag(room) {
   const g = room.game;
   return [g.phase, g.step, g.round, g.gameNo, g.players.length, g.players.map(p => p.id + (p.gone ? 'g' : '') + (p.connected ? '' : 'd')).join(','),
     Object.keys(g.subs).length, g.chips.length, g.captions.map(c => (c.beat ? 'b' : '-')).join(''), g.flipped, g.stolen ? g.stolen.chipId : '',
-    g.hostId, g.dealerId, JSON.stringify(g.settings), Object.keys(g.finaleVotes).length, Object.keys(room.keys).join(','), g.lastActivity].join('|');
+    g.cartoon ? g.cartoon.id : '', g.ending && g.ending.framed ? 'f' : '', g.hostId, g.dealerId, JSON.stringify(g.settings), Object.keys(g.finaleVotes).length, Object.keys(room.keys).join(','), g.lastActivity].join('|');
 }
 
 /* ── sending ── */

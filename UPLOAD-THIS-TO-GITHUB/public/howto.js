@@ -16,13 +16,13 @@ const P = [
 ];
 const YOU = 'p_you';
 const players = (o = {}) => P.map((p) => Object.assign({ score: 0, connected: true, away: false, wrote: false, placed: false, chipsLeft: 2, skip: false, fooled: 0 }, p, o[p.id] || {}));
-const cap = (key, letter, text, o = {}) => Object.assign({ key, letter, text, mine: false, faceDown: false, authorId: null, real: null, chips: [], votes: [], framed: false, revealed: false, points: [] }, o);
+const cap = (key, letter, text, o = {}) => Object.assign({ key, letter, text, mine: false, faceDown: false, authorId: null, real: null, chips: [], votes: [], beat: false, revealed: false, points: [] }, o);
 const chip = (id, ownerId, o = {}) => Object.assign({ id, ownerId, placedBy: ownerId, blind: true, stolen: false, fromId: null }, o);
 
 // The round, by stage: 0 read · 1 dropped · 2 stolen · 3 the Closed Caption turned, and the last chips · 4 the real one ·
 // 5 the votes. Your caption B is yours from the first list on.
 // Blind bets: Dana on B (yours); you both on C (the real one); Sam on B; Nick on the Closed Caption (Sam's fake).
-// Nick steals Dana's chip off B. Late: Nick and Dana both go on B, so B has three people to the real one's one, and is framed.
+// Nick steals Dana's chip off B. Late: Nick goes on B too, so B has three people to the real one's one, and beats it.
 function captions(stage) {
   const l = [
     cap('k2', null, null, { faceDown: true }),
@@ -42,7 +42,7 @@ function captions(stage) {
   if (stage >= 5) {
     Object.assign(l[1], { authorId: 'p_dana', revealed: true, real: false });
     Object.assign(cc, { authorId: 'p_sam', revealed: true, real: false, votes: ['p_nick'], points: [{ pid: 'p_sam', pts: 2, why: 'writer' }] });
-    Object.assign(b, { authorId: YOU, revealed: true, real: false, framed: true, votes: ['p_nick', 'p_sam', 'p_dana'], points: [{ pid: YOU, pts: 6, why: 'writer' }] });
+    Object.assign(b, { authorId: YOU, revealed: true, real: false, beat: true, votes: ['p_nick', 'p_sam', 'p_dana'], points: [{ pid: YOU, pts: 6, why: 'writer' }] });
   }
   return l;
 }
@@ -63,13 +63,13 @@ function view(o) {
 // staged / live / tappable. Clocks are durations (`timer`, `clock`, ms) and start when the step mounts, so the lesson never
 // shows a clock that has already run out (REVIEW3_DESIGN M3).
 // Ten beats: the deal and the write · the Closed Caption and the reading · the blind bets (waits for your taps) · the steal ·
-// the Closed Caption turned over · the last bets · the real caption · who wrote what, and the frame · the points · the end.
+// the Closed Caption turned over · the last bets · the real caption · who wrote what · the points · the end.
 function steps() {
   const done = { p_nick: { score: 0 }, p_sam: { score: 2 }, p_dana: { score: 0 }, p_you: { score: 10 } };
   const bet = (staged) => staged.length >= 2
-    ? 'Place when ready. Bets stay secret until the clock ends.'
-    : staged.length === 1 ? 'One more. Same caption: a Double Down. The Closed Caption: a Blind one.'
-      : 'Two chips. Tap the caption you think is real.';
+    ? 'Tap Place. Bets stay secret until the clock ends.'
+    : staged.length === 1 ? 'Add another, or tap Place and keep one for later. Two on one caption is a Double Down.'
+      : 'Two chips. Bet one or both on the caption you think is real.';
   return [
     { ms: 9000, live: true, draft: 'The trophy is for the equation. The cane is for the lecture.',
       idea: 'Everyone sees the same cartoon and writes a fake. The real caption is hidden.',
@@ -79,15 +79,15 @@ function steps() {
     // The betting waits for you: one tap stages a chip, a second on the same caption is the Double Down.
     { ms: 24000, tappable: true, staged: [], idea: bet,
       clock: 40000, v: view({ phase: 'bets', captions: captions(0) }) },
-    { ms: 11000, fresh: true, idea: 'Chips down. The dealer steals one: Nick takes Dana’s.',
+    { ms: 11000, fresh: true, idea: 'Say you put both on C. The dealer, Nick, now steals one chip: Dana’s.',
       v: view({ phase: 'stolen', captions: captions(2), myBet: { placed: true, chips: ['k4', 'k4'] }, stolen: { chipId: 'c1', fromId: 'p_dana', captionKey: 'k3' }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true, chipsLeft: 1 }, p_dana: { placed: true, chipsLeft: 1 }, p_sam: { placed: true, chipsLeft: 1 } }) }) },
-    { ms: 11000, fresh: true, idea: 'The Closed Caption turns from red to green. Green means turned over, not real.',
+    { ms: 11000, fresh: true, idea: 'The Closed Caption turns from red to green. It could still be real or fake.',
       v: view({ phase: 'flip', flipped: true, captions: captions(2).map((c) => (c.faceDown ? Object.assign(c, { text: 'Nobody told him the Nobel was a banquet.' }) : c)), players: players({ p_you: { chipsLeft: 0 }, p_nick: { chipsLeft: 1 } }) }) },
     { ms: 11000, idea: 'Kept a chip? Bet it now. It pays less, because you know more.',
       clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 0, placed: true }, p_dana: { chipsLeft: 1 }, p_sam: { chipsLeft: 1 } }) }) },
-    { ms: 11000, fresh: true, idea: 'Then the real caption, in black and gold. Chips on it score.',
+    { ms: 11000, fresh: true, idea: 'Then the real caption, in black and gold. An early chip on it pays 2, a late one 1.',
       v: view({ phase: 'real', flipped: true, captions: captions(4) }) },
-    { ms: 13000, idea: 'More votes than the real one? That fake is framed, and comes back at the end.',
+    { ms: 13000, idea: 'Your fake got more votes than the real one, so it beat it. One vote per person.',
       v: view({ phase: 'votes', flipped: true, captions: captions(5) }) },
     { ms: 11000, idea: 'Two points for every chip on your fake. Then the deal passes left.',
       v: view({ phase: 'scores', flipped: true, captions: captions(5), roundScores: { p_nick: 0, p_sam: 2, p_dana: 0, p_you: 10 }, players: players(done) }) },
@@ -124,7 +124,7 @@ export function startHowto(wrap, api, opts = {}) {
       // C24(b): from a room the way out is the table, not a new game
       wrap.append(
         h('div', null, h('p', { class: 'headline', style: 'font-size:34px' }, 'That’s it.'),
-          h('p', { class: 'note', style: 'margin-top:12px;font-size:16px' }, 'Three to eight phones. Most points wins. At the end, the fakes that beat the real caption come back, and the table picks the best.')),
+          h('p', { class: 'note', style: 'margin-top:12px;font-size:16px' }, 'Three to eight phones. Most points wins. At the end, the three best fakes come back. The table votes, and one gets framed.')),
         h('div', { class: 'stack' },
           returnTo === 'game'
             ? h('button', { class: 'btn btn-primary', onclick: () => go('game') }, 'Back to the table')
@@ -167,6 +167,7 @@ export function startHowto(wrap, api, opts = {}) {
   };
   wrap.addEventListener('click', (e) => {
     if (!alive() || i >= list.length) return;
+    if (list[i].tappable && e.target.closest('.action .btn-primary')) { step(1); return; }   // Place, in the lesson's betting: on to the next step
     if (e.target.closest('.print, .zoom, .howto-foot, button, .cap-tap')) return;
     // Left third: back a step. The rest: on.
     if (e.clientX < wrap.getBoundingClientRect().width / 3) { if (i > 0) step(-1); return; }

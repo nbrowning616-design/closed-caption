@@ -490,9 +490,9 @@ li.mine .cap-letter { color: var(--muted); }
 .tag { font-weight: 600; font-size: 14px; line-height: 1.2; border-radius: 2px; padding: 2px 7px; }
 .tag.gold { background: var(--gold); color: var(--ink); }
 .tag.green { background: var(--turned); color: #fff; }
-.tag.frame { background: var(--ink); color: var(--paper); }
+.tag.beat { background: var(--ink); color: var(--paper); }
 /* a framed fake wears a frame; the real one wears its black and gold */
-.votes-list li.framed { border: 5px double var(--ink); padding: calc(var(--pad) - 3px) 8px calc(var(--pad) - 3px) 2px; margin-bottom: 7px; }
+.votes-list li.beat { border: 2px solid var(--ink); padding: var(--pad) 8px var(--pad) 5px; margin-bottom: 7px; }   /* only a tag in the round; the frame itself is for the one that wins the night */
 .votes-list li.real { background: var(--night); color: #fff; border: 0; padding: var(--pad) 10px var(--pad) 7px; margin: 1px 0; }
 .votes-list li.real .n b { color: var(--gold); }
 .votes-list li.real .chip { box-shadow: 0 0 0 1.5px #fff; }
@@ -513,7 +513,7 @@ li.mine .cap-letter { color: var(--muted); }
 :is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list li:not(.more-cue) { grid-template-columns: 26px 1fr; column-gap: 8px; }
 :is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list .n b { font-size: 20px; }
 :is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list .by { column-gap: 7px; }
-:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list li.framed { margin-bottom: 3px; border-width: 3px; }
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list li.beat { margin-bottom: 3px; }
 /* and last, every row is one run of text (the count is beside it, so the dots need no "Picked by"), and the explaining line goes */
 .screen[data-fit="6"] .votes-list .by .pb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .screen[data-fit="6"] .votes-list .by { display: inline; }
@@ -663,22 +663,23 @@ li.mine .cap-letter { color: var(--muted); }
 .framed-card .by.with-share .btn-text { min-height: 44px; margin: -6px 0; }
 .framed-card .by.with-share .sep, .by.with-share.lone .sep { color: var(--rule); margin: 0 4px 0 8px; }   /* D3: a span on the baseline, not a ::before inside the control */
 .by.with-share.lone { color: var(--muted); margin-top: 10px; }
+.framed-card:not(.best) .print { border: 9px solid var(--ink); padding: 12px; }   /* the frame: a thick black one with a white mat, for the one caption that won the night and nothing else */
 .framed-card.best .print { border-color: var(--ink); }   /* C29: the ink frame, never the accent */
 .ending .provisional-note { text-align: center; margin-top: 12px; }   /* C31(a) */
 .framed-card { text-align: center; display: flex; flex-direction: column; align-items: center; min-height: 0; }
 .framed-card .print { display: inline-block; max-width: 100%; min-height: 0; }
 .framed-card .print img { max-height: 42vh; width: auto; max-width: 100%; }
 .framed-card .caption { margin: 12px auto 0; max-width: 28em; text-wrap: balance; }
+.framed-why { text-align: center; margin-top: 8px; }
+.vote-lead { text-align: center; font-size: 17px; line-height: 1.3; margin: 0 0 10px; text-wrap: balance; }
+.framed-card:not(.best) .caption { font-size: 23px; line-height: 1.2; margin-top: 14px; }
 .framed-card .by { color: var(--muted); margin-top: 6px; }
 .framed-card.small .print img { max-height: 22vh; }
 .vote-list li { border-bottom: 1px solid var(--rule); }
-.vote-list button { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 16px 0 14px; min-height: 48px; border-radius: 2px; transition: background-color var(--fast) var(--ease); }
+.vote-list button { --thumb: min(124px, 17vh); width: 100%; min-height: 48px; border-radius: 2px; transition: background-color var(--fast) var(--ease); display: grid; grid-template-columns: var(--thumb) 1fr; column-gap: 14px; row-gap: 2px; align-content: center; text-align: left; padding: 9px 0; }   /* two or three finalists: one row each, the cartoon beside its caption */
 .vote-list button:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .vote-list button:not([disabled]):active .print { border-color: var(--ink); }
 .vote-list button.own .print { opacity: 0.6; }
-.vote-list .print { display: block; position: relative; width: 36%; padding: 6px; aspect-ratio: 1 / 1; }
-.vote-list .print img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
-.vote-list .caption { display: block; font-size: 17px; max-width: 28em; text-wrap: balance; }
 /* The vote's waiting line: the sentence left, the clock right, tabular (REVIEW5_DESIGN M2) */
 .ending .vote-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; }
 .ending .vote-line .clock { flex: none; font-size: 20px; line-height: 1; color: var(--ink); min-width: 1.6em; text-align: right; }
@@ -687,11 +688,11 @@ li.mine .cap-letter { color: var(--muted); }
 .vote-list button[aria-pressed="true"] .caption { font-weight: 500; }   /* D8: your vote in ink and words; the accent is for FRAMED */
 .vote-list button[aria-pressed="true"] .print { border-color: var(--ink); }
 .vote-list button[aria-pressed="true"] .by { color: var(--ink); }
-.vote-list.three button { display: grid; grid-template-columns: 76px 1fr; column-gap: 14px; row-gap: 2px; align-content: center; text-align: left; padding: 7px 0; }   /* three to six on the ballot: one row each, the cartoon beside its caption */
-.vote-list.three .print { width: 76px; padding: 4px; grid-row: 1 / span 2; align-self: center; }
-.vote-list.three .print img { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
-.vote-list.three .caption { font-size: 18px; line-height: 1.25; align-self: end; margin: 0; }
-.vote-list.three .by { align-self: start; }
+.vote-list.two button { --thumb: min(168px, 25vh); }
+.vote-list .print { display: block; position: relative; aspect-ratio: 1 / 1; width: var(--thumb); padding: 4px; grid-row: 1 / span 2; align-self: center; }
+.vote-list .print img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; }
+.vote-list .caption { display: block; font-size: 19px; line-height: 1.25; align-self: end; margin: 0; }
+.vote-list .by { align-self: start; }
 .ending.vote .body { overflow-y: auto; scrollbar-width: none; min-height: 0; }
 .ending.vote .body::-webkit-scrollbar { display: none; }
 .ending.fixed .foot { margin-top: 14px; }

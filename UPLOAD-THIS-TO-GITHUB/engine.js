@@ -134,6 +134,7 @@ function createGame(opts = {}) {
     lengthAuto: false,      // B14: the engine set Once around for a big table; it reverts if the table shrinks before Start
     lastGame: null,         // B16: { winnerNames, nightWinner } after Play again, until Start
     best: {},               // B32(b)/C32: pid → { caption, fooled (people), chips, cartoonId, round }, each player's fake that fooled the most people this game
+    nextUpNow: null,
     dealerAwayNow: false,   // kept on the game so the moment the dealer counts as away is a change (and is broadcast)
     error: null, changed: false,
   };
@@ -254,10 +255,16 @@ function connect(game, a, now) {
   if (!p) return fail(game, 'Not at this table.');
   if (p.gone && game.phase !== 'lobby') p.fromRound = Math.max(p.fromRound, game.round + 1);   // back after being gone: next round
   if (p.gone && game.players.filter(x => seated(x) && x.id !== p.id).length >= MAX_PLAYERS) return fail(game, 'That table is full.');
+  if (p.gone && game.players.some(x => x !== p && seated(x) && x.color === p.color)) p.color = freeColor(game);   // back after 15 minutes: the color may have gone to someone new
   p.connected = true; p.disconnectedAt = null; p.gone = false;
   if (game.phase === 'write' && game.timerPaused) { game.timerPaused = false; game.timerEnd = now + game.settings.timer * 1000; }   // R14: the clock resumes, fresh
   if (a.seen) p.seen = cleanSeen([...(p.seen || []), ...a.seen]);
-  if (a.career) p.career = cleanCareer(a.career);
+  if (a.career) p.career = newerCareer(p.career, cleanCareer(a.career));
+}
+// A phone that was off when the game ended says hello with the rating from before it; the room's own is a game ahead and stays
+function newerCareer(mine, theirs) {
+  if (!theirs || !mine || theirs.games >= mine.games) return theirs || mine;
+  return { ...mine, seenLines: Rating.cleanSeenLines([...theirs.seenLines, ...mine.seenLines]) || [] };
 }
 function disconnect(game, a, now) {
   const p = player(game, a.pid);
@@ -722,7 +729,8 @@ function voters(game, now) {
 }
 const voteOpen = (game) => game.phase === 'ending' && game.step === 2 && game.ending.finalists.length >= 2 && !game.ending.voteClosed;
 function votesIn(game, now) {
-  return now - game.phaseAt >= VOTE_MS || voters(game, now).every(p => game.finaleVotes[p.id] !== undefined);
+  if (now - game.phaseAt >= VOTE_MS) return true;
+  return game.players.some(p => seated(p) && on(p, now, game)) && voters(game, now).every(p => game.finaleVotes[p.id] !== undefined);
 }
 function endingNext(game, now) {
   if (game.step === 0) return setPhase(game, 'ending', now, 1);
@@ -819,6 +827,7 @@ function settle(game, now) {
   const awaited = away && player(game, waitedOnId(game));
   if (awaited && !awaited.gone && !game.dealerAwayNow) say(game, `${firstName(awaited)}’s phone has gone quiet.`, now);   // R12 (the host in the ending, S1)
   game.dealerAwayNow = away;
+  game.nextUpNow = nextDealerId(game, now);   // on the game, so "Sam deals next" is corrected on every phone when Sam's has been off two minutes
   // R7: the vote closes on its own when everyone has voted or the clock runs out (a change, so it is broadcast)
   if (voteOpen(game) && votesIn(game, now)) { game.ending.voteClosed = true; resolveNight(game); }
 }
@@ -837,7 +846,7 @@ function nextDeadline(game, now = Date.now()) {
     if (p.connected || !p.disconnectedAt || p.gone) continue;
     const base = p.disconnectedAt;
     if (game.phase === 'write' || BETTING.has(game.phase) || voteOpen(game)) tick(base + awayWait(game));   // the table moves on without an off phone
-    if (p.id === game.dealerId && IN_ROUND.has(game.phase)) tick(base + DEALER_AWAY_MS);
+    if (IN_ROUND.has(game.phase)) tick(base + DEALER_AWAY_MS);
     if (p.id === game.hostId && endingWaitsOnHost(game)) tick(base + DEALER_AWAY_MS);   // S1: the moment the table may move on without the host
     if (p.id === game.hostId && onlyHostMoves(game)) tick(base + HOST_AWAY_MS);
     tick(base + GONE_MS);

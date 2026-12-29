@@ -810,6 +810,7 @@ test('a refused tap can still find something due: what changed goes out, the tap
   assert.equal(e.type, 'error');
   assert.equal((await phones[2].stateWhere(g => g.step === 2 && g.ending && g.ending.framed)).game.ending.voteOpen, false);
   assert.equal(phones[2].msgs.filter(m => m.type === 'error').length, 0);
+  assert.ok((await phones[2].wait(m => m.type === 'seal' && S.unseal(m.data).game.ending && S.unseal(m.data).game.ending.framed)), 'and the phones’ copy has the winner: a restart now cannot reopen the vote');
   phones.forEach(p => p.close());
 });
 

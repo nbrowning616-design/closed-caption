@@ -15,7 +15,7 @@ const P = {
 function player(base, o = {}) {
   return Object.assign({
     score: 0, connected: true, away: false, wrote: false, placed: false,
-    chipsLeft: 2, skip: false, fooled: 0, framed: 0,
+    chipsLeft: 2, skip: false, fooled: 0, beat: 0,
   }, base, o);
 }
 
@@ -27,7 +27,7 @@ const CARTOON_1135 = { id: 1135, image: 'card_1135.jpg', video: null, living: nu
 function cap(key, letter, text, o = {}) {
   return Object.assign({
     key, letter, text, mine: false, faceDown: false, authorId: null, real: null,
-    chips: [], votes: [], framed: false, revealed: false, points: [],
+    chips: [], votes: [], beat: false, revealed: false, points: [],
   }, o);
 }
 
@@ -102,7 +102,7 @@ function settle(list, dealerId, authors) {
       if (c === real) { if (x.placedBy !== dealerId) found = true; if (x.blind) add(x.ownerId, c.faceDown ? 5 : 2, c.faceDown ? 'blind_fd' : 'blind'); else add(x.ownerId, 1, 'late'); } else add(authors[c.key], 2, 'writer');
     }
     if (c.faceDown && !c.text) c.text = 'The cane was his idea, actually.';
-    Object.assign(c, { authorId: authors[c.key], real: c === real, revealed: true, votes: placers(c), points: pts, framed: c !== real && placers(c).length > placers(real).length });
+    Object.assign(c, { authorId: authors[c.key], real: c === real, revealed: true, votes: placers(c), points: pts, beat: c !== real && placers(c).length > placers(real).length });
   }
   if (!found) real.points.push({ pid: dealerId, pts: 4, why: 'revenge' });
   return list;
@@ -110,9 +110,9 @@ function settle(list, dealerId, authors) {
 const AUTHORS = { k1: 'p_dana', k2: 'p_mia', k3: 'p_nick', k4: 'real', k5: 'p_sam', k6: 'p_lee' };
 const mineOf = (list, pid, authors = AUTHORS) => list.map((c) => Object.assign({}, c, { mine: authors[c.key] === pid }));
 // `real`: only the real one is known; the fakes are still sealed
-const sealFakes = (list) => list.map((c) => (c.real ? c : Object.assign({}, c, { authorId: null, real: null, revealed: false, votes: [], points: [], framed: false })));
+const sealFakes = (list) => list.map((c) => (c.real ? c : Object.assign({}, c, { authorId: null, real: null, revealed: false, votes: [], points: [], beat: false })));
 const chipOf = (id, owner, o = {}) => Object.assign({ id, ownerId: owner, placedBy: owner, blind: true, stolen: false, fromId: null }, o);
-// Most of the table on Dana's A; the real one (C) has one vote, on a chip Sam stole: A is framed
+// Most of the table on Dana's A; the real one (C) has one vote, on a chip Sam stole: A beat it
 function beatenCaptions() {
   const l = roundCaptions('late');
   const by = Object.fromEntries(l.map((c) => [c.key, c]));
@@ -345,7 +345,7 @@ export const fixtures = {
   // The Closed Caption was the real one all along
   real_closed: youNick(base({ phase: 'real', flipped: true, phaseAt: T0 - 5000, nextAt: T0 + 1000, captions: sealFakes(settle(roundCaptions('late'), 'p_sam', Object.assign({}, AUTHORS, { k2: 'real', k4: 'p_mia' }))) })),
   real_nobody: youNick(base({ phase: 'real', flipped: true, phaseAt: T0 - 5000, nextAt: T0 + 1000, captions: sealFakes(settle(roundCaptions('late').map((c) => (c.key === 'k4' ? Object.assign(c, { chips: [] }) : c)), 'p_sam', AUTHORS)) })),
-  real_long: youSam(base({ phase: 'real', flipped: true, phaseAt: T0 - 8000, nextAt: T0 - 2000, captions: sealFakes(settle(roundCaptions('late').map((c) => (c.key === 'k4' ? Object.assign(c, { text: 'We agreed on no speeches, no slides, no cane, and under no circumstances another word about the lemma.' }) : c)), 'p_sam', AUTHORS)).map((c) => (c.real ? Object.assign(c, { alsoBy: 'p_lee' }) : c)) })),
+  real_long: youSam(base({ phase: 'real', flipped: true, phaseAt: T0 - 8000, nextAt: T0 - 2000, captions: sealFakes(settle(roundCaptions('late').map((c) => (c.key === 'k4' ? Object.assign(c, { text: 'We agreed on no speeches, no slides, no cane, and under no circumstances another word about the lemma.' }) : c)), 'p_sam', AUTHORS)).map((c) => (c.real ? Object.assign(c, { alsoBy: ['p_lee'] }) : c)) })),
 
   // ---- the votes ----
   votes: youNick(base({ phase: 'votes', flipped: true, captions: settle(roundCaptions('late'), 'p_sam', AUTHORS) })),
@@ -359,12 +359,12 @@ export const fixtures = {
   scores_last: youSam(scoresView(mineOf(settle(beatenCaptions(), 'p_sam', AUTHORS), 'p_sam'), { lap: 2, laps: 2, round: 10, nextDealerId: null, lastRound: true })),
   scores_leave: Object.assign(youNick(scoresView(settle(roundCaptions('late'), 'p_sam', AUTHORS))), { params: 'leave=1' }),
 
-  // ---- ending (three screens: the verdicts · the framed step / the vote · the last screen) ----
+  // ---- ending (three screens: the verdicts · the vote · the last screen) ----
   ...(() => {
     const ending = {
       winnerIds: ['p_dana'],
       standings: [
-        { pid: 'p_dana', score: 31, fooled: 6, fooledPeople: 5, framed: 2, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4, chips: 5, cartoonId: 565, round: 7 } }, { pid: 'p_nick', score: 27, fooled: 5, framed: 1, finish: 2 },
+        { pid: 'p_dana', score: 31, fooled: 6, fooledPeople: 5, beat: 2, finish: 1, best: { caption: 'We lost the dog to a rival show.', fooled: 4, chips: 5, cartoonId: 565, round: 7 } }, { pid: 'p_nick', score: 27, fooled: 5, beat: 1, finish: 2 },
         { pid: 'p_sam', score: 24, fooled: 4, finish: 3 }, { pid: 'p_mia', score: 18, fooled: 2, finish: 4 }, { pid: 'p_lee', score: 12, fooled: 1, finish: 5 },
       ],
       verdicts: [
@@ -374,14 +374,15 @@ export const fixtures = {
         { pid: 'p_mia', rating: 1190, delta: -11, title: null, line: 'Mia bet with her heart.', provisional: false },
         { pid: 'p_lee', rating: 1104, delta: -15, title: null, line: 'Lee was there.', provisional: true },
       ],
-      framed: [
-        { cartoonId: 878, image: 'card_878.jpg', caption: 'Nobody told him the Nobel was a banquet.', authorId: 'p_sam', author: 'Sam', votes: 2, myVote: false, table: ['Nick', 'Dana', 'Lee', 'Mia'], at: T0 - 1800000 },
-        { cartoonId: 565, image: 'card_565.jpg', caption: 'We lost the dog to a rival show.', authorId: 'p_dana', author: 'Dana', votes: 1, myVote: true, table: ['Nick', 'Sam', 'Lee', 'Mia'], at: T0 - 600000 },
+      finalists: [
+        { cartoonId: 878, image: 'card_878.jpg', caption: 'He said the proof would be short.', authorId: 'p_dana', author: 'Dana', myVote: false },
+        { cartoonId: 1135, image: 'card_1135.jpg', caption: 'This is why I skip breakfast.', authorId: 'p_mia', author: 'Mia', myVote: true },
+        { cartoonId: 565, image: 'card_565.jpg', caption: 'Please rate, review and scratch.', authorId: 'p_lee', author: 'Lee', myVote: false },
       ],
-      nightWinner: null, nightWinners: [],
+      beatCount: 5, voteOpen: false, framed: null,
     };
-    const one = [ending.framed[0]];
-    const win = (f) => ({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table, at: f.at });
+    const won = (o = {}) => { const f = ending.finalists[0]; return Object.assign({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, authorId: f.authorId, author: f.author, table: ['Nick', 'Sam', 'Lee', 'Mia'], at: T0 - 600000, votes: 3, cast: 5, tied: false }, o); };
+    const fresh = (n) => ending.finalists.slice(0, n).map((f) => Object.assign({}, f, { myVote: false }));
     const g = (step, extra = {}) => youNick(base(Object.assign({
       phase: 'ending', step, cartoon: null, round: 10, lap: 2, laps: 2, gameNo: 1,
       players: SEATS({ nick: { score: 27, fooled: 5 }, sam: { score: 24, fooled: 4 }, dana: { score: 31, fooled: 6 }, lee: { score: 12, fooled: 1 }, mia: { score: 18, fooled: 2 } }),
@@ -392,24 +393,24 @@ export const fixtures = {
       ending_verdicts: g(0),
       ending_verdicts_guest: Object.assign({}, g(0), { you: 'p_lee' }),
       ending_verdicts_shared: g(0, { ending: Object.assign({}, ending, { winnerIds: ['p_dana', 'p_nick'] }) }),
-      // Screen 2: the vote while it is open (B30a: there is no closed state) — or the one framed caption (B31)
-      ending_vote_open: g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 31000, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0 })) }),
+      // Screen 2: the vote between the night's best two or three, while it is open; skipped with fewer
+      ending_vote_open: g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 31000 }),
         players: SEATS({ nick: { voted: true }, sam: { voted: false }, dana: { voted: false }, lee: { voted: true }, mia: { voted: true } }) }),
-      // Nine framed tonight, six on the ballot
-      ending_vote_six: g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 31000, framed: ['Nobody told him the Nobel was a banquet.', 'He said the proof would be short.', 'The cane was his idea, actually.', 'The committee asked for one slide. He brought a cane.', 'They played him off at the second lemma and he kept going.', 'Applause is not peer review.', 'x', 'y', 'z'].map((caption, i) => Object.assign({}, ending.framed[i % 2], { caption, ballot: i < 6, votes: 0, myVote: i === 1, authorId: ['p_sam', 'p_dana', 'p_nick', 'p_lee', 'p_mia'][i % 5], author: ['Sam', 'Dana', 'Nick', 'Lee', 'Mia'][i % 5] })) }),
-        players: SEATS({ nick: { voted: true }, sam: { voted: false }, dana: { voted: false }, lee: { voted: true }, mia: { voted: true } }) }),
-      ending_vote_last: Object.assign({}, g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 9000, framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0, myVote: false })) }),
+      ending_vote_two: Object.assign({}, g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 31000, beatCount: 2, finalists: fresh(2) }),
+        players: SEATS({ nick: { voted: false }, sam: { voted: false }, dana: { voted: false }, lee: { voted: true }, mia: { voted: true } }) }), { you: 'p_dana' }),
+      ending_vote_last: Object.assign({}, g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 9000, finalists: fresh(3) }),
         players: SEATS({ nick: { voted: true }, sam: { voted: true }, dana: { voted: true }, lee: { voted: false }, mia: { voted: true } }) }), { you: 'p_lee' }),
-      ending_framed_one: g(2, { ending: Object.assign({}, ending, { framed: one, nightWinners: [win(one[0])], nightWinner: win(one[0]) }) }),
-      // The vote just closed at step 2: the phone already shows the last screen while the host's phone moves on (B30a)
-      ending_vote_closed: g(2, { ending: Object.assign({}, ending, { voteOpen: false, nightWinners: [win(ending.framed[0])], nightWinner: win(ending.framed[0]) }) }),
-      // Screen 3: the Caption of the Night with its tally, shared, a single frame (B31), none, and the no-votes case
-      ending_night: g(3, { ending: Object.assign({}, ending, { nightWinners: [win(ending.framed[0])], nightWinner: win(ending.framed[0]) }) }),
-      ending_night_guest: Object.assign({}, g(3, { ending: Object.assign({}, ending, { nightWinners: [win(ending.framed[0])], nightWinner: win(ending.framed[0]) }) }), { you: 'p_dana' }),
-      ending_night_shared: g(3, { ending: Object.assign({}, ending, { framed: ending.framed.map((f) => Object.assign({}, f, { votes: 2 })), nightWinners: ending.framed.map(win), nightWinner: win(ending.framed[0]) }) }),
-      ending_night_single: g(3, { ending: Object.assign({}, ending, { framed: one.map((f) => Object.assign({}, f, { votes: 0 })), nightWinners: [win(one[0])], nightWinner: win(one[0]) }) }),
-      ending_night_none: g(3, { ending: Object.assign({}, ending, { framed: [], nightWinners: [], nightWinner: null }) }),
-      ending_night_novotes: g(3, { ending: Object.assign({}, ending, { framed: ending.framed.map((f) => Object.assign({}, f, { votes: 0, myVote: false })), nightWinners: [], nightWinner: null }) }),
+      ending_vote_all_yours: Object.assign({}, g(2, { ending: Object.assign({}, ending, { voteOpen: true, voteEnds: T0 + 31000, beatCount: 3, finalists: fresh(3).map((f) => Object.assign(f, { authorId: 'p_dana', author: 'Dana' })) }),
+        players: SEATS({ nick: { voted: false }, sam: { voted: false }, dana: { voted: false }, lee: { voted: true }, mia: { voted: true } }) }), { you: 'p_dana' }),
+      // The vote just closed at step 2: the phone already shows the last screen while the host's phone moves on
+      ending_vote_closed: g(2, { ending: Object.assign({}, ending, { framed: won() }) }),
+      // Screen 3: the framed winner; for a guest; after a tie; with no votes; the only one of the night; and a night with none
+      ending_night: g(3, { ending: Object.assign({}, ending, { framed: won() }) }),
+      ending_night_guest: Object.assign({}, g(3, { ending: Object.assign({}, ending, { framed: won() }) }), { you: 'p_dana' }),
+      ending_night_tied: g(3, { ending: Object.assign({}, ending, { framed: won({ votes: 2, cast: 4, tied: true }) }) }),
+      ending_night_novotes: g(3, { ending: Object.assign({}, ending, { framed: won({ votes: 0, cast: 0 }) }) }),
+      ending_night_single: g(3, { ending: Object.assign({}, ending, { beatCount: 1, finalists: fresh(1), framed: won({ votes: 0, cast: 0 }) }) }),
+      ending_night_none: g(3, { ending: Object.assign({}, ending, { beatCount: 0, finalists: [], framed: null }) }),
       // the host's phone has been off DEALER_AWAY_MS on the first screen (REVIEW4_ENG S1): Sam's phone shows "Move on without Nick"
       ending_host_away: Object.assign({}, g(0, { dealerAway: true, moverId: 'p_sam', message: { text: 'Nick’s phone has gone quiet.', at: T0 - 1000 } }), { you: 'p_sam' }),
     };

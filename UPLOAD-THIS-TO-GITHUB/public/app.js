@@ -546,7 +546,7 @@ function LeaveCtl() {
 }
 
 // The waiting line, unless the dealer's phone has gone quiet (R12, REVIEW_DESIGN 23)
-const quietLine = () => `${poss(dealerName())} phone has gone quiet.`;
+const quietLine = () => { const d = byId(G().dealerId); return d && !d.gone ? `${poss(dealerName())} phone has gone quiet.` : `${d ? dealerName() : 'The dealer'} has left the table.`; };
 function waitLine(text) {
   const g = G();
   // C7: never the same sentence twice — while the strip carries the quiet line, the line under the list stays as it was
@@ -778,7 +778,8 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // the card leaves ≥ 170 px (fitCardPrint), hidden otherwise (360×640 with a long card)
     if (cardShown) { const card = act.querySelector('.steal-card'); if (card) card.after(fig); }
     if (g.dealerAway && (g.moverId ? g.moverId === S.you : isHost()) && !isDealer()) {
-      act.appendChild(Secondary(`Move on without ${dealerName()}`, () => once('move_on', () => send({ type: 'move_on', from: stepOf(g) }))));
+      const held = g.nextAt && now() < g.nextAt;   // the big moments hold for whoever moves the table on
+      act.appendChild(Secondary(`Move on without ${dealerName()}`, () => once('move_on:' + stepOf(g), () => send({ type: 'move_on', from: stepOf(g) })), held ? { disabled: true, 'data-enable-at': g.nextAt } : {}));
     }
     return screen;
   } finally {
@@ -850,7 +851,7 @@ function lastGameLine(g) {
   const lg = g.lastGame;
   if (!lg || !Array.isArray(lg.winnerNames) || !lg.winnerNames.length) return null;
   const won = lg.winnerNames.length > 1 ? `${listNames(lg.winnerNames)} shared it.` : `${lg.winnerNames[0]} won.`;
-  const night = lg.nightWinner && lg.nightWinner.author ? ` ${lg.nightWinner.author} took Caption of the Night.` : '';
+  const night = lg.nightWinner && lg.nightWinner.author ? ` ${poss(lg.nightWinner.author)} caption was framed.` : '';
   return `Last game: ${won}${night}`;
 }
 const TIMER_WORD = { 60: '1 min', 120: '2 min', 180: '3 min', 0: 'No timer' };
@@ -968,7 +969,7 @@ function Write(g, moment) {
   const m = me();
   const parts = [];
   const footMoment = moment && moment.error ? h('span', { class: 'message error', 'data-hide-at': moment.at + 4000 }, moment.text) : null;
-  if (m && m.sittingOut) return [Line('You deal in from the next round.')];
+  if (m && m.sittingOut) return [Line('You join in the next round.')];
   if (S.typo) {
     // B24: the caption stays in view, each doubted word underlined in accent, and the prompt sits beneath it
     const t = S.typo;
@@ -1043,7 +1044,7 @@ function CaptionList(g, opts = {}) {
 }
 function CaptionRow(g, c, opts) {
   const tappable = opts.tappable && opts.tappable(c);
-  const li = h('li', { class: (c.mine ? 'mine ' : '') + (c.faceDown ? 'facedown ' : '') + (c.framed ? 'framed' : '') });
+  const li = h('li', { class: (c.mine ? 'mine ' : '') + (c.faceDown ? 'facedown ' : '') + (c.beat ? 'beat' : '') });
   const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', onclick: tappable ? () => opts.tap(c) : null, disabled: tappable ? null : (opts.tappable ? true : null) });
   row.appendChild(h('span', { class: 'cap-letter' }, c.faceDown ? '' : c.letter));
   const body = h('span', { class: 'cap-body' });
@@ -1116,9 +1117,10 @@ function CaptionRow(g, c, opts) {
 }
 // ---- Read ----
 function Read(g) {
-  if (!isDealer()) return [CaptionList(g), waitLine(`${dealerName()} reads them aloud.`)];   // C12: look up from the phone
+  const late = g.missed ? h('p', { class: 'line ink' }, 'Time ran out before you sent a caption. You can still bet.') : null;
+  if (!isDealer()) return [CaptionList(g), late || waitLine(`${dealerName()} reads them aloud.`)];   // C12: look up from the phone
   // B11: the dealer's job in one line, in the hint style; B18: the list is set at reading size (`.read-dealer`, style.css)
-  return [CaptionList(g), h('p', { class: 'note dealer-hint' }, 'Read them aloud. Then open the betting.'),
+  return [CaptionList(g), late, h('p', { class: 'note dealer-hint' }, 'Read them aloud. Then open the betting.'),
     DealerNext(g, 'Open the betting', 'read')];
 }
 
@@ -1156,7 +1158,7 @@ function narrowWait(screen) {   // after fitPlay has decided full-list (measured
 // The instruction in the strip, state-driven: what to do now, in one sentence, one line (C15; C12 leads with the goal,
 // C13 says what the last chip pays)
 export function betLine(g, b = betInfo(g)) {
-  if (b.sittingOut) return 'You deal in from the next round.';
+  if (b.sittingOut) return 'You join in the next round.';
   if (b.done) {
     const n = b.placed ? ((g.myBet && g.myBet.chips) || []).length : 0;
     if (n) return 'Placed.';
@@ -1165,10 +1167,10 @@ export function betLine(g, b = betInfo(g)) {
   const s = b.staged;
   if (s.length === 0) return b.late ? (b.max === 1 ? 'Last chip. 1 point if it’s on the real one.' : 'Last chips. 1 point each on the real one.') : 'Which one is real? Place 1 or 2 chips.';
   if (s.length >= 2) {
-    if (s[0] === s[1]) return g.captions.find((c) => c.key === s[0] && c.faceDown) ? 'Blind Double Down. Tap Place.' : 'Double Down. Tap Place.';
-    return 'Both chips placed. Tap Place.';
+    if (s[0] === s[1]) return !b.late && g.captions.find((c) => c.key === s[0] && c.faceDown) ? 'Blind Double Down. Tap Place.' : 'Double Down. Tap Place.';
+    return 'Two chips picked. Tap Place.';
   }
-  return b.max === 1 ? 'Last chip placed. Tap Place.' : 'One chip placed. Add one, or tap Place.';
+  return b.max === 1 ? 'Last chip picked. Tap Place.' : 'One chip picked. Add one, or tap Place.';
 }
 // The instruction row of the two-row strip, by phase
 function instructLine(g, b) {
@@ -1180,16 +1182,16 @@ function instructLine(g, b) {
     return `The dealer, ${dealerName()}, takes one chip.`;
   }
   if (g.phase === 'closed') return 'Betting is closed. Which one is real?';
-  if (g.phase === 'flip') return isDealer() ? '' : (g.dealerAway && S.stripText !== quietLine() ? quietLine() : `${dealerName()} is flipping the Closed Caption.`);
+  if (g.phase === 'flip') return isDealer() ? 'No chip to take. Flip the Closed Caption.' : (g.dealerAway && S.stripText !== quietLine() ? quietLine() : `${dealerName()} is flipping the Closed Caption.`);
   return '';
 }
 // Every instruction the two-row strip can show this round, for the height reserved once per round (fitPlay: no shift)
 function stripLines(g) {
   const longest = g.players.map(shownName).sort((a, b) => b.length - a.length)[0] || 'Someone';
-  return ['Placed.', 'Passed.', 'No chips in hand.', 'You deal in from the next round.',
-    'Which one is real? Place 1 or 2 chips.', 'One chip placed. Add one, or tap Place.',
-    'Last chip. 1 point if it’s on the real one.', 'Last chips. 1 point each on the real one.', 'Last chip placed. Tap Place.',
-    'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Both chips placed. Tap Place.',
+  return ['Placed.', 'Passed.', 'No chips in hand.', 'You join in the next round.',
+    'Which one is real? Place 1 or 2 chips.', 'One chip picked. Add one, or tap Place.',
+    'Last chip. 1 point if it’s on the real one.', 'Last chips. 1 point each on the real one.', 'Last chip picked. Tap Place.',
+    'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Two chips picked. Tap Place.',
     'The chips are down.', STEAL_HEADLINE, `The dealer, ${longest}, takes one chip.`, 'Betting is closed. Which one is real?', `${longest} is flipping the Closed Caption.`];
 }
 function BetUI(g) {
@@ -1301,7 +1303,7 @@ function Stolen(g) {
 function Flip(g) {
   if (!g.flipped) {   // nobody had a chip to take: the dealer's own tap turns it
     return [CaptionList(g, { showChips: true }),
-      isDealer() ? DealerNext(g, 'Flip the Closed Caption', 'flip') : waitLine(`${dealerName()} is flipping the Closed Caption.`)];
+      isDealer() ? DealerNext(g, 'Flip the Closed Caption', 'flip') : null];   // the strip says who flips it
   }
   const c = g.captions.find((x) => x.faceDown);
   const more = g.players.some((p) => !p.gone && !p.sittingOut && p.chipsLeft > 0);
@@ -1331,7 +1333,8 @@ function Real(g) {
   const c = g.captions.find((x) => x.real); if (!c) return [Line('')];
   const who = voterNames(c); const at = g.phaseAt + REAL_TEXT_MS;
   const stolen = (c.chips || []).filter((ch) => ch.stolen && ch.fromId);
-  const by = c.alsoBy ? `${c.alsoBy === S.you ? 'You' : nameOf(c.alsoBy)} wrote the same caption, word for word.` : null;
+  const also = c.alsoBy || [];
+  const by = also.length ? `${listNames([...(also.includes(S.you) ? ['You'] : []), ...also.filter((p) => p !== S.you).map(nameOf)])} wrote the same caption, word for word.` : null;
   return [h('p', { class: 'real-wait', 'aria-hidden': 'true' }, 'The real caption is'),
     h('section', Object.assign({ class: 'take real-show' }, later(at), saying(g, at, `The real caption: ${c.text}`)),
       h('p', { class: 'take-text' + sizeOf(c.text) }, c.text),
@@ -1343,21 +1346,21 @@ function Real(g) {
 }
 
 // ---- The votes: who wrote what, most votes first ----
-// The real caption sits in the list in its black and gold, so what is above it beat it, and what is above it is framed.
+// The real caption sits in the list in its black and gold, so so what is above it beat it.
 function Votes(g) {
   const n = (c) => (c.votes || []).length;
   const rows = g.captions.map((c, i) => ({ c, i })).sort((a, b) => n(b.c) - n(a.c) || (b.c.real ? 1 : 0) - (a.c.real ? 1 : 0) || a.i - b.i).map((x) => x.c);
-  const framed = rows.filter((c) => c.framed);
-  const authors = framed.map((c) => (c.authorId === S.you ? 'you' : nameOf(c.authorId)));
+  const beat = rows.filter((c) => c.beat);   // only a tag here: one of the night's best is framed at the end
+  const authors = beat.map((c) => (c.authorId === S.you ? 'you' : nameOf(c.authorId)));
   const uniq = authors.filter((a, i) => authors.indexOf(a) === i).sort((a, b) => (b === 'you') - (a === 'you'));
-  const head = !framed.length ? 'No fake beat the real caption.' : framed.length > 1 ? `Fakes by ${listNames(uniq)} beat the real caption.` : `${uniq[0] === 'you' ? 'Your' : poss(uniq[0])} fake beat the real caption.`;
-  const sub = framed.length ? (framed.length === 1 ? 'It got more votes, so it is framed.' : 'They got more votes, so they are framed.') : 'A fake needs more votes than the real one.';
+  const head = !beat.length ? 'No fake beat the real caption.' : beat.length > 1 ? `Fakes by ${listNames(uniq)} beat the real caption.` : `${uniq[0] === 'you' ? 'Your' : poss(uniq[0])} fake beat the real caption.`;
+  const sub = beat.length ? 'More votes than the real one. The best three come back at the end.' : 'A fake needs more votes than the real one.';
   const list = h('ul', { class: 'votes-list', 'aria-label': 'Who wrote what' }, rows.map((c) => {
     const voters = c.votes || [];
-    return h('li', { class: (c.real ? 'real ' : '') + (c.framed ? 'framed ' : '') + (voters.length ? '' : 'none') },
+    return h('li', { class: (c.real ? 'real ' : '') + (c.beat ? 'beat ' : '') + (voters.length ? '' : 'none') },
       h('span', { class: 'n num' }, h('b', null, n(c)), h('span', { class: 'sc' }, n(c) === 1 ? 'vote' : 'votes')),
       h('div', { class: 'body' },
-        c.real || c.framed || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.framed ? h('span', { class: 'tag frame' }, 'Framed') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
+        c.real || c.beat || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.beat ? h('span', { class: 'tag beat' }, 'Beat the real one') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
         h('p', { class: 'cap-text' }, c.text),
         h('p', { class: 'by' }, c.real ? null : h('b', null, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`),
           voters.length ? h('span', { class: 'pb' }, 'Picked by') : null,
@@ -1373,7 +1376,7 @@ function pointsWhy(g, pid) {
   const out = []; const mine = pid === S.you;
   for (const c of g.captions) {
     for (const p of c.points || []) if (p.pid === pid) {
-      if (p.why === 'writer') out.push({ pts: p.pts, text: c.real ? 'wrote the real one too' : `for ${(c.chips || []).length === 1 ? '1 chip' : `${(c.chips || []).length} chips`} on ${mine ? 'your' : 'their'} fake` });
+      if (p.why === 'writer') out.push({ pts: p.pts, text: c.real ? 'wrote the same caption as the real one' : `for ${(c.chips || []).length === 1 ? '1 chip' : `${(c.chips || []).length} chips`} on ${mine ? 'your' : 'their'} fake` });
       if (p.why === 'revenge') out.push({ pts: p.pts, text: 'nobody else picked the real one' });
     }
     if (!c.real) continue;
@@ -1413,37 +1416,27 @@ function Scores(g) {
 function Unknown() { return [Line('One moment.')]; }
 
 // ---- Ending ----
-function nightWinners(e) {
-  if (Array.isArray(e.nightWinners)) return e.nightWinners;
-  return e.nightWinner ? [e.nightWinner] : [];
-}
-function framedFor(e, w) {
-  return (e.framed || []).find((x) => x.caption === w.caption && (w.cartoonId == null || x.cartoonId === w.cartoonId)) || Object.assign({ image: `card_${w.cartoonId}.jpg` }, w);
-}
-// Nobody voted at all: no Caption of the Night, but every frame still hangs (the Gallery took them when they were framed)
-const noVotesLine = (n) => `No votes. ${n === 2 ? 'Both' : 'All ' + (['', '', '', 'three', 'four', 'five', 'six', 'seven', 'eight'][n] || n)} hang in the Gallery.`;
-// The ending's three screens (B33 / B30(a)): "The verdicts" (the winner, the standings folded into the verdict rows), the
-// framed step (one framed caption, or the Caption of the Night vote while it is open), and the last screen. The server still
-// counts four steps (0 standings · 1 verdicts · 2 framed/vote · 3 final): step 1 renders as step 0 and the host's phone moves
-// past it by itself, and once the vote closes at step 2 the phone shows the last screen and moves on by itself, so the
-// closed tally is never a screen (`autoAdvance`, below). The kind, not the step, keys the screen's fade.
+// The ending's three screens: "The verdicts" (the winner, the standings folded into the verdict rows), the vote for the one
+// that gets framed (two or three finalists; skipped with fewer), and the last screen. The server counts four steps
+// (0 standings · 1 verdicts · 2 the vote · 3 final): step 1 renders as step 0 and the host's phone moves past it by itself, and
+// once the vote closes at step 2 the phone shows the last screen and moves on by itself (`autoAdvance`, below). The kind, not
+// the step, keys the screen's fade.
 function endingKind(g) {
-  const e = g.ending || {}; const framed = e.framed || []; const step = g.step || 0;
+  const e = g.ending || {}; const step = g.step || 0;
   if (step <= 1) return 'verdicts';
-  if (step === 2) return framed.length === 1 || (framed.length > 1 && e.voteOpen === true) ? 'framed' : 'final';
-  return 'final';
+  return step === 2 && e.voteOpen === true ? 'vote' : 'final';
 }
 function autoAdvance(g) {
   if (S.demo || !g || g.phase !== 'ending') return;
-  const step = g.step || 0; const e = g.ending || {}; const framed = e.framed || [];
-  const skip = step === 1 || (step === 2 && framed.length > 1 && e.voteOpen === false);
+  const step = g.step || 0; const e = g.ending || {};
+  const skip = step === 1 || (step === 2 && e.voteOpen === false);
   if (!skip) return;
   const key = `${g.code}:${g.gameNo || 0}:${step}`;
   if (S.autoKey === key) return;
   const mover = g.dealerAway && g.moverId === S.you;
   if (!(g.hostId === S.you || mover)) return;
   S.autoKey = key;
-  send(mover ? { type: 'move_on' } : { type: 'next', from: `ending:${step}` });
+  send(mover ? { type: 'move_on', from: `ending:${step}` } : { type: 'next', from: `ending:${step}` });
 }
 // B28: four lines of plain text, house voice; only fakes are ever quoted
 function nightText(g) {
@@ -1451,9 +1444,9 @@ function nightText(g) {
   const d = new Date(now());
   const date = d.toLocaleString('en-US', { month: 'long', day: 'numeric' });
   const standings = (e.standings || []).map((s) => `${nameOf(s.pid)} ${s.score}`).join(' · ');
-  const w = nightWinners(e)[0];
+  const w = e.framed;
   const lines = [`Closed Caption · ${date}`, standings];
-  if (w && w.caption) lines.push(`Caption of the Night: “${w.caption}” — ${w.author || 'Someone'}`);
+  if (w && w.caption) lines.push(`Framed tonight: “${w.caption}” — ${w.author || 'Someone'}`);
   lines.push(`${location.origin}/`);
   return lines.join('\n');
 }
@@ -1483,16 +1476,14 @@ function Ending(oldPrint) {
   const g = G(); const e = g.ending || {}; const step = g.step || 0;
   const hostMe = isHost();
   const next = () => once('next:ending', () => send({ type: 'next', from: `ending:${step}` }));
-  const framed = e.framed || [];
-  const voteOpen = framed.length > 1 && e.voteOpen === true;   // R7: the host's Next waits for the vote; counts show when it closes
-  const winners = nightWinners(e);
+  const finalists = e.finalists || []; const winner = e.framed || null;
   const kind = endingKind(g);
+  const vote = kind === 'vote';   // R7: the host's Next waits for the vote; the winner's count shows when it closes
   const last = kind === 'final';
   // the picture is warm by the time the control is tapped (the share sheet needs the gesture)
-  for (const w of winners.slice(0, 2)) { try { prewarmShare(framedFor(e, w)); } catch (er) { /* a picture that will not warm still shares */ } }
-  const vote = kind === 'framed' && framed.length > 1;
+  if (winner) { try { prewarmShare(winner); } catch (er) { /* a picture that will not warm still shares */ } }
   const screen = h('main', { class: 'screen ending ' + (last ? 'fixed' : vote ? 'fixed vote' : 'scrolls') });   // D11: the vote's body scrolls, Next stays at the foot
-  const title = kind === 'verdicts' ? 'The verdicts' : kind === 'framed' ? (framed.length > 1 ? 'Caption of the Night' : 'Framed tonight') : 'Closed Caption';
+  const title = kind === 'verdicts' ? 'The verdicts' : vote ? 'Which one gets framed?' : winner ? 'Framed tonight' : 'Closed Caption';
   const ask = LeaveCtl();   // Leave on the ending too (owner, Dec 26); Done below leaves without the question
   const asking = ask && ask.classList.contains('leave-confirm');
   screen.appendChild(h('header', { class: 'head' }, ask || h('span', { style: 'width:44px' }), h('span', { class: 'wordmark' }, asking ? '' : title), h('span', { style: 'width:44px' })));
@@ -1518,7 +1509,7 @@ function Ending(oldPrint) {
       const you = pid === S.you;   // D10: the reader's own row is marked, as on the scores
       const fooledN = st ? (typeof st.fooledPeople === 'number' ? st.fooledPeople : st.fooled) : 0;   // C32: people, not chips
       // F5: the per-player count is people summed over rounds, so it reads as events — "fooled 9 times", never "9 fooled" at a four-seat table
-      const beat = st && st.framed > 0 ? ` · framed ${timesWord(st.framed)}` : '';
+      const beat = st && st.beat > 0 ? ` · beat the real one ${timesWord(st.beat)}` : '';
       const tally = st ? `${st.score} ${st.score === 1 ? 'point' : 'points'} · ${fooledTimes(fooledN)}${beat}` : '';
       return h('li', { class: you ? 'you' : '' },
         h('div', { class: 'row' },
@@ -1530,74 +1521,67 @@ function Ending(oldPrint) {
         v && v.extra ? h('p', { class: 'note' }, v.extra) : null);
     })));
     if ((e.verdicts || []).some((v) => v.provisional)) body.appendChild(h('p', { class: 'note provisional-note' }, 'Ratings are provisional for the first three games.'));
-  } else if (kind === 'framed') {
-    if (framed.length === 1) body.appendChild(FramedCard(framed[0], null, null, { share: true }));
-    else {
-      // The vote, while it is open (B30(a): it closes into the last screen; there is no closed tally)
-      const pendingIds = Array.isArray(e.waitingOn) ? e.waitingOn
-        : g.players.filter((p) => !p.gone && !p.sittingOut && p.connected !== false && p.voted === false).map((p) => p.id);
-      const meLeft = pendingIds.includes(S.you);
-      const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
-      // Every frame hangs; the vote is between the ones on the ballot (at most six, the server's pick)
-      const ballot = framed.filter((f) => f.ballot !== false);
-      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:12px' }, `${ballot.length < framed.length ? `${framed.length} fakes beat the real caption tonight. Here are the ${ballot.length} that won by the most. ` : 'These fakes beat the real caption tonight. '}Vote for the best, not your own.`));
-      body.appendChild(h('ul', { class: 'vote-list' + (ballot.length >= 3 ? ' three' : '') }, ballot.map((f) => {
-        const own = f.authorId === S.you;
-        const src = imageUrl(f.image || `card_${f.cartoonId}.jpg`);
-        return h('li', null, h('button', { class: own ? 'own' : null, 'aria-pressed': String(!!f.myVote), disabled: own, 'aria-label': own ? 'Your caption' : `Vote for ${poss(f.author || 'Someone')} caption`,
-          onclick: () => once('vote', () => { framed.forEach((x) => { x.myVote = false; }); f.myVote = true; send({ type: 'finale_vote', cartoonId: f.cartoonId, caption: f.caption }); render(); }) },
-        h('span', { class: 'print poster' }, h('img', { src, alt: 'Cartoon' })),
-        h('span', { class: 'caption' }, f.caption),
-        h('span', { class: 'by' }, own ? 'yours' : f.myVote ? `${f.author || 'Someone'} · your vote` : (f.author || 'Someone'))));   // D8: the vote is marked in ink and words, never the accent
-      })));
-      body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
-    }
+  } else if (vote) {
+    // Everyone taps one favorite of the night's best three, never their own (owner, Dec 29). It closes into the last screen.
+    const canVote = (id) => finalists.some((f) => f.authorId !== id);
+    const pendingIds = g.players.filter((p) => !p.gone && p.connected !== false && p.voted === false && canVote(p.id)).map((p) => p.id);
+    const meLeft = pendingIds.includes(S.you);
+    const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
+    const lead = e.beatCount > finalists.length ? 'These three beat the real caption by the most tonight.' : `${finalists.length === 2 ? 'Two' : 'Three'} fakes beat the real caption tonight.`;
+    body.appendChild(h('p', { class: 'vote-lead' }, `${lead} ${canVote(S.you) ? 'Tap your favorite, not your own.' : 'They are all yours, so the others pick.'}`));
+    body.appendChild(h('ul', { class: 'vote-list' + (finalists.length >= 3 ? ' three' : ' two') }, finalists.map((f) => {
+      const own = f.authorId === S.you;
+      const src = imageUrl(f.image || `card_${f.cartoonId}.jpg`);
+      return h('li', null, h('button', { class: own ? 'own' : null, 'aria-pressed': String(!!f.myVote), disabled: own, 'aria-label': `${own ? 'Your caption' : `Vote for ${poss(f.author || 'Someone')} caption`}: ${f.caption}`,
+        onclick: () => once('vote', () => { finalists.forEach((x) => { x.myVote = false; }); f.myVote = true; send({ type: 'finale_vote', cartoonId: f.cartoonId, caption: f.caption }); render(); }) },
+      h('span', { class: 'print poster' }, h('img', { src, alt: '' })),
+      h('span', { class: 'caption' }, f.caption),
+      h('span', { class: 'by' }, own ? 'yours' : f.myVote ? `${f.author || 'Someone'} · your vote` : (f.author || 'Someone'))));   // D8: the vote is marked in ink and words, never the accent
+    })));
+    body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Your vote closes it.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
   } else {
-    // C30: one Share on the last screen — the picture with the night's four lines as its text
-    const cast = framed.reduce((a, f) => a + (f.votes || 0), 0);
+    // The last screen: the night's one framed caption, in its frame. C30: one Share, the picture with the night's four lines as its text
     const night = nightText(g);
     const w = (e.winnerIds || []).map(nameOf);
-    const took = w.length > 1 ? `${listNames(w)} shared it.` : `${w[0] || 'Someone'} took it.`;
-    if (winners.length === 1) {
-      // B30(a): the tally rides on the by-line, winner only — "Dana · 3 of 4 votes"; a single frame (B31) was never voted on
-      const f = framedFor(e, winners[0]);
-      const by = framed.length > 1 && cast > 0 ? `${f.author || 'Someone'} · ${f.votes != null ? f.votes : cast} of ${cast} ${cast === 1 ? 'vote' : 'votes'}` : null;
-      body.appendChild(FramedCard(f, 'Caption of the Night', null, { share: true, by, text: night }));
-    } else if (winners.length > 1) {
-      const each = winners.map((w2) => framedFor(e, w2)); const n = each[0].votes;
-      body.appendChild(h('p', { class: 'sc accent', style: 'text-align:center;margin-bottom:4px' }, 'Caption of the Night · Shared'));
-      body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-bottom:10px' }, `${listNames(each.map((f) => f.author || 'Someone'))}${n ? ` · ${n} each` : ''}`));
-      body.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden' }, each.map((f, i) => FramedCard(f, null, 'small', { share: i === 0, text: night }))));
+    const won = w.length > 1 ? `${listNames(w)} shared the win.` : `${w[0] || 'Someone'} won the game.`;
+    if (winner) {
+      const by = winner.cast > 0 ? `${winner.author || 'Someone'} · ${winner.votes} of ${winner.cast} ${winner.cast === 1 ? 'vote' : 'votes'}` : winner.author || 'Someone';
+      const why = finalists.length < 2 ? 'The only fake to beat the real caption tonight.'
+        : !winner.cast ? 'Nobody voted, so it goes to the one that won by the most.'
+          : winner.tied ? 'The vote was tied. This one beat the real caption by more.' : null;
+      body.appendChild(FramedCard(winner, null, null, { share: true, by, text: night }));
+      if (why) body.appendChild(h('p', { class: 'note framed-why' }, why));
+      body.appendChild(h('p', { class: 'note framed-why' }, won));
     } else {
-      // C29(a): nothing framed tonight — the winner's best fake closes the show, in an ink frame (never "Framed"), with its
-      // print, the caption, "Nick · fooled four" and the one Share; "Nick took it." is the small-caps label over the card
+      // C29(a): no fake beat the real one tonight, so nothing is framed: the winner's best fake closes the show, in a plain ink
+      // line (never "Framed"), with its print, the caption, "Nick · fooled four" and the one Share
       const best = bestFake(e, (e.winnerIds || [])[0]);
+      body.appendChild(h('p', { class: 'headline', style: 'text-align:center' }, won));
+      body.appendChild(h('p', { class: 'note framed-why', style: 'margin-bottom:12px' }, 'No fake beat the real caption tonight, so nothing is framed.'));
       if (best && best.caption && best.cartoonId != null) {
         const entry = { cartoonId: best.cartoonId, image: best.image || `card_${best.cartoonId}.jpg`, caption: best.caption, author: w[0] || 'Someone', at: now(), fooled: best.fooled,
           table: seated(g).filter((p) => p.id !== (e.winnerIds || [])[0]).map(shownName) };
         try { prewarmShare(entry); } catch (er) { /* shares anyway */ }
-        body.appendChild(FramedCard(entry, took, null, { share: true, kind: 'best', by: `${entry.author} · fooled ${numWord(best.fooled || 0)}`, text: night }));
+        body.appendChild(FramedCard(entry, null, null, { share: true, kind: 'best', by: `${entry.author} · fooled ${numWord(best.fooled || 0)}`, text: night }));
       } else {
-        body.appendChild(h('p', { class: 'headline', style: 'text-align:center' }, took));
         const sb = TextBtn('Share', () => once('share:night', () => shareNightText(night, sb)));
         body.appendChild(h('p', { class: 'by with-share lone', style: 'text-align:center' }, sb));
       }
-      if (framed.length > 1) body.appendChild(h('p', { class: 'note', style: 'text-align:center;margin-top:10px' }, noVotesLine(framed.length)));
     }
   }
 
   const foot = h('div', { class: 'foot' });
   if (!last) {
-    const waits = kind === 'framed' && voteOpen;
-    if (hostMe) foot.appendChild(StepBtn(g, 'Next', next, { disabled: waits }));
+    // The vote closes by itself (everyone has voted, or the clock), so nobody has a button under it
+    if (vote) { /* nothing to tap but a caption */ }
+    else if (hostMe) foot.appendChild(StepBtn(g, 'Next', next));
     else if (g.dealerAway && g.moverId === S.you) {
       // REVIEW4_ENG S1: the host's phone has been off DEALER_AWAY_MS in the ending; this phone may move the table on
-      // (the vote step still waits for the vote to close on its own clock, so the button waits with it)
-      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on', from: stepOf(g) })), waits ? { disabled: true } : {}));
-    } else if (!waits) foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));   // M2: the vote line already says what the table waits on
+      foot.appendChild(Secondary(`Move on without ${nameOf(g.hostId)}`, () => once('move_on', () => send({ type: 'move_on', from: stepOf(g) })), {}));
+    } else foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)}.`));   // M2: the vote line already says what the table waits on
   } else {
     if (hostMe) foot.appendChild(Primary('Play again', () => once('play_again', () => send({ type: 'play_again' }))));
-    else foot.appendChild(Line(`${nameOf(g.hostId)} has the deck.`));   // B35(a)
+    else foot.appendChild(Line(`Waiting for ${nameOf(g.hostId)} to play again.`));   // B35(a)
     foot.appendChild(Secondary('Done', () => leaveTable()));   // D14: the same path as Leave — the returning beat and its timer cleared
     // C30: the foot's text row is the Gallery alone (the one Share is on the card's by-line)
     foot.appendChild(h('div', { class: 'links sc text-row' },
@@ -1615,7 +1599,7 @@ function bestFake(e, pid) {
   return s && s.best && s.best.fooled > 0 ? s.best : null;
 }
 const timesWord = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-const fooledTimes = (n) => (n === 0 ? 'fooled nobody' : `fooled ${timesWord(n)}`);   // F5
+const fooledTimes = (n) => (n === 0 ? 'fooled nobody' : `fooled others ${timesWord(n)}`);   // F5
 const numWord = (n) => ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
 function FramedCard(f, label, size, opts = {}) {
   const best = opts.kind === 'best';   // C29: the ink frame, the ink label; the accent is for a frame

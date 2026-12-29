@@ -271,3 +271,44 @@ test('view: `missed` is true at the read, for a player in the round whose captio
   t.next('read');
   assert.deepEqual(missed(), Array(6).fill(false));
 });
+
+/* ── found by the fuzz of Dec 29 ── */
+test('career: a phone that slept through the end says hello with its old rating; the room’s own, a game ahead, stands', () => {
+  const t = new Table({ n: 3, seed: 'asleep', settings: { length: 'once' } });
+  const sam = t.pid(1), career = { rating: 1500, games: 9, seenLines: ['aaaaaa'] };
+  t.do({ type: 'connect', pid: sam, career }); t.start();
+  for (;;) { playRound(t); if (t.view(sam).lastRound) break; t.next('scores'); }
+  t.do({ type: 'disconnect', pid: sam }); t.next('scores'); t.do({ type: 'connect', pid: sam, career });
+  const v = t.view(sam).ending.verdicts.find(x => x.pid === sam);
+  assert.deepEqual([t.g.players[1].career.rating, t.g.players[1].career.games], [v.rating, 10]);
+  for (const k of ['aaaaaa', ...v.lineKeys]) assert.ok(t.g.players[1].career.seenLines.includes(k));
+  t.do({ type: 'connect', pid: sam, career: { rating: 1600, games: 12, seenLines: [] } });   // a newer one is taken
+  assert.equal(t.g.players[1].career.rating, 1600);
+});
+test('colors: back after 15 minutes to find the color given away: another one', () => {
+  const t = new Table({ n: 4, seed: 'color back' });
+  t.start(); t.writeAll();
+  t.do({ type: 'disconnect', pid: t.pid(1) }); t.tick(E.GONE_MS);
+  const kim = t.join('Kim'); assert.equal(color(t, kim), 1);
+  t.do({ type: 'connect', pid: t.pid(1) });
+  assert.deepEqual(t.g.players.map(p => p.color), [0, 4, 2, 3, 1]);
+});
+test('deal: the scores’ "deals next" is corrected on every phone when that phone has been off two minutes', () => {
+  const t = new Table({ n: 4, seed: 'next up' });
+  t.start(); playRound(t);
+  assert.equal(t.view(t.pid(0)).nextDealerId, t.pid(1));
+  t.do({ type: 'disconnect', pid: t.pid(1) });
+  const d = E.nextDeadline(t.g, t.now);
+  assert.deepEqual(d, { at: t.now + E.DEALER_AWAY_MS, action: { type: 'tick' } });
+  E.apply(t.g, d.action, t.now = d.at);
+  assert.equal(t.g.changed, true); assert.equal(t.view(t.pid(0)).nextDealerId, t.pid(2));
+  t.next('scores'); assert.equal(t.dealer, t.pid(2));
+});
+test('vote: with every phone off (a restart) it waits for the first one back, or for its clock', () => {
+  const t = atVote({ n: 4, seed: 'all off' }, oneTwo);
+  for (const p of t.pids) t.do({ type: 'disconnect', pid: p });
+  t.tick(20000); assert.equal(t.view(t.pid(0)).ending.voteOpen, true);
+  for (const p of t.pids) t.do({ type: 'connect', pid: p });
+  assert.equal(t.view(t.pid(0)).ending.voteOpen, true);
+  t.tick(25000); assert.equal(t.view(t.pid(0)).ending.framed.caption, 'One.');
+});
