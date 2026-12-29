@@ -858,6 +858,8 @@ function lastGameLine(g) {
 const TIMER_WORD = { 60: '1 min', 120: '2 min', 180: '3 min', 0: 'No timer' };
 const LENGTH_WORD = { once: 'Once around', twice: 'Twice around', to20: 'First to 20' };
 const DECK_WORD = { family: 'Family', standard: 'Standard', everything: 'Everything' };
+// What the picked deck holds, in one line under it, so a host with kids at the table knows (owner, Dec 29)
+const DECK_NOTE = { family: 'Good with kids at the table.', standard: 'Grown-up jokes, but nothing racy.', everything: 'Racy and darker jokes. Not for kids.' };
 function settingsLine(g) {
   const s = g.settings || {};
   return [TIMER_WORD[s.timer] || `${s.timer} s`, LENGTH_WORD[s.length] || s.length, DECK_WORD[s.deck] || s.deck, lengthEstimate(g)].filter(Boolean).join(' · ');
@@ -931,7 +933,8 @@ function Lobby() {
       seg('Timer', [[60, '1 min'], [120, '2 min'], [180, '3 min'], [0, 'None']], g.settings.timer, 'timer'),
       seg('Length', [['once', 'Once around'], ['twice', 'Twice around'], ['to20', 'First to 20']], g.settings.length, 'length'),
       h('p', { class: 'seg-note num' }, lengthEstimate(g)),
-      seg('Cartoons', [['family', 'Family'], ['standard', 'Standard'], ['everything', 'Everything']], g.settings.deck, 'deck'))
+      seg('Cartoons', [['family', 'Family'], ['standard', 'Standard'], ['everything', 'Everything']], g.settings.deck, 'deck'),
+      h('p', { class: 'seg-note deck-note', 'aria-live': 'polite' }, DECK_NOTE[g.settings.deck] || ''))
       // C26: a guest's lobby has one job, who is here — the host's settings are one muted line, live as the host changes them
       : h('p', { class: 'note settings-line num' }, settingsLine(g))),
     // D4: the code, seats and settings scroll in their own box; Start stays at the foot, so it never sits below the fold at a full table
@@ -1088,11 +1091,12 @@ function CaptionRow(g, c, opts) {
       const canSteal = opts.stealable && gr.owner !== S.you;
       const set = h('span', { class: 'chipset' + (canSteal ? ' stealable' : '') });
       for (const ch of gr.chips) {
-        const cls = (ch.blind ? '' : 'late ') + (opts.dropAt != null && now() - opts.dropAt < 1500 ? 'dropping ' : '');
+        const dropAt = opts.dropAt != null ? opts.dropAt : ch.blind ? null : opts.dropLateAt;
+        const cls = (ch.blind ? '' : 'late ') + (dropAt != null && now() - dropAt < 1500 ? 'dropping ' : '');
         const extra = {};
         let style = `--c:${colorOf(ch.ownerId)}`;
         extra.class = 'chip ' + cls;
-        if (opts.dropAt != null) style += `;animation-delay:${-(now() - opts.dropAt)}ms`;
+        if (dropAt != null) style += `;animation-delay:${-(now() - dropAt)}ms`;
         // B6: on the dealer's steal list every chip is its own 44 px target; a tap stages it (the dealer's ghost ring where it
         // sits), a second tap on the staged chip clears it; the button under the list commits.
         if (canSteal) {
@@ -1323,7 +1327,7 @@ const sizeOf = (t) => { const n = cpLen(t || ''); return n > 80 ? ' long' : n > 
 
 // ---- Betting closed: the whole board, once, before the answer ----
 function Closed(g) {
-  return [CaptionList(g, { showChips: true }),
+  return [CaptionList(g, { showChips: true, dropLateAt: g.phaseAt }),   // the last chips were secret: they land here
     isDealer() ? DealerNext(g, 'Reveal the real caption', 'closed') : waitLine(`${dealerName()} reveals the real caption.`)];
 }
 

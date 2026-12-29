@@ -255,7 +255,7 @@ test('nobody wrote: another cartoon, same round', () => {
   assert.equal(t.g.phase, 'write');
   assert.equal(t.g.round, 1);
   assert.notEqual(t.g.cartoon.id, first);
-  assert.equal(t.g.message.text, 'No captions this round. New cartoon.');
+  assert.equal(t.g.message.text, 'Nobody wrote. New cartoon.');
 });
 
 test('skip: half the seated players deal a new cartoon; toggles off without `on` (old form)', () => {

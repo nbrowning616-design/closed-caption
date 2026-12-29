@@ -327,3 +327,58 @@ test('host: a phone off in the lobby is only stood in for: it hosts again when i
   t.do({ type: 'connect', pid: nick });
   assert.equal(t.g.hostId, sam, 'a game under way keeps the host who started it');
 });
+
+/* ── one writer, and the secret last chips (owner, Dec 29) ── */
+test('write: with only one fake in, its writer would know the real caption, so a new cartoon is dealt: same round, same dealer', () => {
+  for (const n of [3, 5, 8]) {
+    const t = new Table({ n, seed: `one${n}`, settings: { timer: 60 } });
+    t.start();
+    const card = t.g.cartoon.id, dealer = t.dealer;
+    t.do({ type: 'caption', pid: t.pid(1), text: 'Only me.' }); t.tick(60001);
+    assert.equal(t.g.phase, 'write'); assert.notEqual(t.g.cartoon.id, card);
+    assert.equal(t.g.round, 1); assert.equal(t.dealer, dealer); assert.deepEqual(t.g.subs, {});
+    assert.equal(t.view(t.pid(0)).message.text, 'Only one wrote. New cartoon.');
+    assert.equal(t.view(t.pid(1)).timerEnd, t.g.phaseAt + 60000, 'with a fresh clock');
+    // two fakes are enough
+    for (const i of [0, 1]) t.do({ type: 'caption', pid: t.pid(i), text: `Fake ${i}.` });
+    t.tick(60001);
+    assert.equal(t.g.phase, 'read'); assert.equal(t.captions().length, 3);
+  }
+  // two wrote, one of them the real caption word for word: one fake again
+  const u = new Table({ n: 3, seed: 'merged', settings: { timer: 60 } });
+  u.start();
+  u.do({ type: 'caption', pid: u.pid(0), text: 'A fake.' }); u.do({ type: 'caption', pid: u.pid(1), text: u.g.cartoon.correct }); u.tick(60001);
+  assert.equal(u.g.phase, 'write'); assert.equal(u.view(u.pid(0)).message.text, 'Too few captions. New cartoon.');
+  // someone alone at the table still plays on
+  const w = new Table({ n: 3, seed: 'alone', settings: { timer: 60 } });
+  w.start(); w.do({ type: 'leave', pid: w.pid(1) }); w.do({ type: 'leave', pid: w.pid(2) });
+  w.do({ type: 'caption', pid: w.pid(0), text: 'Just me.' });
+  assert.equal(w.g.phase, 'read');
+});
+test('late: nobody sees where, or how many, last chips go until the betting closes; then every phone sees them all', () => {
+  const t = new Table({ n: 4, seed: 'secret late' });
+  t.start(); t.writeAll(); t.next('read');
+  const other = (pid, k = 0) => t.captions().filter(c => c.authorId !== pid && !c.alsoBy.includes(pid))[k].key;
+  t.do({ type: 'bet', pid: t.pid(1), chips: [other(t.pid(1))] });
+  t.do({ type: 'bet', pid: t.pid(2), chips: [other(t.pid(2)), other(t.pid(2))] });
+  t.tick(E.BETS_MAX_MS);
+  for (let i = 0; i < 8 && t.g.phase !== 'late'; i++) {
+    if (t.g.phase === 'drop') t.tick(E.BEAT_DROP_MS);
+    else if (t.g.phase === 'steal') t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id });
+    else t.next(t.g.phase === 'flip' && t.g.flipped ? 'flipped' : t.g.phase);
+  }
+  assert.equal(t.g.phase, 'late');
+  const board = (pid) => t.view(pid).captions.flatMap(c => c.chips.map(x => x.id)).sort();
+  const before = board(t.pid(3)), left = (pid) => t.view(pid).players.map(p => p.chipsLeft);
+  const leftBefore = left(t.pid(3));
+  assert.deepEqual(leftBefore, [2, 1, 0, 2]);
+  t.do({ type: 'bet', pid: t.pid(0), chips: [other(t.pid(0)), other(t.pid(0), 1)] });
+  t.do({ type: 'pass', pid: t.pid(1) });
+  assert.deepEqual(board(t.pid(3)), before); assert.deepEqual(left(t.pid(3)), leftBefore, 'one bet and one passed: they look the same');
+  assert.deepEqual(t.view(t.pid(3)).players.map(p => p.placed), [true, true, false, false]);
+  assert.equal(t.view(t.pid(0)).myBet.chips.length, 2, 'your own you can see');
+  assert.equal(left(t.pid(0))[0], 0);
+  t.do({ type: 'bet', pid: t.pid(3), chips: [other(t.pid(3))] });
+  assert.equal(t.g.phase, 'closed');
+  for (const pid of t.pids) assert.equal(board(pid).length, before.length + 3);
+});

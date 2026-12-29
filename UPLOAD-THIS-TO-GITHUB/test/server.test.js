@@ -199,11 +199,12 @@ test('ws: timers run on the server (writing clock ends the round’s writing)', 
   const room = S.rooms.get(code);
   await host.stateWhere(g => g.phase === 'write');
   await host.ack(host.send({ type: 'caption', text: 'Only me.' }));
+  await phones.find(p => p !== host).ack(phones.find(p => p !== host).send({ type: 'caption', text: 'And me.' }));
   assert.ok(room.timer, 'a timer is scheduled');
   room.game.timerEnd = Date.now() + 50;            // hurry the clock for the test
   S._forTest.schedule(room);
   await host.stateWhere(g => g.phase === 'read', 3000);
-  assert.equal(host.state.game.captions.length, 2);
+  assert.equal(host.state.game.captions.length, 3);
   phones.forEach(p => p.close());
 });
 

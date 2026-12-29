@@ -63,8 +63,9 @@ test('R3: a caption equal to the real one is accepted and merged; chips pay as o
 });
 
 test('R3: a caption equal to another player’s is refused with the one wording; the real one never outs itself', () => {
-  const t = new Table({ n: 3, seed: 'r3b' });
+  const t = new Table({ n: 4, seed: 'r3b' });
   t.start();
+  t.do({ type: 'caption', pid: t.pid(3), text: 'One more fake.' });   // a round needs two
   t.do({ type: 'caption', pid: t.pid(0), text: 'He’s new here.' });
   t.do({ type: 'caption', pid: t.pid(1), text: 'hes NEW here' }, { expectError: true });
   assert.equal(t.g.error, 'Someone already wrote that one. Try another.');
@@ -74,7 +75,7 @@ test('R3: a caption equal to another player’s is refused with the one wording;
   assert.equal(t.g.phase, 'read');
   const real = t.captions().find(c => c.authorId === 'real');
   assert.deepEqual(real.alsoBy.slice().sort(), [t.pid(1), t.pid(2)].sort());
-  assert.equal(t.captions().length, 2);
+  assert.equal(t.captions().length, 3);
   // and at the reveal both are named, not just the first
   t.next('read'); t.tick(E.BETS_MS); t.toClosed(); t.next('closed');
   for (const v of t.views()) assert.deepEqual(v.captions.find(c => c.real).alsoBy.slice().sort(), [t.pid(1), t.pid(2)].sort());
@@ -323,8 +324,10 @@ test('R14: with every phone off the writing clock pauses instead of redealing; t
   t.do({ type: 'connect', pid: t.pid(1) });
   assert.equal(t.view(t.pid(1)).timerPaused, false);
   assert.equal(t.view(t.pid(1)).timerEnd, t.now + 60000);
+  t.do({ type: 'connect', pid: t.pid(2) });
   t.do({ type: 'caption', pid: t.pid(1), text: 'Back.' });
-  t.tick(E.AWAY_WAIT_WRITE_MS + 1);                                 // the others were off long ago: not waited on
+  t.do({ type: 'caption', pid: t.pid(2), text: 'Me too.' });
+  t.tick(E.AWAY_WAIT_WRITE_MS + 1);                                 // the other was off long ago: not waited on
   assert.equal(t.g.phase, 'read');
 });
 

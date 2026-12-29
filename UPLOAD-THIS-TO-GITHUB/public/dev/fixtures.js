@@ -142,6 +142,14 @@ export const fixtures = {
     phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick',
     players: [player(P.nick), player(P.sam), player(P.dana), player(P.lee)],
   })),
+  lobby_family: youNick(base({
+    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', settings: { timer: 120, length: 'twice', deck: 'family' },
+    players: [player(P.nick), player(P.sam), player(P.dana), player(P.lee)],
+  })),
+  lobby_everything: youNick(base({
+    phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', settings: { timer: 120, length: 'twice', deck: 'everything' },
+    players: [player(P.nick), player(P.sam), player(P.dana), player(P.lee)],
+  })),
   lobby_twins: youNick(base({
     phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick',
     players: [player(P.nick), player(Object.assign({}, P.sam, { displayName: 'Sam B.' })), player(Object.assign({}, P.dana, { id: 'p_sam2', name: 'Sam', displayName: 'Sam 2' })), player(P.lee)],
@@ -201,6 +209,11 @@ export const fixtures = {
   write_message: youNick(base({
     phase: 'write', phaseAt: T0 - 500, timerEnd: T0 + 119000, cartoon: CARTOON_1007,
     message: 'The table skipped that one.',
+  })),
+
+  write_one: youNick(base({
+    phase: 'write', phaseAt: T0 - 500, timerEnd: T0 + 119000, cartoon: CARTOON_1007,
+    message: 'Only one wrote. New cartoon.',
   })),
 
   // ---- read ----
@@ -328,8 +341,15 @@ export const fixtures = {
     myBet: { placed: false, chips: [] },
     players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, dana: { chipsLeft: 1 }, lee: { chipsLeft: 2 }, mia: { chipsLeft: 1, placed: true } }),
   })),
+  // Mia's last chip is down: only Mia's phone shows it until the betting closes, then every phone does
+  late_placed: { you: 'p_mia', now: T0, game: base({
+    phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: mineOf(roundCaptions('flip'), 'p_mia'),
+    myBet: { placed: true, chips: ['k4'] },
+    players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, dana: { chipsLeft: 1, placed: true }, lee: { chipsLeft: 0 }, mia: { chipsLeft: 0, placed: true } }),
+  }) },
+  closed_placed: { you: 'p_mia', now: T0, game: base({ phase: 'closed', flipped: true, captions: mineOf(roundCaptions('late'), 'p_mia') }) },
   late_nochip: youDana(base({
-    phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: roundCaptions('late'),
+    phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: roundCaptions('flip'),
     myBet: { placed: true, chips: [] },
     players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, dana: { chipsLeft: 0, placed: true }, lee: { chipsLeft: 0 }, mia: { chipsLeft: 0, placed: true } }),
   })),
@@ -479,7 +499,8 @@ export const fixtures = {
       bets_eight: youOmar(g8({ phase: 'bets', clockEnd: T0 + 22000, captions: caps8('read'), players: seats8({ p_sam: { placed: true, chipsLeft: 1 }, p_lee: { placed: true, chipsLeft: 0 } }) })),
       drop_eight: youOmar(g8({ phase: 'drop', phaseAt: T0 - 300, captions: caps8('drop'), myBet: { placed: true, chips: ['k1', 'k8'] },
         players: seats8(Object.fromEntries(E.map((p) => [p.id, { placed: true, chipsLeft: 0 }]))) })),
-      late_eight: youOmar(g8({ phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: caps8('late'), myBet: { placed: false, chips: [] },
+      late_eight: youOmar(g8({ phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: caps8('late').map((c) => Object.assign(c, { chips: (c.chips || []).filter((x) => x.blind) })),   // the last chips stay secret
+        myBet: { placed: false, chips: [] },
         players: seats8(Object.fromEntries(E.map((p) => [p.id, { placed: p.id !== 'p_omar' && p.id !== 'p_dana', chipsLeft: ['p_omar', 'p_dana', 'p_june'].includes(p.id) ? 1 : 0 }]))) })),
       closed_eight: { you: 'p_sam', now: T0, game: g8({ phase: 'closed', flipped: true, captions: caps8('late') }) },
       real_eight: youOmar(g8({ phase: 'real', flipped: true, phaseAt: T0 - 5000, nextAt: T0 + 1000, captions: sealFakes(caps8('settled')) })),

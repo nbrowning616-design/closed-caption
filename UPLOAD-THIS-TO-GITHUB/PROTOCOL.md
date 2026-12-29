@@ -26,7 +26,7 @@
   "players": [                    // seat order
     { "id": "p_ab12", "name": "Nick", "color": 0, "score": 14, "connected": true, "away": false,
       "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3, "fooledPeople": 2, "beat": 1,   // beat: fakes of theirs that beat the real caption this game
-      "voted": null }          // true|false while the vote is open; null otherwise (S3). chipsLeft of the others is 2 all through `bets`
+      "voted": null }          // true|false while the vote is open; null otherwise (S3). chipsLeft of the others is 2 all through `bets`, and what they held before the last bets all through `late`; their last chips travel from `closed` on
   ],
   "cartoon": { "id": 878, "image": "card_878.jpg", "video": null, "living": { "bg": "card_878_bg.5ce919d1.jpg", "m": "card_878_m.0fe9ee6a.png", "cx": 0.42, "cy": 0.37 } | null, "title": null },   // the title only at real, votes, scores: it can hint at the real caption
   "timerEnd": 1766600120000 | null,   // writing clock; null when no timer
@@ -336,7 +336,7 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
 - **cid dedupe** is per seat (pid + cid), last 500 per room (the last 200 travel in the sealed copy, S2). A repeated cid gets an `ack` and
   nothing else. A `caption` answered with `caption_check` is not recorded: the re-send (with `fix` or `keep`) may reuse the cid.
 - **`message`** is `null` or `{ "text": "The table skipped that one.", "at": <ms> }`. Lines used: "The table skipped that one.",
-  "No captions this round. New cartoon.", "Nick takes Sam’s chip.", "Sam is hosting now." (the full list: R13, below)
+  "Nobody wrote. New cartoon.", "Nick takes Sam’s chip.", "Sam is hosting now." (the full list: R13, below)
 - **Extra view fields** (additive): `players[].gone` (left or away 15 min; not seated, kept for names and standings),
   `players[].sittingOut` (joined mid-round; in from the next round), `moverId` (whose phone shows "Move on without <dealer>":
   the host's, or when the host *is* the away dealer or is off, the first seated phone that is on), `ending.verdicts[].extra`
@@ -405,7 +405,7 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
   store holds. Merge into `cc.gallery` (dedupe by cartoonId + normalized caption).
 - **`message` lines (R13)**, COPY.md wording: "The table skipped that one." · "One more to skip." · "Dana has joined, level with
   last place." · "Sam’s phone has gone quiet." (the moment `dealerAway` turns true; never about someone who left) · "The table moved on without Sam." ·
-  "No chip to take this round." · "New cartoon. Everyone is in." · "No captions this round. New cartoon." · "Sam has left the table." · "You’ve seen most
+  "No chip to take this round." · "New cartoon. Everyone is in." · "Nobody wrote. New cartoon." · "Only one wrote. New cartoon." · "Too few captions. New cartoon." · "Sam has left the table." · "You’ve seen most
   of the deck. Some cartoons may return." (once a game, the first deal of a cartoon every phone here has seen) · "Nick takes Sam’s
   chip." · "Sam is hosting now.". The flip, the real caption and the votes have no line. One slot: a newer line replaces an older one.
 - **Cache-busting.** `GET /build.json` → `{ "build": "<RENDER_GIT_COMMIT or boot ms>" }`. `index.html` is served with

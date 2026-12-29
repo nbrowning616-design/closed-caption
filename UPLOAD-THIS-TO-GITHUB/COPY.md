@@ -69,7 +69,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Lobby | who deals (B11) | Nick deals first. |
 | Lobby | after Play again (B16) | Last game: Nick won. Dana’s caption was framed. (tied: Last game: Nick and Sam shared it. · nothing framed: the first sentence alone) |
 | Lobby | waiting (others) | Waiting for Nick to start. |
-| Lobby | settings rows (host) | Timer: 1 min · 2 min · 3 min · None / Length: Once around · Twice around · First to 20 / Cartoons: Family · Standard · Everything / About 40 minutes. |
+| Lobby | settings rows (host) | Timer: 1 min · 2 min · 3 min · None / Length: Once around · Twice around · First to 20 / Cartoons: Family · Standard · Everything / About 40 minutes. / the picked deck's line: Good with kids at the table. · Grown-up jokes, but nothing racy. · Racy and darker jokes. Not for kids. |
 | Lobby | settings line (guest, C26) | 2 min · Twice around · Standard · About 40 minutes. (no timer: No timer) |
 | Lobby | header links (C24 b) | guest: How to play · Gallery (How to play returns to the lobby) · host: Gallery |
 | Lobby | host invite (C27) | the QR, the big code, Send the link / Copy link — no printed URL |
@@ -180,7 +180,8 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | New host | Sam is hosting now. |
 | The steal (not shown: the card says it) | Nick takes Sam’s chip. |
 | No stealable chip | No chip to take this round. |
-| Nobody wrote in time | No captions this round. New cartoon. |
+| Nobody wrote in time | Nobody wrote. New cartoon. |
+| Only one person wrote | Only one wrote. New cartoon. (two wrote, one of them the real caption word for word: Too few captions. New cartoon.) |
 | Nobody at the table was in the round | New cartoon. Everyone is in. |
 | Player left mid-game | Sam has left the table. |
 | Deck recycling | You’ve seen most of the deck. Some cartoons may return. |

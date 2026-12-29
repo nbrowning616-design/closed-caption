@@ -37,7 +37,8 @@ function captions(stage) {
     cc.chips = [chip('c5', 'p_nick')];
   }
   if (stage >= 2) b.chips[0] = chip('c1', 'p_nick', { stolen: true, fromId: 'p_dana', placedBy: 'p_dana' });
-  if (stage >= 3) { cc.text = 'Nobody told him the Nobel was a banquet.'; b.chips.push(chip('c6', 'p_nick', { blind: false })); }
+  if (stage >= 3) cc.text = 'Nobody told him the Nobel was a banquet.';
+  if (stage >= 4) b.chips.push(chip('c6', 'p_nick', { blind: false }));   // secret until the betting closed
   if (stage >= 4) Object.assign(c, { authorId: 'real', revealed: true, real: true, votes: [YOU], points: [{ pid: YOU, pts: 4, why: 'blind' }] });
   if (stage >= 5) {
     Object.assign(l[1], { authorId: 'p_dana', revealed: true, real: false });
@@ -83,8 +84,8 @@ function steps() {
       v: view({ phase: 'stolen', captions: captions(2), myBet: { placed: true, chips: ['k4', 'k4'] }, stolen: { chipId: 'c1', fromId: 'p_dana', captionKey: 'k3' }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true, chipsLeft: 1 }, p_dana: { placed: true, chipsLeft: 1 }, p_sam: { placed: true, chipsLeft: 1 } }) }) },
     { ms: 11000, fresh: true, idea: 'The Closed Caption turns from red to green. It could still be real or fake.',
       v: view({ phase: 'flip', flipped: true, captions: captions(2).map((c) => (c.faceDown ? Object.assign(c, { text: 'Nobody told him the Nobel was a banquet.' }) : c)), players: players({ p_you: { chipsLeft: 0 }, p_nick: { chipsLeft: 1 } }) }) },
-    { ms: 11000, idea: 'Kept a chip? Bet it now. It pays less, because you know more.',
-      clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 0, placed: true }, p_dana: { chipsLeft: 1 }, p_sam: { chipsLeft: 1 } }) }) },
+    { ms: 11000, idea: 'Kept a chip? Bet it now, still in secret. It pays less, because you know more.',
+      clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 1, placed: true }, p_dana: { chipsLeft: 1 }, p_sam: { chipsLeft: 1 } }) }) },
     { ms: 11000, fresh: true, idea: 'Then the real caption, in black and gold. An early chip on it pays 2, or 5 if it was the hidden one. A late chip pays 1.',
       v: view({ phase: 'real', flipped: true, captions: captions(4) }) },
     { ms: 13000, idea: 'A vote is a person, not a chip: your two chips on C are one vote.',

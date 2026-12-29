@@ -395,14 +395,18 @@ const skipVotes = (game) => activePlayers(game).filter(p => game.skips.includes(
 // Writing is over: the list is built, one caption turned face-down, the rest lettered in random order
 function endWriting(game, now) {
   const writers = Object.keys(game.subs);
-  if (!writers.length) {
-    // R14: with nobody on, the clock pauses rather than redealing into an empty room; the first phone back gets a fresh clock
-    if (!anyOn(game, now)) { game.timerEnd = null; game.timerPaused = true; return; }
-    deal(game, now, true); say(game, 'No captions this round. New cartoon.', now); return;
-  }
+  // R14: with nobody on, the clock pauses rather than redealing into an empty room; the first phone back gets a fresh clock
+  if (!writers.length && !anyOn(game, now)) { game.timerEnd = null; game.timerPaused = true; return; }
   const realText = polish(game.cartoon.correct).text;
   const realNorm = norm(game.cartoon.correct);
   const alsoBy = writers.filter(pid => norm(game.subs[pid]) === realNorm);     // R3: merged with the real caption
+  // A round needs two fakes (owner, Dec 29): beside one alone, its writer knows the other is real. Someone alone at the table
+  // plays on, or no round would ever start for them.
+  if (!writers.length || (writers.length - alsoBy.length < 2 && activePlayers(game).length > 1)) {
+    deal(game, now, true);
+    say(game, `${!writers.length ? 'Nobody wrote.' : writers.length === 1 ? 'Only one wrote.' : 'Too few captions.'} New cartoon.`, now);
+    return;
+  }
   const entries = writers.filter(pid => !alsoBy.includes(pid)).map(pid => ({ authorId: pid, text: polish(game.subs[pid]).text, alsoBy: [] }));
   entries.push({ authorId: 'real', text: realText, alsoBy });
   const order = shuffle(game, entries);
@@ -867,7 +871,8 @@ function viewFor(game, pid, now = Date.now()) {
   const me = player(game, pid);
   const showCaptions = CAPTIONS_SHOWN.has(game.phase);
   const chipsVisible = showCaptions && !['read', 'bets'].includes(game.phase);
-  const late = game.phase === 'late';
+  const late = game.phase === 'late';   // the last chips are secret too, until the betting closes (owner, Dec 29)
+  const blindLeft = (id) => CHIPS - chipsOf(game, id).filter(ch => ch.blind).length;
   const myChips = me ? chipsOf(game, pid) : [];
   const ending = game.ending;
   const open = voteOpen(game);
@@ -886,7 +891,7 @@ function viewFor(game, pid, now = Date.now()) {
       connected: p.connected, away: !p.connected && !p.gone, gone: !!p.gone,
       wrote: game.subs[p.id] !== undefined,
       placed: late ? !!game.lateDone[p.id] : !!game.placed[p.id],
-      chipsLeft: game.phase === 'bets' && p.id !== pid ? CHIPS : chipsLeft(game, p.id),   // how many the others placed shows at the drop, not before
+      chipsLeft: p.id === pid ? chipsLeft(game, p.id) : game.phase === 'bets' ? CHIPS : late ? blindLeft(p.id) : chipsLeft(game, p.id),   // what the others placed shows once everyone's is down, not before
       skip: game.skips.includes(p.id), fooled: p.fooled, fooledPeople: p.fooledPeople || 0, beat: p.beat || 0,
       sittingOut: IN_ROUND.has(game.phase) && !active(game, p) && !p.gone,
       finish: game.phase === 'ending' ? finishOf(p.id) : null,
@@ -909,7 +914,7 @@ function viewFor(game, pid, now = Date.now()) {
       authorId: c.revealed ? c.authorId : null,
       alsoBy: c.revealed ? (c.alsoBy || []).slice() : [],   // every player who wrote the real caption word for word
       real: c.revealed ? c.authorId === 'real' : null,
-      chips: chipsVisible ? game.chips.filter(ch => ch.key === c.key).map(ch => ({ id: ch.id, ownerId: ch.ownerId, placedBy: ch.placedBy, blind: ch.blind, stolen: ch.stolen, fromId: ch.fromId })) : [],
+      chips: chipsVisible ? game.chips.filter(ch => ch.key === c.key && (ch.blind || !late)).map(ch => ({ id: ch.id, ownerId: ch.ownerId, placedBy: ch.placedBy, blind: ch.blind, stolen: ch.stolen, fromId: ch.fromId })) : [],
       beat: !!c.beat, revealed: c.revealed,
       points: c.revealed ? c.points.map(x => ({ ...x })) : [],
     })) : [],
