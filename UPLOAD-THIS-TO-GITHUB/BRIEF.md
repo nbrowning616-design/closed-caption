@@ -7,7 +7,8 @@ This is the source of truth for the new Closed Caption. Read all of it before wr
 A party game played on phones at one table (or remotely with a call going). Everyone sees the same
 wordless cartoon. Everyone writes a fake caption. The real caption is hidden among the fakes. People bet
 chips on which caption is real. Writers score when others fall for their fake. A fake that gets more votes than
-the real caption beat it: it is framed and hangs in the Gallery.
+the real caption beat it. At the end of the night the three best of those come back, the table picks one, and it
+is framed and hangs in the Gallery.
 
 The owner's brief, verbatim: *"A New Yorker or New York Times quality app. Simple, clean, clever, fun.
 Honor the spirit of the original."* And: *"too gimmicky, childish"* about the old build. Everything
@@ -25,7 +26,7 @@ verdict lines and the restraint.
 ## 2. The rules (final)
 
 Players: 3 to 8 phones. No solo play, no practice mode, no house players — ever (owner's rule, Dec 24 2026). One is the **host** (made the room). Each round one player is the **dealer**;
-the deal passes to the left (seat order = join order) after every round.
+the deal passes to the left (seat order = join order) after every round; the host deals first.
 
 **Lobby settings (host only, three rows of buttons, nothing else):**
 - Timer: 1 min · 2 min (default) · 3 min · No timer
@@ -38,7 +39,7 @@ the deal passes to the left (seat order = join order) after every round.
    fake caption (≤ 100 characters). Captions are tidied by `polish.js` (capitals, punctuation, curly
    quotes, likely typos get one "Fix the spelling?" prompt) so style never gives the real one away.
    Timer per the lobby setting; when it ends, anyone who hasn't written is out of this round's writing
-   (no caption). A small **Skip this cartoon** control: when ≥ 50% of seated players tap it, a new
+   (no caption). A small **Skip this cartoon** control: when ≥ 50% of the players in the round tap it, a new
    cartoon is dealt with one plain line ("The table skipped that one."). No animation.
 2. **The Closed Caption.** The app hides one caption: usually a random player's fake; the real
    one in ~15% of rounds (purely random, so it can happen twice in a game and never in a predictable
@@ -72,8 +73,8 @@ the deal passes to the left (seat order = join order) after every round.
    comes before the fakes, so it is never given away by elimination.
 9. **Who wrote what.** Every caption, its writer and who voted for it, most votes first, the real one among
    them in its black and gold. A **vote** is a person: the players who placed a chip on it, one chip or two,
-   blind or late. A fake with more votes than the real caption is **framed**, automatically: nothing to
-   tap, no minimum, no limit a round. A tie is not enough. The real caption can never be framed.
+   blind or late. A fake with more votes than the real caption **beat the real one**, and the screen says so:
+   nothing to tap, no minimum, no limit a round. A tie is not enough. Nothing is framed until the end.
 10. **The points.** Who got the most this round, then everyone's round points with the reasons, and the
    totals. Dealer taps **Next round**. Deal passes left.
 
@@ -88,7 +89,8 @@ Every step of the reveal waits for the dealer's tap; the holds only stop it bein
   it (its blind/late status and the Closed Caption's price carry over).
 - Nothing for chips on your own caption (impossible anyway: not tappable).
 
-**Game end.** Once around / Twice around: after everyone has dealt once / twice. First to 20: the
+**Game end.** Once around / Twice around: after everyone has dealt once / twice, whoever hosts. A phone off for 2
+minutes is passed over and deals later in the same trip. First to 20: the
 first round that ends with someone at ≥ 20, after finishing the current trip around the table is NOT
 required — the round ends, the game ends. Winner: most points; tie → most chips fooled; still tied →
 shared. Late joiners join at the lowest current score.
@@ -96,12 +98,13 @@ shared. Late joiners join at the lowest current score.
 **The ending (host taps through, 4 screens max):**
 1. The winner and final standings.
 2. The verdicts: each player's new rating (chess-style, `rating.js`) with one dry line (`verdicts.js`).
-3. Tonight's framed captions (if any). One: it is the **Caption of the Night**. More than one: everyone votes
-   (not for their own) between at most six, the ones that beat the real caption by the most; the winner is
-   shown framed with the cartoon. All of them hang in the Gallery.
-4. **Play again** (same table, same settings, fresh deck) · **Done**.
+3. The vote (owner, Dec 29). The top three fakes that beat the real caption tonight, by how far (then votes, chips,
+   the later round), and everyone taps one favorite, not their own. The counts stay hidden; it closes when everyone
+   has voted, or after 45 s. With only one there is no vote, and with none nothing is framed: this screen is skipped.
+4. The one that is **framed**, with its cartoon. A tie goes to the one that beat the real caption by more. It alone
+   hangs in the Gallery. **Play again** (same table, same settings, fresh deck) · **Done**.
 
-**The Gallery.** From the home screen and the lobby. Every framed caption ever seen by this phone,
+**The Gallery.** From the home screen and the lobby. Every night's framed caption ever seen by this phone,
 newest first: the cartoon with the caption set under it like a magazine caption, the writer's first
 name and the month. Tap to view full-screen; **Share** (Web Share API → falls back to copy link). Stored
 on the phone (localStorage) and merged with the server's store when the room has one. Never any
@@ -153,8 +156,8 @@ last bets** (**Back to the captions** when nobody holds a chip). Others: "Nick s
 "Nobody picked it." Dealer: **See who wrote what**.
 
 **The votes.** "Dana’s fake beat the real caption." or "No fake beat the real caption.", then the list, most votes
-first: the count, the caption, who wrote it, who picked it. A framed fake wears a frame; the real one its black
-and gold. Dealer: **See the points**.
+first: the count, the caption, who wrote it, who picked it. A fake that beat the real one is tagged; the real one has
+its black and gold. Dealer: **See the points**.
 
 **The points.** "Most points this round", the name and the number, big. Then every player's round points, why, and
 total, most this round first. Who leads, who deals next. Dealer: **Next round** (**See the results** on the last). Others: wait.
@@ -166,8 +169,9 @@ substance, restyle.
 
 **Dealer-away fallback (the only one).** If the dealer's socket has really been closed for 2 minutes
 mid-round, the host's phone gets one button: "Move on without Sam" (the app makes the dealer's choices:
-random steal, flip, taps through). Nothing else ever lets a non-dealer advance. The host stays host
-while their phone is locked/backgrounded (15 min grace); a host who leaves passes it to the next seat.
+random steal, flip, taps through), with the same holds. Nothing else ever lets a non-dealer advance. The host stays host
+while their phone is locked/backgrounded (15 min grace; 60 s in the lobby and on the last screen, where only the host has
+a button); a host who leaves passes it to the next seat.
 
 ## 4. Visual system
 

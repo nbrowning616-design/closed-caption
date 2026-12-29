@@ -25,10 +25,10 @@
   "hostId": "p_ab12", "dealerId": "p_cd34",
   "players": [                    // seat order
     { "id": "p_ab12", "name": "Nick", "color": 0, "score": 14, "connected": true, "away": false,
-      "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3, "fooledPeople": 2, "framed": 1,
-      "voted": null }          // true|false while the Caption of the Night vote is open; null otherwise (S3)
+      "wrote": true, "placed": true, "chipsLeft": 0, "skip": false, "fooled": 3, "fooledPeople": 2, "beat": 1,   // beat: fakes of theirs that beat the real caption this game
+      "voted": null }          // true|false while the vote is open; null otherwise (S3). chipsLeft of the others is 2 all through `bets`
   ],
-  "cartoon": { "id": 878, "image": "card_878.jpg", "video": null, "living": { "bg": "card_878_bg.5ce919d1.jpg", "m": "card_878_m.0fe9ee6a.png", "cx": 0.42, "cy": 0.37 } | null, "title": "Played Off" },
+  "cartoon": { "id": 878, "image": "card_878.jpg", "video": null, "living": { "bg": "card_878_bg.5ce919d1.jpg", "m": "card_878_m.0fe9ee6a.png", "cx": 0.42, "cy": 0.37 } | null, "title": null },   // the title only at real, votes, scores: it can hint at the real caption
   "timerEnd": 1766600120000 | null,   // writing clock; null when no timer
   "clockEnd":  1766600045000 | null,  // betting clocks (bets, late)
   "nextAt": 1766600005000 | null,     // stolen, the turned Closed Caption, the real caption: when the dealer's button opens (Dec 29)
@@ -42,20 +42,26 @@
       "chips": [                  // visible from the drop onward
         { "id": "ch_7", "ownerId": "p_ef56", "placedBy": "p_ef56", "blind": true, "stolen": false, "fromId": null }
       ],
-      "framed": false, "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }],
+      "alsoBy": [],               // the real caption, once revealed: every player who wrote it word for word (R3)
+      "beat": false,              // from `votes`: this fake got more votes than the real caption
+      "revealed": false, "points": [{ "pid": "p_ef56", "pts": 2, "why": "blind" }],
       "votes": ["p_ef56"] }        // who voted for it: distinct players by original placer, seat order; [] until revealed
   ],
   "firstGame": false,                                                           // C22: this phone has no game behind it
+  "missed": false,                     // `read` only: this player was in the round and the writing ended without a caption of theirs
   "myBet": { "placed": false, "chips": ["k1", "k1"] },   // what this phone has staged/placed this phase
   "stolen": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,
   "flipped": false,
   "roundScores": { "p_ab12": 4 },      // scores phase
   "dealerAway": false,                 // true → host's phone shows "Move on without <dealer>"
   "ending": {                          // phase ending
-    "winnerIds": ["p_ab12"], "standings": [{ "pid": "p_ab12", "score": 24, "fooled": 5, "fooledPeople": 4, "framed": 1, "best": { "caption": "…", "fooled": 3, "chips": 4, "cartoonId": 878, "round": 2 } | null }],
+    "winnerIds": ["p_ab12"], "standings": [{ "pid": "p_ab12", "score": 24, "fooled": 5, "fooledPeople": 4, "beat": 1, "best": { "caption": "…", "fooled": 3, "chips": 4, "cartoonId": 878, "round": 2 } | null }],
     "verdicts": [{ "pid": "p_ab12", "rating": 1312, "delta": 18, "title": "Candidate", "line": "Nick? Meh." }],
-    "framed": [{ "cartoonId": 878, "image": "card_878.jpg", "caption": "…", "authorId": "p_cd34", "author": "Sam", "votes": 2, "myVote": false }],
-    "nightWinner": null | { "cartoonId": 878, "caption": "…", "author": "Sam" }
+    "beatCount": 5,                    // how many fakes beat the real caption tonight
+    "finalists": [{ "cartoonId": 878, "image": "card_878.jpg", "caption": "…", "authorId": "p_cd34", "author": "Sam", "myVote": false }],   // 0 to 3, best first; never counts
+    "voteOpen": false, "voteEnds": null,
+    "framed": null | { "cartoonId": 878, "image": "card_878.jpg", "caption": "…", "authorId": "p_cd34", "author": "Sam", "table": ["Nick", "Dana"], "at": 1766600000000,
+                       "votes": 2, "cast": 4, "tied": false }   // the one winner, once decided
   } | null,
   "message": null | "The table skipped that one."   // one plain line, shown briefly, with a "at" ms
 }
@@ -63,12 +69,12 @@
 
 Rules of the view:
 - Before the drop, `captions[].chips` is `[]` and `players[].placed` says who is in.
-- Until a caption is `revealed` (the real one at `real`, the fakes at `votes`), its `authorId`, `real` and `alsoBy` are null
-  and its `votes` and `points` empty. The real text is never sent before the read, and then only as one of the captions in the
+- Until a caption is `revealed` (the real one at `real`, the fakes at `votes`), its `authorId` and `real` are null, its
+  `alsoBy`, `votes` and `points` empty and its `beat` false. The real text is never sent before the read, and then only as one of the captions in the
   list (which is the game).
 - The face-down caption's `text` is null until `flipped`.
 - `mine` lets the phone grey out its own caption; the server also refuses bets on it.
-- `players[].score`, `fooled`, `fooledPeople` and `framed` move at `votes`, never before; `roundScores` is filled at `scores`.
+- `players[].score`, `fooled`, `fooledPeople` and `beat` move at `votes`, never before; `roundScores` is filled at `scores`.
 
 ## Phone → server (every message has `cid`)
 
@@ -97,7 +103,9 @@ Server → phone, added: `{ "type": "gallery", "entries": [...] }` after `seat` 
 
 `next.from` must match the current phase/step or it is ignored (and acked), so a double tap never
 advances twice. `move_on.from` and the `cartoonId` of `caption` and `skip` work the same way (the step, or the cartoon, on
-screen at the tap; optional, sent by type or not at all). The server replies `state` to everyone after any change, and `ack` to the sender.
+screen at the tap; optional, sent by type or not at all): a tap for another step or cartoon is acked and does nothing. The server
+replies `state` to everyone after any change (also when a refused tap found something due, like the vote's clock), and `ack` or
+`error` to the sender.
 
 ## Keys
 
@@ -107,6 +115,39 @@ screen at the tap; optional, sent by type or not at all). The server replies `st
   seenLines}`), `cc.gallery` (array of framed entries), `cc.seal.<code>` (the sealed copy + boot), `cc.phone` (the join token).
 
 ## Decisions
+
+### One framed a night, and the sweep's rules (Dec 29, owner's second ruling)
+
+This replaces framing in the round, Caption of the Night and its shared ties; the bullets below that described them are gone.
+
+- **In the round, only a tag.** On entering `votes`, every fake with strictly more votes than the real caption gets
+  `captions[].beat` (`players[].beat` and `standings[].beat` count them). No minimum, no limit per round; a tie is not a beat; the
+  real caption never gets it. Nothing is framed in a round. Each goes to the upgrades store at once.
+- **The finalists.** When the game ends, `ending.finalists` = the top three of the night's list by margin over the real caption,
+  then votes, then chips, then the later round. `ending.beatCount` = how long the list was.
+- **Steps.** Two or three finalists: 0 → 1 → 2 (the vote) → 3. One: framed with no vote, 1 → 3. None: `framed` null, 1 → 3.
+- **The vote (R7).** At step 2, `finale_vote` for one finalist that is not your own; it may be changed while the vote is open. It
+  closes when everyone who can vote has (seated, with a finalist that is not their own, and on: a phone that just went off has
+  12 s), or 45 s after it opened (`voteEnds`). While `voteOpen`, `framed` is null, `players[].voted` says who has voted (never for
+  what), and the host's `next { from: "ending:2" }` is refused ("The vote is still open.").
+- **Exactly one is framed.** `ending.framed` = the finalist with the most votes, with `votes`, `cast` (all votes) and `tied`. A tie
+  goes to the higher-ranked of the tied, and no votes to the first. With one finalist `framed` shows from step 3 on.
+- **The Gallery** gets that one, when it is decided. Play again before or during the vote settles it on the way to the lobby; the
+  next lobby's `lastGame.nightWinner` is the framed caption or null.
+- **Rating.** +4 for each fake that beat the real caption, at most 3 counted, framed or not (`rating.js` `FRAMED_BONUS` /
+  `FRAMED_CAP`). Ratings, games played and lines seen carry through Play again on the server.
+- **The deal** is counted per player: a lap ends when everyone seated has dealt in it, whichever seat the host has. A phone off 2+
+  minutes is passed over while someone else still has a turn in the lap, then gets its turn. A late joiner starts level with the
+  laps already finished.
+- **No frozen writing.** If nobody at the table is in the round during `write` (all away 15 minutes and back, or only late joiners
+  left), a new cartoon is dealt in the same round with everyone in: "New cartoon. Everyone is in."
+- **Skips.** Only players in the round count, for the votes and for the half that is needed; someone leaving can complete it.
+- **`move_on`** waits out the same holds as `next` ("Not yet."), by `nextAt`.
+- **The host** passes to the next phone that is on after 60 s off (`HOST_AWAY_MS`) in the lobby and on the ending's last screen,
+  where nobody else has a button; anywhere else after 15 minutes.
+- **Colors.** A seat that left gives its color back to the next one to sit down.
+- **An older copy** (`restore`) is converted by `E.upgrade`: its list becomes `beatTonight`, an ended game gets its finalists, and
+  votes stay with their caption.
 
 ### The connection (Dec 29, after the sweep)
 
@@ -154,28 +195,20 @@ The round from the steal on, every step the dealer's tap (or, with the dealer aw
 | `late` | last bets | (clock, or everyone done) | `closed` |
 | `closed` | the whole board, betting over | `closed` | `real` |
 | `real` | full screen: the real caption, alone | `real` (held 6 s) | `votes` |
-| `votes` | who wrote what, votes for each, what got framed | `votes` | `scores` |
+| `votes` | who wrote what, votes for each, which fakes beat the real one | `votes` | `scores` |
 | `scores` | who won the round, points and totals | `scores` | the next deal, or the ending |
 
 - **The Closed Caption leads the list.** `captions[0]` is always the face-down one (letter `null`); the rest follow in random
   order, lettered A, B, C….
 - **Holds.** `next` before `nextAt` is refused with "Not yet."; `nextAt` is in the view (`null` when the step has no hold).
-  `move_on` is not held.
+  `move_on` waits for it too.
 - **The real one comes first.** At `real` only the real caption is `revealed` (`authorId`, `real`, `votes`, `points`,
   `alsoBy`); the fakes stay sealed until `votes`. Points are computed at `real` and paid into `players[].score` at `votes`.
 - **A vote is a person.** `captions[].votes` = the distinct players who *placed* a chip on it (blind or late, one chip or two;
   a stolen chip is still its placer's vote; the dealer's own chip counts).
-- **Framed, automatically.** On entering `votes`, every fake with strictly more votes than the real caption is framed
-  (`captions[].framed`, `players[].framed` +1, `ending.framed[]`, the server's Gallery and upgrades stores). No tap, no
-  minimum, no limit per round; a tie is not a beat; the real caption is never framed.
-- **The ballot.** Every frame hangs, but Caption of the Night is a vote between at most six (`BALLOT`): the ones that beat the
-  real caption by the most (then the most votes, then the later round). `ending.framed[].ballot` says which; `finale_vote`
-  for any other is refused.
-- `players[].framed` and `ending.standings[].framed` count this game (0 at Start / Play again). Rating: +4 per framed caption, at
-  most 3 counted (`rating.js` `FRAMED_BONUS` / `FRAMED_CAP`).
 - **Restore.** A sealed copy caught in a phase that no longer exists comes back at `scores`. One caught at the turned Closed
   Caption or at `real` comes back there, its hold starting over.
-- **Deck upgrades.** Every framed caption is appended to `DATA_DIR/upgrades.json` (`GET /upgrades?k=<STATS_KEY>`), never shown
+- **Deck upgrades.** Every fake that beat the real caption is appended to `DATA_DIR/upgrades.json` (`GET /upgrades?k=<STATS_KEY>`), never shown
   in the game.
 
 ### Panel round 2 (Dec 27)
@@ -222,13 +255,7 @@ The engine/server implements exactly these; the client builds to them. Everythin
   to the nearest 5 and at least 5. The client shows "About {estimateMin} minutes." and drops its own formula.
 - **B16 — the lobby remembers the last game.** After `play_again` the view carries `lastGame` (lobby only; `null` in a first
   lobby and from Start onward): `{ "winnerNames": ["Nick"], "nightWinner": { "author": "Dana", "caption": "…", "cartoonId": 878, "image": "card_878.jpg", "table": ["Nick","Sam"], "at": <ms> } | null }`.
-  `winnerNames` are display names (several when the win was shared); `nightWinner` is the Caption of the Night (the first of
-  `nightWinners`; `null` when there was none).
-- **B31 — one framed caption is the Caption of the Night.** With exactly one framed caption tonight, `ending.nightWinners`
-  is `[that entry]` and `ending.nightWinner` is it from the moment the ending begins; `voteOpen` is false throughout and
-  `finale_vote` is refused ("Only one to choose from."). Step 2 still shows the framed step (`framed[0].votes` is 0); the
-  final step shows the card under "Caption of the Night". With zero framed, `nightWinners` is `[]` and the final step stays
-  "Nick took it.". The Gallery store marks the entry "Caption of the Night" as after a vote.
+  `winnerNames` are display names (several when the win was shared); `nightWinner` is the framed caption (`null` when there was none).
 - **B12(b) — the invite lands as "Nick's table".** `GET /g/:code` serves `index.html` with per-request Open Graph tags
   replacing the page's own: `og:title` = "Nick’s table · Closed Caption" (the host's display name; the room exists) or
   "Closed Caption · Room TLTT" (no such room); `og:description` = "Room TLTT. Everyone sees the same cartoon; everyone writes
@@ -242,9 +269,9 @@ The engine/server implements exactly these; the client builds to them. Everythin
   `/index.html` serve `window.CC_ROOM = null` and get the same absolute `og:image`, `og:url` and `twitter:card` with the
   page's own title and description (Defect D5). `CC_ROOM.host` is the host's display name at the moment the page was served;
   the `hello` → `state` that follows is the truth.
-- **B29 — the table on the credit.** Framed entries carry `table: ["Nick","Sam","Lee"]` (display names of the other seated
-  players at framing time, seat order, the writer left out) and `at` (ms). It is on `ending.framed[]`, on
-  `ending.nightWinners[]` / `nightWinner`, on `lastGame.nightWinner`, and the server's Gallery store persists it: the
+- **B29 — the table on the credit.** The framed entry carries `table: ["Nick","Sam","Lee"]` (display names of the other seated
+  players in the round it beat the real caption in, seat order, the writer left out) and `at` (ms). It is on `ending.framed`, on
+  `lastGame.nightWinner`, and the server's Gallery store persists it: the
   `gallery` message's entries now carry `table` (may be `[]` for older entries) and `at`. The client renders "Dana · December
   26 · with Nick, Sam and Lee"; an entry with an empty `table` keeps the month form.
 - **D12 — provisional verdicts.** `ending.verdicts[].provisional: true|false` (a player's first three games; the rating moved
@@ -259,7 +286,7 @@ Added after review round 4 (Dec 26 2026):
   the host's socket has been closed `DEALER_AWAY_MS` (120 s), `dealerAway` is true, `moverId` is the first seated connected
   non-host phone, the message is "Nick’s phone has gone quiet.", and that phone's `move_on` takes the host's step ("The table
   moved on without Nick."). At step 2 `move_on` is refused while the vote is open, like Next; the vote still closes on its own
-  45 s clock (an off host is not a voter). Step 3 waits on nobody (`dealerAway` false). The host reconnecting ends it.
+  45 s clock (a host off more than 12 s is not waited on). Step 3 waits on nobody (`dealerAway` false). The host reconnecting ends it.
 
 Added after review round 2 (Dec 25 2026, qa/RULINGS_R2.md; the engine/server implements exactly these):
 - **Test hook (C13 / REVIEW2_ENG 1).** With the env `TEST_HOOKS=1` the server exposes `GET /__test/mute?pid=<pid>&ms=<ms>`:
@@ -268,11 +295,11 @@ Added after review round 2 (Dec 25 2026, qa/RULINGS_R2.md; the engine/server imp
   dead-NAT case. Answers `{ "muted": true, "pid", "ms" }` or 404 when no socket holds that pid. The mute is on the socket, so a
   phone that drops it and reconnects is served at once. Without `TEST_HOOKS=1` the route does not exist (404). Never set it
   in production; the e2e sets it when it starts the server. The server logs `TEST_HOOKS=1: /__test/mute is enabled` at boot.
-- **`players[].voted` (S3).** While the Caption of the Night vote is open (`ending.voteOpen`), every player row carries
-  `voted: true|false` (whether that phone has voted; never for what — `framed[].votes` stay `0`). Everywhere else `voted` is
+- **`players[].voted` (S3).** While the vote is open (`ending.voteOpen`), every player row carries
+  `voted: true|false` (whether that phone has voted; never for what). Everywhere else `voted` is
   `null`. The client names who is left: "Waiting for Sam and Dana to vote."
 - **Seats (S8).** A seat that is `gone` (left mid-game, or off 15 min) stays in `players[]` only until the next deal; the
-  round boundary drops it (its chips were cleared by the deal, its score was never in the standings, framed captions carry
+  round boundary drops it (its chips were cleared by the deal, its score was never in the standings, the night's list carries
   the author as text). A phone returning with that seat's key is treated as a new seat (lowest score, sits out the round).
   Between boundaries `players[]` is capped at 16 rows (8 seated + 8 departed); past it `hello` answers "That table is full.".
 - **Seat key timing (REVIEW2_ENG 15).** `seat` is sent only after the engine accepted the connect; a refused reclaim ("That
@@ -323,10 +350,9 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
   that one. Try another."); one equal to the real caption is merged (R3, below). If the clock ends with no caption at all, another
   cartoon is dealt for the same round.
   A skip deals a new cartoon and restarts the writing clock. A phone that is off is waited on 25 s (R14), never a whole clock.
-- **The deal** passes left in seat order, skipping seats that are gone or whose phone has been off 2+ minutes. The host deals
-  first (also after Play again). "Once/Twice around" = that many laps of the seat order.
-- **Ending.** Step 2 is skipped when nothing was framed. Caption of the Night: most votes, a tie shared (R7);
-  no votes → `nightWinner: null`. Only the host taps through; `play_again` keeps settings and seats (gone players dropped).
+- **The deal** passes left in seat order; the host deals first (also after Play again). "Once/Twice around" = everyone deals once /
+  twice ("One framed a night", above).
+- **Ending.** Only the host taps through; `play_again` keeps settings and seats (gone players dropped).
 - **Names** are trimmed to 20 code points (format and control characters stripped, whitespace collapsed) on the server, and
   kept as text: the phone renders names and captions with text nodes, never HTML. Removing a player (`remove`) works in the lobby
   only; the removed phone gets `kicked`.
@@ -344,14 +370,14 @@ Added by the integration pass (Dec 24 2026, e2e):
   breath and try again in a few minutes.", `reason: "limited"`).
 - **Env for tests only:** `DEALER_AWAY_MS` (default 120000) and `FORCE_CARD_IDS=143,113` (the first deals of a game, in order,
   when the deck setting allows them).
-- **Framed captions** carry the writer's first name only (`framedTonight[].author`, the server's Gallery store, the ending).
+- **Captions on the night's list** carry the writer's first name only (`beatTonight[].author`, the server's Gallery store, the ending).
 
 Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/server implements exactly these):
 - **Set, not toggle (R2).** `skip { on: true|false }` sets the value. If `on` is absent the
   server toggles (kept for a day for old clients; send `on`).
 - **Merged caption (R3).** A player's caption that matches the real one (`store.norm`, NFKD, diacritics and punctuation dropped)
   is accepted and merged: the list shows it once; `captions[].mine` is true for that player (so they cannot bet on it); from
-  `real` onward `captions[].alsoBy` = that player's pid (else `null`); chips on it pay as on the real caption and the
+  `real` onward `captions[].alsoBy` = the pids of everyone who wrote it (else `[]`); chips on it pay as on the real caption and the
   player also gets `writer` points (+2 per other player's chip). A caption matching another *player's* is refused with
   "Someone already wrote that one. Try another." (no other hint).
 - **Chips.** `captions[].chips[]` = `{ id, ownerId, placedBy, blind, stolen, fromId }`: `placedBy` is who placed it, `ownerId`
@@ -370,24 +396,18 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
 - **Names (R15).** `players[].name` is the name as typed (cleaned, 20 code points; duplicates allowed). `players[].displayName` is
   what every screen shows: unique at the table. Two players sharing a first name become "Sam B." (a second word was given; its
   initial) or "Sam", "Sam 2", "Sam 3" (no second word); still-colliding ones get a number. The server's own lines and
-  `framed[].author` use `displayName`. Always render `displayName`.
-- **Caption of the Night (R7).** In `ending` step 2 with two or more framed captions, `ending.voteOpen` is true until everyone who can
-  vote (seated, connected, not the only author) has voted or 45 s have passed (`ending.voteEnds` ms). While it is open
-  `ending.framed[].votes` is `0` for every entry (`myVote` is live) and the host's `next { from: "ending:2" }` is refused
-  ("The vote is still open."). Once closed the counts are real, `finale_vote` is refused, and Next works. `ending.nightWinners` is
-  an array (ties: all of them; empty when nobody voted; the one entry when only one was framed, B31); `ending.nightWinner` stays as the first of them.
-  "Shared." when `nightWinners.length > 1`.
+  `finalists[].author` use `displayName`. Always render `displayName`.
 - **Finish (R8).** `ending.standings[].finish` and `players[].finish` (1-based standing, ties share a place: 1, 1, 3) in the ending.
   The verdict line comes from the `won` pool for finish 1, the `last` pool for the lowest score at a table of 4+, the band
   otherwise; `provisional` still overrides for a player's first three games.
 - **Gallery merge (E2).** Right after `seat` and before the first `state`, the server sends `{ "type": "gallery", "entries":
-  [{ "cartoonId", "image", "caption", "author", "month" }] }` (newest first, at most 300) — every framed caption the server's
+  [{ "cartoonId", "image", "caption", "author", "month" }] }` (newest first, at most 300) — every caption the server's
   store holds. Merge into `cc.gallery` (dedupe by cartoonId + normalized caption).
 - **`message` lines (R13)**, COPY.md wording: "The table skipped that one." · "One more to skip." · "Dana has joined, level with
-  last place." · "Sam’s phone has gone quiet." (the moment `dealerAway` turns true) · "The table moved on without Sam." ·
-  "Nothing to take. The deal moves on." · "No captions this round. New cartoon." · "Sam has left the table." · "You’ve seen most
+  last place." · "Sam’s phone has gone quiet." (the moment `dealerAway` turns true; never about someone who left) · "The table moved on without Sam." ·
+  "No chip to take this round." · "New cartoon. Everyone is in." · "No captions this round. New cartoon." · "Sam has left the table." · "You’ve seen most
   of the deck. Some cartoons may return." (once a game, the first deal of a cartoon every phone here has seen) · "Nick takes Sam’s
-  chip." · "Sam is hosting now.". The flip, the real caption, the votes and the frames have no line. One slot: a newer line replaces an older one.
+  chip." · "Sam is hosting now.". The flip, the real caption and the votes have no line. One slot: a newer line replaces an older one.
 - **Cache-busting.** `GET /build.json` → `{ "build": "<RENDER_GIT_COMMIT or boot ms>" }`. `index.html` is served with
   every literal `__CC_BUILD__` (or `__BUILD__`) replaced by the build token, and `window.CC_BUILD = "<build>"` injected (a
   `<script>` before the first `<script>` tag) unless the page sets `window.CC_BUILD` itself, so `href="/style.css?v=__CC_BUILD__"`,
