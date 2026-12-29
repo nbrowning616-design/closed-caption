@@ -498,17 +498,28 @@ li.mine .cap-letter { color: var(--muted); }
 .votes-list li.real .chip { box-shadow: 0 0 0 1.5px #fff; }
 .screen[data-fit="1"] .votes-list { --cap: 18px; --pad: 7px; }
 .screen[data-fit="2"] .votes-list { --cap: 17px; --pad: 5px; }
-.screen[data-fit="3"] .votes-list { --cap: 15.5px; --pad: 3px; }
-.screen[data-fit="4"] .votes-list, .screen[data-fit="5"] .votes-list { --cap: 14px; --pad: 2px; }
-.screen[data-fit="3"] .step-head .headline, .screen[data-fit="4"] .step-head .headline, .screen[data-fit="5"] .step-head .headline { font-size: 23px; }
-.screen[data-fit="3"] .step-head .sub, .screen[data-fit="4"] .step-head .sub, .screen[data-fit="5"] .step-head .sub { font-size: 15px; margin-top: 2px; }
-/* a full table on a short phone: the tag runs in with its caption, and the explaining line goes */
-.screen[data-fit="3"] .votes-list .tags, .screen[data-fit="4"] .votes-list .tags, .screen[data-fit="5"] .votes-list .tags { display: inline; margin-right: 7px; }
-.screen[data-fit="3"] .votes-list .tags .tag, .screen[data-fit="4"] .votes-list .tags .tag, .screen[data-fit="5"] .votes-list .tags .tag { margin-right: 4px; }
-.screen[data-fit="3"] .votes-list .cap-text, .screen[data-fit="4"] .votes-list .cap-text, .screen[data-fit="5"] .votes-list .cap-text { display: inline; }
-
-.screen[data-fit="3"] .tag, .screen[data-fit="4"] .tag, .screen[data-fit="5"] .tag { font-size: 12px; padding: 1px 6px; }
-.screen[data-fit="4"] .votes-list li.framed, .screen[data-fit="5"] .votes-list li.framed { margin-bottom: 3px; border-width: 3px; }
+.screen[data-fit="3"] .votes-list { --cap: 16px; --pad: 3px; }
+:is(.screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .votes-list { --cap: 15px; --pad: 2px; }   /* captions never go under 15 px */
+:is(.screen[data-fit="3"], .screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .step-head .headline { font-size: 23px; }
+:is(.screen[data-fit="3"], .screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .step-head .sub { font-size: 15px; margin-top: 2px; }
+/* a full table on a short phone: the tag runs in with its caption, and a row nobody picked is one run of text */
+:is(.screen[data-fit="3"], .screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .votes-list :is(.tags, .cap-text, .none .by) { display: inline; }
+:is(.screen[data-fit="3"], .screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .votes-list :is(.tags, .none .cap-text) { margin-right: 7px; }
+:is(.screen[data-fit="3"], .screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .votes-list .tags .tag { margin-right: 4px; }
+:is(.screen[data-fit="3"], .screen[data-fit="4"], .screen[data-fit="5"], .screen[data-fit="6"]) .tag { font-size: 12px; padding: 1px 6px; }
+/* then the voters are their dots (the names stay for a screen reader), and the count is one number */
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list :is(.vn, .n .sc) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list li:not(.more-cue) { position: relative; }
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list li:not(.more-cue) { grid-template-columns: 26px 1fr; column-gap: 8px; }
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list .n b { font-size: 20px; }
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list .by { column-gap: 7px; }
+:is(.screen[data-fit="5"], .screen[data-fit="6"]) .votes-list li.framed { margin-bottom: 3px; border-width: 3px; }
+/* and last, every row is one run of text (the count is beside it, so the dots need no "Picked by"), and the explaining line goes */
+.screen[data-fit="6"] .votes-list .by .pb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.screen[data-fit="6"] .votes-list .by { display: inline; }
+.screen[data-fit="6"] .votes-list .cap-text { margin-right: 7px; }
+.screen[data-fit="6"] .votes-list .by > * { margin-right: 6px; }
+.screen[data-fit="6"] .step-head .sub { display: none; }
 .screen[data-phase="votes"] .action > .btn, .screen[data-phase="votes"] .action > .line { margin-top: auto; }
 
 /* ---------- The points: who got the most this round ---------- */
@@ -775,3 +786,25 @@ li.mine .cap-letter { color: var(--muted); }
   .screen.play.many .caps .cap-body { gap: 0 10px; }
   .screen.play.many .tray { min-height: 40px; margin-bottom: 0; }
 }
+/* Nothing scrolls in play: the steps a list still too long for its room is set tighter by (app.js, tighten). 15 px is the floor. */
+.screen.play[data-tight] { --tight-cap: 17px; --tight-pad: 6px; --tight-row: 40px; }
+.screen.play[data-tight="2"] { --tight-cap: 16px; --tight-pad: 5px; --tight-row: 38px; }
+.screen.play[data-tight="3"] { --tight-cap: 16px; --tight-pad: 4px; --tight-row: 34px; }
+.screen.play:is([data-tight="4"], [data-tight="5"]) { --tight-cap: 15px; --tight-pad: 2px; --tight-row: 32px; }
+.screen.play[data-tight] .caps .cap-text { font-size: var(--tight-cap); line-height: 1.25; }
+.screen.play[data-tight] .caps .cap-tap { padding: var(--tight-pad) 0; min-height: var(--tight-row); }
+.screen.play[data-tight] .caps li.facedown { margin: 3px 0 2px; }
+.screen.play[data-tight] .caps li.facedown .cap-tap { padding: calc(var(--tight-pad) - 1px) 10px var(--tight-pad); }
+.screen.play[data-tight] .caps li.facedown .cap-meta.chips { margin-top: 2px; padding: 0 8px; }
+/* from the third step the chips follow the last word instead of taking a line of their own, and so does the hidden one's note */
+.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-body, .facedown .cap-body) { display: block; }
+.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-text, .fd-label, .fd-hidden) { display: inline; margin-right: 8px; }
+.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps .cap-meta { gap: 2px 10px; min-height: 0; margin: 0; vertical-align: middle; }
+.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps.steal .cap-meta { gap: 8px 10px; }
+.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps .chipset.stealable .chip-tap { height: 34px; margin: -5px 0; }
+/* then the colored block says its name and its caption, and no more (the rest stays for a screen reader) */
+.screen.play:is([data-tight="4"], [data-tight="5"]) .caps :is(.fd-hidden, .turned .fd-label .you-tag:last-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.screen.play:is([data-tight="4"], [data-tight="5"]) .caps li:not(.more-cue) { position: relative; }
+/* the last step: dots without names, except where the dealer is choosing a person */
+.screen.play[data-tight="5"] .caps:not(.steal) .chipset .who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.screen.play[data-tight="5"] .caps:not(.steal) .cap-meta { gap: 2px 5px; }

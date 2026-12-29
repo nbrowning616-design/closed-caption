@@ -274,19 +274,32 @@ function pinTop(pr) {
   const slack = fig.clientHeight - pr.offsetHeight;
   if (widthBound && slack >= 24) { fig.style.flex = `0 0 ${pr.offsetHeight + 2}px`; screen.classList.add('pinned-top'); fitLists(screen); }
 }
-// The largest type that fits, in six steps (`data-fit`, style.css). The list scrolls, with its cue, only if the last still overflows.
-const FIT_STEPS = 6;
+// The largest type that fits, in six steps, seven for the votes (`data-fit`, style.css). The list scrolls, with its cue, only if
+// the last still overflows.
+const FIT_STEPS = 6, VOTES_FIT_STEPS = 7;
 function fitType(screen) {
   if (!screen.dataset.fit) return;
   const act = screen.querySelector('.action'); const list = act && act.querySelector('.votes-list, .points-list'); const fig = screen.querySelector('.figure');
   const over = () => screen.scrollHeight > screen.clientHeight + 1 || (act && act.scrollHeight > act.clientHeight + 1) || (list && list.scrollHeight > list.clientHeight + 1)
     || (screen.dataset.phase === 'real' && fig && fig.clientHeight < REAL_FIG_MIN);
-  for (let i = 0; i < FIT_STEPS; i++) { screen.dataset.fit = String(i); if (!over()) break; }
+  const steps = screen.dataset.phase === 'votes' ? VOTES_FIT_STEPS : FIT_STEPS;
+  for (let i = 0; i < steps; i++) { screen.dataset.fit = String(i); if (!over()) break; }
   const pr = fig && fig.querySelector('.print'); if (pr && pr._refit) pr._refit();
 }
 const REAL_FIG_MIN = 200;   // the real caption is shown under its cartoon, and the cartoon stays a cartoon
+// Nothing scrolls in play (owner). A list that would still scroll with the room it has been given is set tighter, a step at a
+// time (`data-tight`, style.css): smaller type down to 15 px, less air, then the chips run in after the caption, then dots
+// without names. Remembered with the screen's other decisions, so a tap never changes it; a new chip can only tighten it.
+const TIGHT_STEPS = 5;
+function tighten(screen, caps, mem) {
+  let n = (mem && mem.tight) || 0;
+  if (n) screen.dataset.tight = String(n);
+  while (n < TIGHT_STEPS && caps.scrollHeight > caps.clientHeight + 1) { n += 1; screen.dataset.tight = String(n); }
+  if (mem) mem.tight = n;
+}
 export function fitPlay(screen) {
   paintTheme(screen);
+  delete screen.dataset.tight;
   fitType(screen);
   autosize(screen.querySelector('textarea#caption'));
   if (screen.classList.contains('play') && !screen.classList.contains('howto')) reserveStrip(screen, G());
@@ -339,11 +352,9 @@ export function fitPlay(screen) {
     if (cls !== 'full-list') settlePrint(pr);   // an adopted print carries its old size; the cue below is measured against the settled one
     if (cls === undefined) {
       const scrolls = caps.scrollHeight > caps.clientHeight + 1;
-      // A list that would scroll beside a stamp-sized print (under 200 px) gives up the print: under 700 px the list gets the
-      // screen (C3; compact rows from seven captions), on a taller phone the print takes what the whole list leaves.
-      const stamp = !pr || pr.getBoundingClientRect().height < 200;
+      // A list that would scroll beside the print gives up the print: the print takes what the whole list leaves, or goes.
       cls = null;
-      if (scrolls && stamp) {
+      if (scrolls) {
         // The list shows whole and the print takes what is left; when that is a stamp (under 170 px: the cartoon is the star
         // or it is one tap away, Dec 26) or the whole list cannot fit, the figure goes and the list gets the screen (C3).
         screen.classList.add('whole-list'); cls = 'whole-list';
@@ -356,6 +367,7 @@ export function fitPlay(screen) {
     if (mem) mem.cls = cls;
     fitLists(screen);   // the cue follows the new layout
   }
+  if (caps && play) tighten(screen, caps, mem);
   // S3 / C14: on Bets and Late the figure is pinned at the height the first render gave it for the whole phase, placed or
   // not, so a tap that changes the column (the tray's line, a late chip arriving, the Place button going) is absorbed by
   // the column, never by the print. Nothing moves on Place.
@@ -1319,15 +1331,15 @@ function Votes(g) {
   const sub = framed.length ? (framed.length === 1 ? 'It got more votes, so it is framed.' : 'They got more votes, so they are framed.') : 'A fake needs more votes than the real one.';
   const list = h('ul', { class: 'votes-list', 'aria-label': 'Who wrote what' }, rows.map((c) => {
     const voters = c.votes || [];
-    return h('li', { class: (c.real ? 'real ' : '') + (c.framed ? 'framed' : '') },
+    return h('li', { class: (c.real ? 'real ' : '') + (c.framed ? 'framed ' : '') + (voters.length ? '' : 'none') },
       h('span', { class: 'n num' }, h('b', null, n(c)), h('span', { class: 'sc' }, n(c) === 1 ? 'vote' : 'votes')),
       h('div', { class: 'body' },
         c.real || c.framed || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.framed ? h('span', { class: 'tag frame' }, 'Framed') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
         h('p', { class: 'cap-text' }, c.text),
         h('p', { class: 'by' }, c.real ? null : h('b', null, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`),
-          voters.length ? h('span', null, 'Picked by') : null,
+          voters.length ? h('span', { class: 'pb' }, 'Picked by') : null,
           // a dot for every chip they put on it: a vote is a person, the points are by the chip
-          voters.map((pid) => h('span', { class: 'voter' }, (c.chips || []).filter((ch) => ch.placedBy === pid).map(() => Chip(pid)), pid === S.you ? 'You' : nameOf(pid))))));
+          voters.map((pid) => h('span', { class: 'voter' }, (c.chips || []).filter((ch) => ch.placedBy === pid).map(() => Chip(pid)), h('span', { class: 'vn' }, pid === S.you ? 'You' : nameOf(pid)))))));
   }), h('li', { class: 'more-cue sc', 'aria-hidden': 'true' }));
   return [h('div', { class: 'step-head' }, h('p', { class: 'headline' }, head), h('p', { class: 'sub' }, sub)), list,
     isDealer() ? DealerNext(g, 'See the points', 'votes') : waitLine(`${dealerName()} shows the points.`)];
