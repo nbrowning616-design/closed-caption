@@ -7,6 +7,7 @@
 //   stopHowto()                   stops the timers; safe to call twice. The demo also stops itself when the route moves on
 //                                 or its screen leaves the page (Defect 9), so a `state` message cannot leave it ticking.
 import { S, fitPlay } from './app.js';
+import { zoomOpen } from './zoom.js';
 
 const CARTOON = { id: 878, image: 'card_878.jpg', video: null, living: null, title: 'Played Off' };
 const P = [
@@ -107,6 +108,8 @@ export function startHowto(wrap, api, opts = {}) {
   let mounted = false;
   // Defect 9: a route set under the demo (a `state` message, a hash change) ends it — no timer fires under the game
   const alive = () => running && S.route === 'howto' && (!mounted || wrap.isConnected);
+  // The lesson waits while its cartoon is enlarged: a step that moved on underneath would be missed
+  const auto = (ms) => { timer = setTimeout(() => (zoomOpen() ? auto(1500) : step(1)), ms); };
   const step = (d) => { if (!alive()) { stopHowto(); return; } i += d; show(); };
 
   const show = (keepStaged) => {
@@ -157,10 +160,10 @@ export function startHowto(wrap, api, opts = {}) {
         if (!alive() || list[i] !== st) return;
         show(true);
         clearTimeout(timer);
-        timer = setTimeout(() => step(1), S.staged.length >= 2 ? 5000 : 12000);
+        auto(S.staged.length >= 2 ? 5000 : 12000);
       };
     }
-    timer = setTimeout(() => step(1), st.ms);
+    auto(st.ms);
   };
   wrap.addEventListener('click', (e) => {
     if (!alive() || i >= list.length) return;

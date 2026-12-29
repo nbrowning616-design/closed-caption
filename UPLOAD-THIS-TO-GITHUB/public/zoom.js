@@ -1,5 +1,8 @@
 // zoom.js — tap a cartoon, see it full screen. Pinch and double-tap to zoom; tap the margin to close.
 let overlay = null;
+let changed = () => {};
+export const zoomOpen = () => !!overlay;
+export const onZoom = (fn) => { changed = fn; };   // opened or closed: the app gives it a history entry (nav.js)
 
 export function openZoom(src, title) {
   closeZoom();
@@ -82,10 +85,13 @@ export function openZoom(src, title) {
   close.addEventListener('click', (e) => { e.stopPropagation(); closeZoom(); });
   overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
   close.focus({ preventScroll: true });
+  changed();
 }
 
 export function closeZoom() {
-  if (!overlay) return;
+  if (!overlay) return false;
   overlay.remove(); overlay = null;
   document.body.style.overflow = '';
+  changed();
+  return true;
 }

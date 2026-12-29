@@ -75,13 +75,4 @@ export function mountCartoon(container, cartoon, opts = {}) {
   return print;
 }
 
-// Nothing moves any more, so there is nothing to freeze; kept so a later screen may still call it.
-export function freezeCartoon(print) { void print; }
-
-export function unmountCartoon(print) {
-  if (!print) return;
-  if (print._ro) print._ro.disconnect();
-  print.remove();
-}
-
 export function imageUrl(cartoon) { return IMAGES + (cartoon.image || cartoon); }

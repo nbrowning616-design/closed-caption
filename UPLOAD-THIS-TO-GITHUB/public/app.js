@@ -1,9 +1,11 @@
 // app.js — state → screen. One View in, one screen out. Screens as functions returning DOM.
-import { mountCartoon, freezeCartoon, imageUrl } from './living.js';
+import { mountCartoon, imageUrl } from './living.js';
 import * as net from './net.js';
 import { renderGallery } from './gallery.js';
 import { startHowto, stopHowto } from './howto.js';
-import { openZoom } from './zoom.js';
+import { openZoom, closeZoom, zoomOpen, onZoom } from './zoom.js';
+import { startNav } from './nav.js';
+import { keepAwake } from './wake.js';
 import { shareFramed, shareBest, shareNight, prewarmShare } from './share.js';
 import { roomFromPage, coverCard } from './room.js';
 
@@ -21,6 +23,8 @@ export const S = {
   demo: false,            // rendering scripted views (How to play): no network
   demoTap: null,          // How to play: called after a demo tap on the bet list
   lastTap: {},            // same-control debounce (400 ms)
+  shownRoute: null,       // the route on show (what leaving it takes with it: leftRoute)
+  writeKey: null,         // the cartoon this phone's draft was written for
   screenKey: null,        // route + phase of the screen on show (the fade plays on a change only)
   stepKey: null, stepAt: 0,   // the dealer's Next is held 500 ms after every step change (C12, REVIEW2_ENG 4)
   netDown: 0,             // when the socket closed (0 = up); "Reconnecting…" shows after 2 s (S10)
@@ -57,7 +61,32 @@ const now = () => (S.demo ? S.demoNow || Date.now() : net.serverNow());
 
 function send(msg) { if (!S.demo) return net.send(msg); return null; }
 const refresh = () => { if (S.route !== 'howto') render(); else if (S.demoTap) S.demoTap(); };
-function go(route) { S.route = route; if (route !== 'howto') stopHowto(); render(); }
+function go(route) { S.route = route; render(); }   // render() sees the change and clears up after the old screen (leftRoute)
+// Whatever set S.route (a tap, a `state` message, the timed return to a table), the screen left behind is cleared up here, once:
+// the lesson stops, the enlarged cartoon closes, and a form left while it was waiting lets go of its button and its call.
+function leftRoute(from) {
+  if (S.route !== 'howto') stopHowto();
+  closeZoom();
+  if (from !== 'join' && from !== 'host') return;
+  if (S.busy && !S.view) net.disconnect();   // walked away from "Opening the room": it must not open under them later
+  S.busy = false;
+  if (S.route !== 'join' && S.route !== 'host') S.error = null;
+}
+// ---------- the phone's Back button (nav.js) ----------
+// How many things Back can close from here: a table counts as one, a side screen one more, the enlarged cartoon one more.
+let nav = null;
+let firstRoute = null;   // a phone that came by the invite link starts on Join: that is its first screen, with nothing under it
+const atTable = () => !!S.view && !S.returning;
+function navDepth() {
+  if (S.route !== firstRoute) firstRoute = null;
+  const screen = S.route === 'home' || S.route === firstRoute ? 0 : S.route === 'game' || !atTable() ? 1 : 2;
+  return screen + (zoomOpen() ? 1 : 0);
+}
+function navBack() {
+  if (closeZoom()) return;
+  if (S.route === 'game') { if (S.view) askLeave(); } else if (S.route !== 'home') go(atTable() ? 'game' : 'home');
+}
+onZoom(() => { if (nav) nav.sync(); });
 // A second tap on the same control within 400 ms is the same tap (REVIEW_ENG 3).
 function once(key, fn) {
   const t = Date.now();
@@ -119,14 +148,18 @@ function lastRound(g) {
 // ---------- render root ----------
 let tick = null;
 export function render() {
+  if (S.route !== S.shownRoute) { const from = S.shownRoute; S.shownRoute = S.route; if (from) leftRoute(from); }
+  const wasKey = S.stepKey;
   const active = document.activeElement;
   const keep = active && active.id && ROOT.contains(active)
     ? { id: active.id, value: active.value, s: active.selectionStart, e: active.selectionEnd } : null;
   const oldPrint = ROOT.querySelector('.print[data-cartoon]');
   if (S.route === 'game' && G()) {
-    const sk = `${G().code}:${G().round}:${G().phase}:${G().step}:${G().flipped ? 1 : 0}`;
-    if (sk !== S.stepKey) { S.stepKey = sk; S.stepAt = now(); }
-  }
+    const sk = `${G().code}:${G().round}:${G().phase}:${G().step}:${G().flipped ? 1 : 0}:${G().cartoon ? G().cartoon.id : ''}`;
+    if (sk !== S.stepKey) { S.stepKey = sk; S.stepAt = now(); closeZoom(); }   // an enlarged cartoon never covers the next step
+  } else S.stepKey = S.route;
+  const sameStep = S.stepKey === wasKey;   // the same step again (a tap, a message): what was typed and scrolled stays put
+  const scrolled = sameStep ? takeScroll() : null;
 
   let screen;
   switch (S.route) {
@@ -146,18 +179,46 @@ export function render() {
   if (keep) {
     const el2 = document.getElementById(keep.id);
     if (el2 && 'value' in el2) {
-      if (el2.value !== keep.value && el2.dataset.keep !== 'no') el2.value = keep.value;
+      if (sameStep && el2.value !== keep.value) el2.value = keep.value;
       el2.focus({ preventScroll: true });
       try { el2.setSelectionRange(keep.s, keep.e); } catch (e) { /* not a text input */ }
     }
   }
+  if (scrolled) putScroll(scrolled);
   fitLists();
   announce();
+  keepAwake(!S.demo && !!S.view && S.view.phase !== 'lobby');
+  if (nav) nav.sync();
   clearInterval(tick); tick = null;
   onTick();
   // The 250 ms tick runs only on a screen that has something to update (REVIEW2_ENG 12)
-  if (ROOT.querySelector('[data-clock], [data-enable-at], [data-hide-at]')) tick = setInterval(onTick, 250);
+  if (ROOT.querySelector('[data-clock], [data-enable-at], [data-hide-at], [data-show-at]')) tick = setInterval(onTick, 250);
 }
+
+// The boxes that scroll, in page order. The screen is rebuilt on every render, so their place is carried over by hand.
+const SCROLLERS = '.lobby-body, .caps, .votes-list, .points-list, .ending .body, .screen.scrolls';
+const takeScroll = () => ({ page: window.scrollY || 0, boxes: [...ROOT.querySelectorAll(SCROLLERS)].map((el) => el.scrollTop) });
+function putScroll(was) {
+  ROOT.querySelectorAll(SCROLLERS).forEach((el, i) => { if (was.boxes[i]) el.scrollTop = was.boxes[i]; });
+  if (was.page && window.scrollY !== was.page) window.scrollTo(0, was.page);
+}
+// The phone was turned, or its window changed size: measure the same screen again from nothing.
+function refit() {
+  const screen = ROOT.firstElementChild; if (!screen) return;
+  const was = takeScroll();
+  screen.classList.remove('full-list', 'whole-list', 'many', 'pinned-top', 'card-print');
+  screen.style.removeProperty('--write-slack'); screen.style.removeProperty('--card-print');
+  const fig = screen.querySelector('.figure'); if (fig) fig.style.flex = '';
+  const strip = screen.querySelector('.strip.two'); if (strip) strip.style.minHeight = '';
+  const see = screen.querySelector('.strip .see'); if (see) see.hidden = true;
+  const label = screen.querySelector('.strip-label[data-full]'); if (label) label.textContent = label.dataset.full;
+  settlePrint(fig && fig.querySelector('.print'));
+  fitPlay(screen);
+  putScroll(was);
+  fitLists();
+}
+let refitTimer = null;
+window.addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(refit, 150); });
 
 // Layout decisions that need the screen measured (shared with the How to play demo, which mounts renderPlay itself).
 // - The text screens (the real caption, the votes, the points) step their type down until the column fits (fitType).
@@ -225,6 +286,7 @@ function fitType(screen) {
 }
 const REAL_FIG_MIN = 200;   // the real caption is shown under its cartoon, and the cartoon stays a cartoon
 export function fitPlay(screen) {
+  paintTheme(screen);
   fitType(screen);
   autosize(screen.querySelector('textarea#caption'));
   if (screen.classList.contains('play') && !screen.classList.contains('howto')) reserveStrip(screen, G());
@@ -338,10 +400,37 @@ function fitCardPrint(screen) {
   } else screen.classList.remove('card-print');
 }
 
-// The one live region: the plain line of the moment, nothing else (REVIEW_DESIGN 28, D11)
+// The bar around the page (the phone's status bar) wears the color of the full screens: red, green, black; paper after.
+const THEME = { paper: '#F7F4ED', closed: '#B3201B', turned: '#1B6B38', night: '#141414' };   // style.css :root
+const TURN_MS = 1500, FLIP_TEXT_MS = 1900, FLIP_NOTE_MS = 2900, REAL_TEXT_MS = 2000;          // style.css, the takeovers
+const lessMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+let themeTimer = null;
+function paintTheme(screen) {
+  clearTimeout(themeTimer);
+  const meta = document.querySelector('meta[name="theme-color"]'); if (!meta) return;
+  const set = (c) => { if (meta.content !== THEME[c]) meta.content = THEME[c]; };
+  if (screen.classList.contains('real')) return set('night');
+  if (!screen.classList.contains('cc')) return set('paper');
+  const left = lessMotion() ? 0 : TURN_MS + (parseFloat(screen.style.getPropertyValue('--t')) || 0);   // --t: minus the time so far
+  if (left <= 0) return set('turned');
+  set('closed');
+  themeTimer = setTimeout(() => { if (screen.isConnected && screen.classList.contains('cc')) set('turned'); }, left);
+}
+
+// The one live region: the plain line of the moment, nothing else (REVIEW_DESIGN 28, D11). On the reveal's screens it is the
+// reveal instead (`data-say`): at the moment the text shows, not before, and once however often the screen is rebuilt.
+const later = (at) => (now() >= at ? {} : { 'aria-hidden': 'true', 'data-show-at': at });
+const saying = (g, at, text) => ({ 'data-say': text, 'data-say-at': at, 'data-say-id': `${g.code}:${g.round}:${g.phase}:${text}` });
+function sayDue() {
+  const el = ROOT.querySelector('[data-say]');
+  if (!el || !LIVE) return !!el;
+  if (now() >= Number(el.dataset.sayAt) && S.said !== el.dataset.sayId) { S.said = el.dataset.sayId; lastAnnounced = LIVE.textContent = el.dataset.say; }
+  return true;
+}
 let lastAnnounced = '';
 function announce() {
   if (!LIVE) return;
+  if (!ROOT.querySelector('.message') && sayDue()) return;
   const el = ROOT.querySelector('.message, .line, .next-up');
   const text = el ? el.textContent.trim() : '';
   if (text !== lastAnnounced) { lastAnnounced = text; LIVE.textContent = text; }
@@ -360,6 +449,10 @@ function onTick() {
   ROOT.querySelectorAll('[data-enable-at]').forEach((el) => {
     if (t >= Number(el.dataset.enableAt)) { el.disabled = false; el.removeAttribute('data-enable-at'); el.classList.add('shown'); }
   });
+  ROOT.querySelectorAll('[data-show-at]').forEach((el) => {
+    if (t >= Number(el.dataset.showAt)) { el.removeAttribute('data-show-at'); el.removeAttribute('aria-hidden'); }
+  });
+  sayDue();
   let rerender = false;
   ROOT.querySelectorAll('[data-hide-at]').forEach((el) => {
     if (t >= Number(el.dataset.hideAt)) { el.remove(); rerender = true; }
@@ -418,6 +511,11 @@ function Chip(pid, cls = '', extra = {}) {
 // A host leaving passes the host (the server); a dealer leaving is the dealer-away flow. Not in the How to play.
 const LEAVE_ASK_MS = 4000;
 function leaveTable() { clearTimeout(S.leaveTimer); clearTimeout(S.returnTimer); S.leaveAsk = 0; S.returning = null; net.leaveRoom(); S.view = null; S.error = null; go('home'); }
+function askLeave() {   // the Leave control, and the phone's own Back at a table
+  S.leaveAsk = now(); clearTimeout(S.leaveTimer);
+  S.leaveTimer = setTimeout(() => { S.leaveAsk = 0; if (S.route === 'game') render(); }, LEAVE_ASK_MS);
+  render();
+}
 function LeaveCtl() {
   if (S.route === 'howto' || !G()) return null;
   if (S.leaveAsk && now() - S.leaveAsk < LEAVE_ASK_MS) {
@@ -427,11 +525,7 @@ function LeaveCtl() {
       h('span', { class: 'sep' }, '·'),
       TextBtn('Stay', () => { clearTimeout(S.leaveTimer); S.leaveAsk = 0; render(); }, { class: 'btn-text leave-stay' }));
   }
-  return TextBtn('Leave', () => {
-    S.leaveAsk = now(); clearTimeout(S.leaveTimer);
-    S.leaveTimer = setTimeout(() => { S.leaveAsk = 0; if (S.route === 'game') render(); }, LEAVE_ASK_MS);
-    render();
-  }, { class: 'btn-text leave', 'aria-label': 'Leave the table' });
+  return TextBtn('Leave', askLeave, { class: 'btn-text leave', 'aria-label': 'Leave the table' });
 }
 
 // The waiting line, unless the dealer's phone has gone quiet (R12, REVIEW_DESIGN 23)
@@ -575,7 +669,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // B18: the dealer's Read is set for reading aloud.
     const screen = h('main', { class: 'screen play' + (noPrint ? ' no-print' : '') + (cc ? ' takeover cc' : real ? ' takeover real' : '') + (dealerRead ? ' read-dealer' : '') + (cardShown ? ' stolen-card' : ''), 'data-phase': g.phase,
       'data-fit': real || g.phase === 'votes' || g.phase === 'scores' ? '0' : null,
-      style: cc || real ? `--t:${-Math.max(0, now() - g.phaseAt)}ms` : null });   // the takeovers' clock: a re-render picks the turn up where it was
+      style: cc || real || cardShown ? `--t:${-Math.max(0, now() - g.phaseAt)}ms` : null });   // the takeovers' clock: a re-render picks the turn up where it was
     const moment = momentLine(g, demoOpts);
     const stripMoment = moment && !(g.phase === 'write' && moment.error);
     S.stripText = stripMoment ? moment.text : null;
@@ -588,7 +682,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // at 360 it wrapped into the instruction beneath; the instruction returns when the line's time is up (data-hide-at)
     const twoRow = !demoOpts && TWO_ROW.has(g.phase) && !cc;
     const rowMoment = stripMoment && twoRow;
-    if (stripMoment && !rowMoment) left = h('span', { class: 'message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text);
+    if (stripMoment && !rowMoment) left = h('span', { class: 'message' + (moment.error ? ' error' : ''), style: `--t:${moment.at - now()}ms`, 'data-hide-at': moment.at + 4000 }, moment.text);
     else if (down) left = h('span', { class: 'net' }, 'Reconnecting…');
     // C15: on Bets and Late the dealer is irrelevant — the label slot holds the round until you have placed, then the
     // waiting list ("Waiting for Sam and Dana." · "Waiting for Sam and 3 more.")
@@ -621,7 +715,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     if (twoRow) screen.classList.add('two-row');   // F2: the one-row wrap rule (full-list) does not apply here
     screen.appendChild(twoRow
       ? h('div', { class: 'strip two' }, h('div', { class: 'strip-row' }, leftParts, right),
-        rowMoment ? h('p', { class: 'headline instruct message' + (moment.error ? ' error' : ''), 'data-hide-at': moment.at + 4000 }, moment.text) : h('p', { class: 'headline instruct' }, instructLine(g, bi)))
+        rowMoment ? h('p', { class: 'headline instruct message' + (moment.error ? ' error' : ''), style: `--t:${moment.at - now()}ms`, 'data-hide-at': moment.at + 4000 }, moment.text) : h('p', { class: 'headline instruct' }, instructLine(g, bi)))
       : h('div', { class: 'strip' }, leftParts, right));
 
     // Figure: the print takes every pixel the action column does not need (none on Scores, B19)
@@ -634,7 +728,6 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     if (g.cartoon && !noPrint) {
       if (oldPrint && Number(oldPrint.dataset.cartoon) === g.cartoon.id) {
         print = oldPrint; adoptPrint(box, oldPrint);
-        if (g.phase !== 'write') freezeCartoon(oldPrint);
       } else {
         print = mountCartoon(box, g.cartoon, { still: g.phase !== 'write' && !(demoOpts && demoOpts.live) });
         if (print) print.addEventListener('click', () => openZoom(imageUrl(g.cartoon), g.cartoon.title));
@@ -1023,7 +1116,7 @@ const waitingCount = (n) => `Waiting for ${n}.`;
 function narrowWait(screen) {   // after fitPlay has decided full-list (measured), so the label is rewritten, never re-rendered
   if (window.innerWidth > 375 || !screen.classList.contains('full-list')) return;
   const el = screen.querySelector('.strip-row > .strip-label[data-waiting]');
-  if (el && Number(el.dataset.waiting) >= 2) el.textContent = waitingCount(Number(el.dataset.waiting));
+  if (el && Number(el.dataset.waiting) >= 2) { el.dataset.full = el.textContent; el.textContent = waitingCount(Number(el.dataset.waiting)); }
 }
 // The instruction in the strip, state-driven: what to do now, in one sentence, one line (C15; C12 leads with the goal,
 // C13 says what the last chip pays)
@@ -1155,7 +1248,7 @@ export function StealCard(g) {
   const on = g.captions.find((c) => c.key === st.captionKey || (c.chips || []).some((ch) => ch.id === st.chipId));
   const big = st.fromId === S.you ? `${dealer} took your chip.` : isDealer() ? `You took ${poss(victim)} chip.` : `${dealer} took ${poss(victim)} chip.`;
   const to = isDealer() ? 'you' : dealer;
-  return h('section', { class: 'steal-card', role: 'status' },
+  return h('section', Object.assign({ class: 'steal-card' }, saying(g, g.phaseAt, `${big}${on ? ` It was on ${on.faceDown ? 'the Closed Caption.' : on.text}` : ''}`)),
     h('p', { class: 'big' }, big),
     on ? h('p', { class: 'sc on-label' }, 'It was on') : null,
     on ? (on.faceDown ? h('p', { class: 'on closed' }, 'The Closed Caption') : h('p', { class: 'on' }, on.text)) : null,
@@ -1177,12 +1270,13 @@ function Flip(g) {
   }
   const c = g.captions.find((x) => x.faceDown);
   const more = g.players.some((p) => !p.gone && !p.sittingOut && p.chipsLeft > 0);
-  return [h('section', { class: 'take' },
+  const at = g.phaseAt + FLIP_TEXT_MS;
+  return [h('section', Object.assign({ class: 'take' }, saying(g, at, `The Closed Caption: ${c ? c.text : ''}`)),
     h('p', { class: 'take-label' }, 'The Closed Caption'),
     h('div', { class: 'take-turn' },
       h('p', { class: 'take-cover', 'aria-hidden': 'true' }, 'Turning over'),
-      h('p', { class: 'take-text' + sizeOf(c && c.text), role: 'status' }, c ? c.text : '')),
-    h('p', { class: 'take-note' }, 'It may be real. It may be a fake.')),
+      h('p', Object.assign({ class: 'take-text' + sizeOf(c && c.text) }, later(at)), c ? c.text : '')),
+    h('p', Object.assign({ class: 'take-note' }, later(g.phaseAt + FLIP_NOTE_MS)), 'It may be real. It may be a fake.')),
   isDealer() ? DealerNext(g, more ? 'Start the last bets' : 'Back to the captions', 'flipped')
     : waitLine(more ? `${dealerName()} starts the last bets.` : `${dealerName()} goes back to the captions.`)];
 }
@@ -1200,12 +1294,12 @@ function Closed(g) {
 function voterNames(c) { const v = c.votes || []; return v.includes(S.you) ? ['You', ...v.filter((p) => p !== S.you).map(nameOf)] : v.map(nameOf); }
 function Real(g) {
   const c = g.captions.find((x) => x.real); if (!c) return [Line('')];
-  const who = voterNames(c);
+  const who = voterNames(c); const at = g.phaseAt + REAL_TEXT_MS;
   const stolen = (c.chips || []).filter((ch) => ch.stolen && ch.fromId);
   const by = c.alsoBy ? `${c.alsoBy === S.you ? 'You' : nameOf(c.alsoBy)} wrote the same caption, word for word.` : null;
   return [h('p', { class: 'real-wait', 'aria-hidden': 'true' }, 'The real caption is'),
-    h('section', { class: 'take real-show' },
-      h('p', { class: 'take-text' + sizeOf(c.text), role: 'status' }, c.text),
+    h('section', Object.assign({ class: 'take real-show' }, later(at), saying(g, at, `The real caption: ${c.text}`)),
+      h('p', { class: 'take-text' + sizeOf(c.text) }, c.text),
       c.faceDown ? h('p', { class: 'cc-tag' }, 'It was the Closed Caption') : null,
       h('p', { class: 'take-note' }, who.length ? `${listNames(who)} picked it.` : 'Nobody picked it.',
         stolen.length ? ` ${stolen[0].ownerId === S.you ? 'You' : nameOf(stolen[0].ownerId)} stole ${stolen[0].fromId === S.you ? 'your' : poss(nameOf(stolen[0].fromId))} chip, and its points.` : null),
@@ -1506,33 +1600,43 @@ function FramedCard(f, label, size, opts = {}) {
 }
 
 // ---------- network wiring ----------
+// What this phone was writing belongs to one cartoon. A skip deals another in the same round and phase, and the old draft, the
+// sent line and the spelling question go with the old one.
+function dropOldDraft(g) {
+  const key = g.phase === 'write' && g.cartoon ? `${g.code}:${g.gameNo || 0}:${g.round}:${g.cartoon.id}` : null;
+  if (key === S.writeKey) return;
+  S.writeKey = key; S.typo = null; S.captionCid = null;
+  if (key) { S.draft = ''; S.sentDraft = null; }
+}
+// The Gallery is open while nothing is being played: in the lobby and at the end. When a game starts it is over.
+const inGallery = () => S.route === 'gallery' && !!S.view && (S.view.phase === 'lobby' || S.view.phase === 'ending');
 function wire() {
   net.on('state', (m) => {
-    const prev = S.view;
     S.you = m.you; S.view = m.game; S.busy = false;
     // A refusal clears with the next state; the "didn't go through" notice (S10) keeps its four seconds
     if (!(S.errorSticky && S.errorAt && now() - S.errorAt < 4000)) { S.error = null; S.errorAt = null; S.errorSticky = false; }
     S.serverView = JSON.stringify(m.game);
     if (S.netDown) { S.netDown = 0; clearTimeout(S.netTimer); }
-    if (!prev || prev.phase !== m.game.phase || prev.round !== m.game.round) { S.typo = null; if (m.game.phase === 'write' && (!prev || prev.round !== m.game.round)) { S.draft = ''; S.sentDraft = null; } }
+    dropOldDraft(m.game);
     if (S.returning) {
       // An automatic return gets a short beat on the home screen ("Back to room WXYZ." with Leave) before the table
       const left = 1500 - (Date.now() - S.returningSince);
       if (left > 0) {
         clearTimeout(S.returnTimer);
-        S.returnTimer = setTimeout(() => { if (!S.returning) return; S.returning = null; if (S.route !== 'gallery' && S.view) S.route = 'game'; render(); }, left);
-        render(); return;
+        S.returnTimer = setTimeout(() => { if (!S.returning) return; S.returning = null; if (inGallery()) render(); else go('game'); }, left);
+        if (S.route !== 'howto') render();
+        return;
       }
       S.returning = null;
     }
-    // C24 / D9: a phone in the Gallery stays there; a phone in the How to play stays in the demo while the room is in the
+    // C24 / D9: a phone in the Gallery stays there until the game starts; a phone in the How to play stays in the demo while the room is in the
     // lobby (the demo re-reads nothing), and is brought to the game through go() the moment the phase moves on, so the
     // demo's timers stop. render() is never called under the demo.
     if (S.route === 'howto') {
       if (m.game.phase === 'lobby') { autoAdvance(m.game); return; }
       go('game'); autoAdvance(m.game); return;
     }
-    if (S.route !== 'gallery') S.route = 'game';
+    if (!inGallery()) S.route = 'game';
     autoAdvance(m.game);
     render();
   });
@@ -1546,7 +1650,8 @@ function wire() {
   });
   net.on('ack', (m) => { if (m && m.text && S.captionCid && m.cid === S.captionCid) { S.sentDraft = m.text; if (S.route === 'game') render(); } });
   net.on('kicked', () => { S.view = null; S.error = 'The host removed you from the table.'; go('join'); });   // go(): a demo under it stops (D9)
-  net.on('caption_check', (m) => { S.typo = m; render(); });
+  // The answer to this phone's last send and no other: a question about a skipped cartoon's caption is dropped
+  net.on('caption_check', (m) => { if (m.cid && m.cid !== S.captionCid) return; S.typo = m; render(); });
   net.on('gallery', () => { if (S.route === 'gallery') render(); });
   // S10: a quiet "Reconnecting…" in the strip once the socket has been down for 2 s; it clears on the next state
   net.on('close', () => {
@@ -1605,7 +1710,9 @@ export function boot() {
     S.returning = back; S.returningSince = Date.now();
     net.hello({ name: net.getName(), code: back, create: false });
   } else if (urlCode) { S.route = 'join'; S.codeDraft = urlCode; }
+  firstRoute = S.route;
   render();
+  nav = startNav({ depth: navDepth, back: navBack });
   window.addEventListener('hashchange', () => {
     const r = location.hash.replace(/^#\/?/, '');
     if (['join', 'host', 'gallery', 'howto'].includes(r)) go(r); else if (r === '') go(S.view ? 'game' : 'home');
