@@ -26,8 +26,6 @@
   /* The reveal's three colors, used for nothing else in a round (owner, Dec 29). Red: the Closed Caption, hidden. Green: the
      Closed Caption, turned over (it may still be a fake). Black and gold: the real caption, and only the real caption. */
   --closed: #B3201B; --turned: #1B6B38; --gold: #F0C24B; --night: #141414;
-  --p0: #7A1E1E; --p1: #1F3A5F; --p2: #3F5A36; --p3: #9A6B1E;
-  --p4: #5A2E5A; --p5: #3B4A54; --p6: #A24A1F; --p7: #1F5F5A;
   --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --gutter: 20px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -73,6 +71,8 @@ ul, ol { list-style: none; }
 }
 .muted { color: var(--muted); }
 .accent { color: var(--accent); }
+.caption, .cap-text, .sent-caption, .take-text, .steal-card .on, .line { overflow-wrap: anywhere; }   /* a word with no break in it ("Nooooo…") folds, on every screen */
+.headline, .steal-card .big, .hero-name, .nm, .name { overflow-wrap: break-word; }
 .caption { font-style: italic; font-weight: 400; font-size: 18px; line-height: 1.35; }
 /* Captions in lists (owner, Dec 26: "answers bigger"): 20 px / 1.3 base, 18 px dense (≥ 6), 22 px on the dealer's Read */
 .cap-text { font-style: italic; font-weight: 400; font-size: 20px; line-height: 1.3; }
@@ -82,7 +82,6 @@ ul, ol { list-style: none; }
   letter-spacing: -0.03em;
   line-height: 0.95;
 }
-.display { font-weight: 400; font-variation-settings: "opsz" 36; letter-spacing: -0.01em; line-height: 1.1; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* ---------- Buttons ---------- */
@@ -214,7 +213,7 @@ textarea.field { height: 66px; min-height: 66px; max-height: 92px; font-size: 18
 .strip .clock.urgent { color: var(--accent); }
 .strip .clock.off { color: var(--muted); }
 /* One plain line (server message / refusal), in the strip's left slot for four seconds; nothing moves. */
-.strip .message { color: var(--ink); font-size: 15px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: fade-in var(--fast) var(--ease); }
+.strip .message { color: var(--ink); font-size: 15px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: fade-in var(--fast) var(--ease) var(--t, 0ms) both; }   /* --t: minus its age, so a rebuilt screen does not fade it in again */
 .strip .message.error { color: var(--accent); }
 /* With "See the cartoon" beside it (full-list) a one-row strip's sentence wraps rather than ending in an ellipsis (REVIEW3_DESIGN M4).
    F2: one-row phases only — under the two-row strip a wrapped label landed on the instruction; there the line takes the instruction row */
@@ -415,7 +414,7 @@ li.mine .cap-letter { color: var(--muted); }
 .screen.stolen-card.card-print .figure { display: flex; flex: 0 0 var(--card-print, 0px); min-height: 0; height: var(--card-print, 0px); }
 .screen.stolen-card .action { flex: 1 1 auto; justify-content: flex-start; padding-top: 8px; }
 .screen.stolen-card .action > .btn { margin-top: auto; }
-.steal-card { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 6px; border-top: 1px solid var(--rule); animation: fade-in var(--fast) var(--ease); text-align: left; }
+.steal-card { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 0 6px; border-top: 1px solid var(--rule); animation: fade-in var(--fast) var(--ease) var(--t, 0ms) both; text-align: left; }
 .steal-card .big { font-size: 34px; line-height: 1.05; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
 .steal-card .on { font-style: italic; font-size: 22px; line-height: 1.3; max-width: 28em; }
 .steal-card .on-label { color: var(--muted); margin-bottom: -8px; }
@@ -427,10 +426,12 @@ li.mine .cap-letter { color: var(--muted); }
    The whole phone, one caption. `--t` (set by renderPlay) is minus the time since the step began, so a re-render, or a phone
    that comes back late, picks the turn up where everyone else's is. With reduced motion the end state simply shows. */
 .screen.takeover { position: relative; z-index: 0; color: #fff; }
-.screen.takeover::before { content: ""; position: fixed; inset: 0; z-index: -1; }
-.takeover.cc::before { background: var(--turned); animation: cc-turn 700ms ease-in-out calc(var(--t, 0ms) + 1500ms) both; }
+.screen.takeover::before, .takeover.cc::after { content: ""; position: fixed; inset: 0; z-index: -1; }
+/* The green comes down over the red like a blind, a hard edge from the top: the two are never mixed (mixed, they are brown) */
+.takeover.cc::before { background: var(--closed); }
+.takeover.cc::after { background: var(--turned); transform-origin: 50% 0; animation: cc-turn 350ms ease-in-out calc(var(--t, 0ms) + 1500ms) both; }
 .takeover.real::before { background: var(--night); }
-@keyframes cc-turn { from { background: var(--closed); } to { background: var(--turned); } }
+@keyframes cc-turn { from { transform: scaleY(0); } to { transform: none; } }
 .takeover .strip, .takeover .strip .strip-label, .takeover .strip .btn-text, .takeover .strip .message, .takeover .leave-confirm, .takeover .line { color: #fff; }
 .takeover .strip .btn-text { text-decoration-color: rgba(255,255,255,0.5); }
 .takeover .btn-primary, .takeover .btn-primary.hold[disabled] { background: var(--paper); color: var(--ink); }
@@ -440,7 +441,7 @@ li.mine .cap-letter { color: var(--muted); }
 .takeover.cc .take { flex: 1 1 auto; }
 .take-label { font-weight: 600; font-size: 32px; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
 .take-turn { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; }
-.take-text { font-style: italic; font-size: 42px; line-height: 1.18; max-width: min(15em, 100%); text-wrap: balance; overflow-wrap: anywhere; }
+.take-text { font-style: italic; font-size: 42px; line-height: 1.18; max-width: min(15em, 100%); text-wrap: balance; }
 .take-text.mid { font-size: 36px; }
 .take-text.long { font-size: 30px; }
 @media (max-width: 375px) { .take-text { font-size: 38px; } .take-text.mid { font-size: 32px; } .take-text.long { font-size: 27px; } }
@@ -513,7 +514,7 @@ li.mine .cap-letter { color: var(--muted); }
 /* ---------- The points: who got the most this round ---------- */
 .hero { text-align: center; padding: 4px 0 12px; }
 .hero-label { font-size: 19px; line-height: 1.2; }
-.hero-name { font-weight: 600; font-size: 46px; line-height: 1.05; letter-spacing: -0.02em; margin-top: 6px; text-wrap: balance; overflow-wrap: anywhere; }
+.hero-name { font-weight: 600; font-size: 46px; line-height: 1.05; letter-spacing: -0.02em; margin-top: 6px; text-wrap: balance; }
 .hero.many .hero-name { font-size: 30px; }
 .hero-pts { font-size: 44px; line-height: 1.05; margin-top: 2px; }
 .hero-pts .each { font-size: 22px; }
@@ -578,7 +579,6 @@ li.mine .cap-letter { color: var(--muted); }
 .lobby-body .settings { margin-bottom: 0; }
 .lobby-foot { flex: none; padding-top: 12px; }
 .invite .qr svg { width: 100%; height: 100%; display: block; }
-.invite .link { font-size: 14px; color: var(--muted); word-break: break-all; text-align: center; }
 .invite .row { display: flex; gap: 4px; align-items: center; justify-content: center; }
 
 /* ---------- Home ---------- */
@@ -660,7 +660,6 @@ li.mine .cap-letter { color: var(--muted); }
 .framed-card .caption { margin: 12px auto 0; max-width: 28em; text-wrap: balance; }
 .framed-card .by { color: var(--muted); margin-top: 6px; }
 .framed-card.small .print img { max-height: 22vh; }
-.framed-card .shared { color: var(--accent); margin-top: 8px; }
 .vote-list li { border-bottom: 1px solid var(--rule); }
 .vote-list button { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 16px 0 14px; min-height: 48px; border-radius: 2px; transition: background-color var(--fast) var(--ease); }
 .vote-list button:not([disabled]):active { background: rgba(20,20,20,0.05); }
@@ -685,8 +684,6 @@ li.mine .cap-letter { color: var(--muted); }
 .ending.vote .body { overflow-y: auto; scrollbar-width: none; min-height: 0; }
 .ending.vote .body::-webkit-scrollbar { display: none; }
 .ending.fixed .foot { margin-top: 14px; }
-.vote-list .votes { color: var(--muted); }
-.vote-list .won .print { border-color: var(--accent); }
 
 /* ---------- Zoom overlay ---------- */
 .zoom {
