@@ -170,7 +170,7 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_PAYLOAD }
 
 /* ── rooms ── */
 // code → { code, game, sockets: Map pid→ws, keys: {pid: seatKey}, cids: [], cidSet: Set, timer, sealTag, sealAt,
-//          lastPhoneAt, restoredAt, actedSince, log, framedSynced, joins, pending }
+//          lastPhoneAt, restoredAt, actedSince, log, beatSynced, joins, pending }
 //   joins: { phone's join token: pid }, so a join whose reply was lost finds its seat again instead of making a second player
 //   pending: { pid: the caption waiting on "Fix the spelling?" }, filed as sent if the writing ends first
 //   log: what players did since a restore (RESTORE_WINDOW_MS), so a newer copy arriving late loses none of it
@@ -186,7 +186,7 @@ function newCode() {
   return null;
 }
 function newRoom(code, game) {
-  const room = { code, game, sockets: new Map(), keys: {}, cids: [], cidSet: new Set(), timer: null, sealTag: '', sealAt: 0, lastPhoneAt: now(), restoredAt: 0, actedSince: false, log: [], framedSynced: 0, joins: {}, pending: {} };
+  const room = { code, game, sockets: new Map(), keys: {}, cids: [], cidSet: new Set(), timer: null, sealTag: '', sealAt: 0, lastPhoneAt: now(), restoredAt: 0, actedSince: false, log: [], beatSynced: 0, joins: {}, pending: {} };
   rooms.set(code, room);
   return room;
 }
@@ -232,7 +232,7 @@ function unseal(blob) {
 function sealTag(room) {
   const g = room.game;
   return [g.phase, g.step, g.round, g.gameNo, g.players.length, g.players.map(p => p.id + (p.gone ? 'g' : '') + (p.connected ? '' : 'd')).join(','),
-    Object.keys(g.subs).length, g.chips.length, g.captions.map(c => (c.framed ? 'f' : '-')).join(''), g.flipped, g.stolen ? g.stolen.chipId : '',
+    Object.keys(g.subs).length, g.chips.length, g.captions.map(c => (c.beat ? 'b' : '-')).join(''), g.flipped, g.stolen ? g.stolen.chipId : '',
     g.hostId, g.dealerId, JSON.stringify(g.settings), Object.keys(g.finaleVotes).length, Object.keys(room.keys).join(','), g.lastActivity].join('|');
 }
 
@@ -297,15 +297,16 @@ function act(room, ws, action, cid = null) {
   const before = room.game.players.map(p => p.id);
   const phaseBefore = room.game.phase, gameNoBefore = room.game.gameNo;
   E.apply(room.game, action, now());
-  if (room.game.error) {
+  const refused = !!room.game.error;
+  if (refused) {
     // A refused action's cid is remembered too: a replay after a reconnect is acked, never applied in a later context
     if (ws && cid) remember(room, ws.pid + ':' + cid);
     if (ws) send(ws, { type: 'error', message: room.game.error, cid });
-    schedule(room);
-    return false;
+  } else {
+    if (ws && cid) { remember(room, ws.pid + ':' + cid); send(ws, { type: 'ack', cid }); }
+    if (!NOT_PLAY.has(action.type)) logPlay(room, action, at);
   }
-  if (ws && cid) { remember(room, ws.pid + ':' + cid); send(ws, { type: 'ack', cid }); }
-  if (!NOT_PLAY.has(action.type)) logPlay(room, action, at);
+  // A refused tap can still find something due (the vote's clock): whatever changed goes out either way
   if (room.game.changed) {
     // Seats that are no longer there (removed by the host, or gone) hear it and are unseated
     for (const pid of before) if (!room.game.players.some(p => p.id === pid)) {
@@ -320,26 +321,25 @@ function act(room, ws, action, cid = null) {
     broadcast(room);
   }
   schedule(room);   // always: a tick that changed nothing must not drop the room's next clock
-  return true;
+  return !refused;
 }
 function remember(room, cid) {
   room.cids.push(cid); room.cidSet.add(cid);
   while (room.cids.length > CIDS_KEPT) room.cidSet.delete(room.cids.shift());
 }
-// Tonight's framed captions go into the server's Gallery store, stamped as framed at a real table
+// Every fake that beats the real caption is logged at once as a deck-upgrade candidate for the owner (never shown in the game).
+// The night's one framed caption goes into the server's Gallery store, stamped as framed at a real table.
 const signFrame = (f) => crypto.createHmac('sha256', SEAL_KEY).update(f.cartoonId + '|' + Store.norm(f.caption)).digest('hex').slice(0, 32);
 function syncFramed(room) {
-  const list = room.game.framedTonight || [];
-  for (; room.framedSynced < list.length; room.framedSynced++) {
-    const f = list[room.framedSynced];
-    Store.add({ cartoonId: f.cartoonId, image: f.image, caption: f.caption, author: f.author, table: f.table || [], at: f.at, sig: signFrame(f) });   // B29: the table travels
-    log('room', room.code, 'framed', f.cartoonId);
-    if (f.margin > 0) Store.addUpgrade({ cartoonId: f.cartoonId, caption: f.caption, author: f.author, at: f.at, table: f.table || [], fooled: f.fooled || 0 });   // it beat the real one: a deck-upgrade candidate for the owner (never shown in the game)
+  const list = room.game.beatTonight;
+  for (; room.beatSynced < list.length; room.beatSynced++) {
+    const f = list[room.beatSynced];
+    log('room', room.code, 'beat the real one', f.cartoonId);
+    Store.addUpgrade({ cartoonId: f.cartoonId, caption: f.caption, author: f.author, at: f.at, table: f.table || [], fooled: f.fooled || 0 });
   }
-  if (room.framedSynced > list.length) room.framedSynced = list.length;   // a new game: the list started over
-  const ws = (room.game.ending && room.game.ending.nightWinners) || [];
-  if (ws.length && !room.nightMarked) { room.nightMarked = true; for (const w of ws) Store.markBest(w.cartoonId, w.caption, ws.length > 1 ? 'Caption of the Night (shared)' : 'Caption of the Night'); }
-  if (!ws.length) room.nightMarked = false;
+  if (room.beatSynced > list.length) room.beatSynced = list.length;   // a new game: the list started over
+  const w = (room.game.ending && room.game.ending.framed) || (room.game.lastGame && room.game.lastGame.nightWinner);   // a Play again mid-vote settles it on the way to the lobby
+  if (w && Store.add({ cartoonId: w.cartoonId, image: w.image, caption: w.caption, author: w.author, table: w.table || [], at: w.at, sig: signFrame(w) })) log('room', room.code, 'framed', w.cartoonId);   // B29: the table travels; Store.add drops repeats
 }
 
 /* ── seats ── */
@@ -486,7 +486,7 @@ function restore(ws, msg) {
   const code = plain.game.code, cur = rooms.get(code);
   // REVIEW2_ENG 17: the code is taken by a different game (a fresh room, or another night's copy): this copy is not it
   if (cur && cur.game.createdAt !== plain.game.createdAt) return refuse('other_game');
-  if (!E.PHASES.includes(plain.game.phase)) plain.game.phase = 'scores';   // a copy from before Dec 29, caught in a step that no longer exists
+  E.upgrade(plain.game);   // a copy from an older version of the app
   const newer = cur && cur.restoredAt && plain.sealedAt > cur.sealedAt
     && (!cur.actedSince || (now() - cur.restoredAt < RESTORE_WINDOW_MS && !isBehind(plain.game, cur.game)));
   if (!cur || newer) {
@@ -497,7 +497,7 @@ function restore(ws, msg) {
     room.cids = Array.isArray(plain.cids) ? plain.cids.slice(-CIDS_KEPT) : [];
     room.cidSet = new Set(room.cids);
     room.restoredAt = now(); room.sealedAt = plain.sealedAt;
-    room.framedSynced = 0;   // Store.add dedupes, so re-adding tonight's frames after a restart is safe and keeps the store whole
+    room.beatSynced = 0;   // Store.add dedupes, so re-adding tonight's frames after a restart is safe and keeps the store whole
     for (const p of room.game.players) if (p.connected) { p.connected = false; p.disconnectedAt = now(); }   // nobody is back yet
     freshClocks(room.game);
     if (cur) carryOver(cur, room);
