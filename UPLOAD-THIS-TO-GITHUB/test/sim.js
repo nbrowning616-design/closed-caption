@@ -12,6 +12,8 @@ class Table {
     this.pids = [];
     for (let i = 0; i < n; i++) this.join(NAMES[i]);
   }
+  // a table around a game that exists already (a restored copy)
+  static from(game, now) { const t = Object.create(Table.prototype); t.game = game; t.now = now; t.pids = game.players.map(p => p.id); return t; }
   pid(i) { return this.pids[i]; }
   get g() { return this.game; }
   get host() { return this.game.hostId; }
@@ -140,6 +142,24 @@ function playGame(t, plan = {}) {
   return rounds;
 }
 
+// From wherever the game stands to the ending's last screen, everyone on and doing the plain thing
+function playOut(t) {
+  const g = t.g;
+  for (let guard = 0; guard < 400; guard++) {
+    if (g.phase === 'ending' && g.step === 3) return g;
+    const step = g.phase === 'flip' && g.flipped ? 'flipped' : g.phase, by = t.active().map(p => p.id);
+    if (g.phase === 'lobby') t.start();
+    else if (step === 'write') by.filter(p => g.subs[p] === undefined).forEach((p) => t.do({ type: 'caption', pid: p, text: `On from ${p}, ${g.round}.` }));
+    else if (step === 'bets') { by.filter(p => !g.placed[p]).forEach(p => t.do({ type: 'bet', pid: p, chips: [t.captions().find(c => c.authorId !== p && !c.alsoBy.includes(p)).key] })); if (g.phase === 'bets') t.tick(E.BETS_MAX_MS); }
+    else if (step === 'drop') t.beat();
+    else if (step === 'steal') t.do({ type: 'steal', pid: t.dealer, chipId: g.chips.find(c => c.ownerId !== t.dealer).id });
+    else if (step === 'late') { by.filter(p => !g.lateDone[p] && E._.chipsLeft(g, p)).forEach(p => t.do({ type: 'pass', pid: p })); if (g.phase === 'late') t.tick(E.LATE_MS); }
+    else if (step === 'ending') { if (t.view(t.host).ending.voteOpen) t.tick(E.VOTE_MS); t.next('ending:' + g.step, t.host); }
+    else t.next(step);
+  }
+  throw new Error('the game never ended: ' + g.phase);
+}
+
 // One entry of tonight's list: seat i's fake, on cartoon `cartoonId`
 const beatBy = (t, i, cartoonId, caption, more = {}) => ({ cartoonId, image: `card_${cartoonId}.jpg`, caption, authorId: t.pid(i), author: NAMES[i], table: t.pids.map((p, k) => NAMES[k]).filter((x, k) => k !== i), at: 1, round: 1, fooled: 1, chips: 1, margin: 1, ...more });
 // A finished game, at the vote between these (two or three of them)
@@ -152,4 +172,4 @@ function atVote(opts, beats) {
 }
 const oneTwo = (t) => [beatBy(t, 0, 113, 'One.', { margin: 2, fooled: 2 }), beatBy(t, 1, 114, 'Two.')];   // Nick's ranks first, Sam's second
 
-module.exports = { Table, playRound, playGame, beatBy, atVote, oneTwo, NAMES };
+module.exports = { Table, playRound, playGame, playOut, beatBy, atVote, oneTwo, NAMES };
