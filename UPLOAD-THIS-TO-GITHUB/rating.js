@@ -133,13 +133,14 @@ function settle(snap, scores, players, seed, favoriteId, scale, finish = {}, bon
   const ids = Object.keys(snap).filter(id => typeof scores[id] === 'number');
   const n = ids.length;
   const rows = {};
+  const place = (id) => Number.isInteger(finish[id]) ? finish[id] : 1 + ids.filter(o => scores[o] > scores[id]).length;
   const sc = typeof scale === 'number' && scale > 0 && scale < 1 ? scale : 1;
   for (const id of ids) {
     const me = snap[id], k = (provisional(me) ? K_NEW : K) * sc;
     let sum = 0;
     for (const o of ids) {
       if (o === id) continue;
-      const S = scores[id] > scores[o] ? 1 : scores[id] === scores[o] ? 0.5 : 0;
+      const S = place(id) < place(o) ? 1 : place(id) === place(o) ? 0.5 : 0;
       const E = 1 / (1 + Math.pow(10, (snap[o].r - me.r) / 400));
       sum += S - E;
     }
@@ -164,13 +165,13 @@ function settle(snap, scores, players, seed, favoriteId, scale, finish = {}, bon
     const seen = recency([p && p.seenLines]);
     const low = n ? Math.min(...ids.map(x => scores[x])) : 0;
     const won = finish[id] === 1 || (finish[id] === undefined && scores[id] === top);
-    const last = n >= 4 && scores[id] === low && scores[id] < top;
+    const last = n >= 4 && place(id) > 1 && ids.every(o => place(o) <= place(id));
     const kind = r.provisional ? 'provisional' : won && linesOf('won').length ? 'won' : last && linesOf('last').length ? 'last' : bandOf(r.after);
     r.kind = kind;
     r.line = n > 1 ? pickLine(kind, seen, taken, rnd, name) : null;
     let extra = null;
     if (n > 1 && r.newTitle) extra = 'newTitle';
-    else if (n > 1 && scores[id] === top && best - snap[id].r >= 100) extra = 'upset';
+    else if (n > 1 && place(id) === 1 && best - snap[id].r >= 100) extra = 'upset';
     else if (n > 1 && id === favoriteId && scores[id] < top) extra = 'favoriteLost';
     r.extraKind = extra;
     r.extra = extra ? pickLine(extra, seen, taken, rnd, name) : null;

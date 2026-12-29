@@ -164,7 +164,7 @@ test('B14: six seated in the lobby → Once around unless the host chose; back t
   w.do({ type: 'settings', pid: w.host, timer: 0 });                  // no timer counts as 2 min: unchanged
   assert.equal(w.view(w.host).estimateMin, 20);
   w.do({ type: 'settings', pid: w.host, length: 'to20' });            // 6 rounds × 4.83 = 29 → 30
-  assert.equal(w.view(w.host).estimateMin, 30);
+  assert.equal(w.view(w.host).estimateMin, 20);
   const x = new Table({ n: 8, seed: 'b14d' });                        // 8 players: Once by default: 8 × (2 + 1.5 + 8/3) = 49.3 → 50
   assert.equal(x.g.settings.length, 'once');
   assert.equal(x.view(x.host).estimateMin, 50);

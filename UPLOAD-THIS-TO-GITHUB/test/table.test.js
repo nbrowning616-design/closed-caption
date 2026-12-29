@@ -77,24 +77,76 @@ test('deal: late joiners start level with the laps already dealt; a leaver’s t
 });
 
 /* ── a round nobody could write ── */
-test('writing: everyone away 15 minutes and back: the round is dealt again with everyone in it, not frozen', () => {
-  const t = new Table({ n: 3, seed: 'froze', settings: { timer: 60, length: 'once' } });
-  t.start(); playRound(t); t.next('scores');
-  const card = t.g.cartoon.id, scores = t.g.players.map(p => p.score);
-  for (const p of t.pids) t.do({ type: 'disconnect', pid: p });
-  t.tick(E.GONE_MS + MIN);
-  assert.ok(t.g.players.every(p => p.gone)); assert.equal(t.g.phase, 'write');
-  t.do({ type: 'connect', pid: t.pid(2) });
-  assert.equal(t.g.message.text, 'New cartoon. Everyone is in.');
-  assert.equal(t.g.round, 2); assert.notEqual(t.g.cartoon.id, card);
-  assert.equal(t.dealer, t.pid(2), 'the dealer was gone, so whoever is here deals'); assert.equal(t.host, t.pid(2));
-  assert.equal(t.g.timerEnd, t.now + MIN);
-  for (const p of [t.pid(0), t.pid(1)]) t.do({ type: 'connect', pid: p });
-  assert.ok(row(t, t.pid(2)).sittingOut === false);
-  t.do({ type: 'caption', pid: t.pid(2), text: 'Still here.' });
-  assert.deepEqual(t.g.players.map(p => p.score), scores);
-  playOut(t);
+test('a break: everyone away past 15 minutes and back finds the same table, whoever is first, in every step', () => {
+  const at = (phase) => {
+    const t = new Table({ n: 4, seed: 'break ' + phase, settings: { timer: 60, length: 'once' } });
+    t.start(); if (phase === 'write') { t.do({ type: 'caption', pid: t.pid(1), text: 'Kept.' }); return t; }
+    if (phase === 'bets') { t.writeAll(); t.next('read'); t.do({ type: 'bet', pid: t.pid(1), chips: [t.fakeKeyNotBy(t.pid(1))] }); return t; }
+    playRound(t); if (phase === 'write 2') t.next('scores'); return t;
+  };
+  for (const phase of ['write', 'bets', 'scores', 'write 2']) {
+    const t = at(phase), was = t.g.phase, round = t.g.round, card = t.g.cartoon.id, dealer = t.dealer, host = t.host;
+    for (const p of t.pids) { t.do({ type: 'disconnect', pid: p }); t.tick(2000); }
+    t.tick(E.GONE_MS + 30 * MIN);
+    assert.ok(t.g.players.every(p => !p.gone), 'nobody is gone from an empty table');
+    t.do({ type: 'connect', pid: t.pid(2) }); t.tick(20000);
+    for (const i of [0, 1, 3]) t.do({ type: 'connect', pid: t.pid(i) });
+    assert.equal(t.g.players.length, 4); assert.equal(t.g.round, round); assert.equal(t.g.cartoon.id, card, phase);
+    assert.equal(t.dealer, dealer); assert.equal(t.host, host);
+    assert.ok(t.g.players.every(p => p.fromRound <= round), 'and everyone is still in the round');
+    if (phase === 'write') assert.equal(t.g.subs[t.pid(1)], 'Kept.');
+    if (was !== 'bets') assert.equal(t.g.phase, was);
+    if (phase === 'scores') { t.next('scores'); assert.equal(t.g.phase, 'write'); }
+  }
+  // someone off long before the rest is not waited on afresh: the empty time counts for nobody, the time before it does
+  const u = new Table({ n: 4, seed: 'early leaver', settings: { timer: 0 } }); u.start();
+  u.do({ type: 'disconnect', pid: u.pid(3) }); u.tick(10 * MIN);
+  for (const i of [0, 1, 2]) u.do({ type: 'disconnect', pid: u.pid(i) });
+  u.tick(60 * MIN); u.do({ type: 'connect', pid: u.pid(0) });
+  assert.equal(u.g.players[3].gone, false); u.tick(5 * MIN); assert.equal(u.g.players[3].gone, true); assert.equal(u.g.players[1].gone, false);
+});
+test('writing: one caption beside phones that are off is kept: the clock runs on, then stops, and starts again when one is back', () => {
+  const t = new Table({ n: 3, seed: 'dark', settings: { timer: 120 } });
+  t.start(); const card = t.g.cartoon.id;
+  for (const i of [1, 2]) t.do({ type: 'disconnect', pid: t.pid(i) });
+  t.do({ type: 'caption', pid: t.pid(0), text: 'Mine.' });
+  t.tick(E.AWAY_WAIT_WRITE_MS + 1); assert.equal(t.g.phase, 'write'); assert.equal(t.g.cartoon.id, card);
+  t.tick(120000); assert.equal(t.g.cartoon.id, card, 'no cartoon is spent'); assert.equal(t.g.subs[t.pid(0)], 'Mine.');
+  assert.equal(t.view(t.pid(0)).timerPaused, true);
+  t.do({ type: 'connect', pid: t.pid(1) }); assert.equal(t.g.timerEnd, t.now + 120000);
+  t.do({ type: 'caption', pid: t.pid(1), text: 'And mine.' });
+  assert.equal(t.g.phase, 'read');
+  // no timer: the same, and when the others are gone for good the one who is left plays on
+  const u = new Table({ n: 3, seed: 'dark2', settings: { timer: 0 } }); u.start();
+  for (const i of [1, 2]) u.do({ type: 'disconnect', pid: u.pid(i) });
+  u.do({ type: 'caption', pid: u.pid(0), text: 'Mine.' }); u.tick(5 * MIN); assert.equal(u.g.phase, 'write');
+  u.tick(10 * MIN); assert.equal(u.g.phase, 'read');
+});
+test('writing: a table on a break spends one cartoon, not the deck; the clock starts again with the first word or skip', () => {
+  for (const wake of ['caption', 'skip']) {
+    const t = new Table({ n: 3, seed: 'dinner' + wake, settings: { timer: 60 } });
+    t.start(); t.tick(60 * MIN);
+    assert.equal(t.g.usedCardIds.length, 2); assert.equal(t.view(t.pid(0)).timerPaused, true);
+    t.do(wake === 'skip' ? { type: 'skip', pid: t.pid(1), on: true } : { type: 'caption', pid: t.pid(1), text: 'Back.' });
+    assert.equal(t.g.timerEnd, t.now + MIN); assert.equal(t.view(t.pid(0)).timerPaused, false);
+  }
+});
+test('leaving and coming back never pays: no more points than were left with, no second turn to deal', () => {
+  const t = new Table({ n: 4, seed: 'rejoin', settings: { length: 'once' } });
+  t.start(); playRound(t);
+  t.g.players.forEach((p, i) => { p.score = [2, 18, 15, 12][i]; });
+  t.do({ type: 'leave', pid: t.pid(0) });
+  const back = t.join('nick');
+  const p = t.g.players.find(x => x.id === back);
+  assert.equal(p.score, 2); assert.equal(p.deals, 1);
+  const kim = t.join('Kim'); assert.equal(t.g.players.find(x => x.id === kim).score, 2);
+});
+test('rating: someone who only sat out the last round is not rated for it', () => {
+  const t = new Table({ n: 3, seed: 'late rate', settings: { length: 'to20' } });
+  t.start(); const kim = t.join('Kim'); t.g.players[0].score = 25;
+  playRound(t); t.next('scores');
   assert.equal(t.g.phase, 'ending');
+  assert.ok(t.g.ending.standings.some(s => s.pid === kim)); assert.ok(!t.g.ending.verdicts.some(v => v.pid === kim));
 });
 test('writing: only late joiners left: they are dealt in at once, and the round can be written', () => {
   const t = new Table({ n: 3, seed: 'late only', settings: { length: 'once' } });

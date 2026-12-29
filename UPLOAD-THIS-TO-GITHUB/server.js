@@ -26,7 +26,7 @@ const TEST_HOOKS = process.env.TEST_HOOKS === '1';              // GET /__test/m
 const HELLO_MS = Number(process.env.HELLO_MS) > 0 ? Number(process.env.HELLO_MS) : 10000;                                         // a socket that has not said hello by then is closed
 const MAX_PAYLOAD = 32 * 1024;                                  // one message (and so one sealed copy) at most
 const MSG_RATE = { perSec: 10, burst: 20 };                     // per socket; over it the socket is closed (4008)
-const MAX_SOCKETS_PER_IP = 20;
+const MAX_SOCKETS_PER_IP = 40;
 const BUILD = String(process.env.RENDER_GIT_COMMIT || process.env.BUILD || Date.now()).slice(0, 40);   // cache-busting token the client reads
 const YEAR = 365 * 24 * 3600;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';                // no I or O (and no digits), so a code reads aloud cleanly
@@ -163,6 +163,8 @@ app.use(express.static(PUBLIC, {
   },
 }));
 
+// A link that can't be read (a broken %-code) gets the front page's plain refusal, never the server's own insides
+app.use((err, req, res, next) => { if (res.headersSent) return next(err); res.status(err.status || 500).type('text').send(err.status === 400 ? 'That link doesn’t work. Ask for a new one.' : 'Something went wrong. Try again.'); });
 const server = http.createServer(app);
 server.keepAliveTimeout = 65000;   // longer than Render's proxy idle timeout, so the proxy never reuses a connection Node just closed (sporadic 502s)
 server.headersTimeout = 66000;
@@ -267,7 +269,8 @@ function schedule(room) {
   room.timer = setTimeout(() => {
     room.timer = null;
     if (rooms.get(room.code) !== room) return;
-    try { fileWaiting(room, d); act(room, null, d.action); } catch (e) { console.error('timer failed', room.code, e); room.timer = setTimeout(() => { room.timer = null; schedule(room); }, 1000); }   // back off: an overdue clock would fire again at once
+    // The caption filed may have moved the table on: this clock is then spent
+    try { const at = spotOf(room.game); fileWaiting(room, d); if (at === spotOf(room.game)) act(room, null, d.action); else schedule(room); } catch (e) { console.error('timer failed', room.code, e); room.timer = setTimeout(() => { room.timer = null; schedule(room); }, 1000); }   // back off: an overdue clock would fire again at once
   }, Math.max(0, d.at - now()));
 }
 
@@ -383,7 +386,7 @@ function seat(room, ws, pid, msg) {
   // One seat per socket; one socket per seat (a second phone on the same key replaces the first)
   if (ws.code && (ws.code !== room.code || ws.pid !== pid)) unseat(ws);
   const old = room.sockets.get(pid);
-  if (old && old !== ws) { old.pid = null; old.code = null; try { old.close(4000, 'replaced'); } catch (e) {} }
+  if (old && old !== ws) { old.pid = null; old.code = null; try { old.close(4000, 'replaced'); } catch (e) {} setTimeout(() => old.terminate(), 2000).unref(); }   // a dead one never answers the close, and would count against its address
   ws.pid = pid; ws.code = room.code;
   room.sockets.set(pid, ws);
   const wasSeated = room.game.players.some(p => p.id === pid);
@@ -425,6 +428,9 @@ function hello(ws, msg) {
   const cid = msg.cid || null;
   const name = E.cleanName(msg.name);
   const err = (message, extra = {}) => send(ws, { type: 'error', message, cid, ...extra });
+  // Pages from before Dec 29 can't show today's steps: they would sit at the table with no button. (Every page since sends `join`.)
+  if (!msg.join) return err('Closed Caption has been updated. Refresh this page to play.', { reason: 'old_page' });
+  if (msg.create && ws.pid && rooms.has(ws.code)) return seat(rooms.get(ws.code), ws, ws.pid, msg);   // the room is open already: one tap too many
   if (msg.create) {
     if (!name) return err('Enter your name.');
     if (rooms.size >= MAX_ROOMS) return err('The server is full tonight. Try again in a minute.');
@@ -583,6 +589,7 @@ function onMessage(ws, raw) {
   const cid = typeof msg.cid === 'string' && msg.cid.length <= 40 ? msg.cid : null;
   if (msg.type === 'hello') {
     clearTimeout(ws.helloTimer);
+    msg.cid = cid;   // checked for length, like every other message's
     hello(ws, msg);
     // S7: a hello that did not seat the socket (wrong code, no name, full table) re-arms the no-hello clock, so a socket
     // that never seats is still closed at HELLO_MS (4001) instead of being held open by the auto-pong

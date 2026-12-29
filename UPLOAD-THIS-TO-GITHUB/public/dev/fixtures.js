@@ -152,7 +152,7 @@ export const fixtures = {
   })),
   lobby_twins: youNick(base({
     phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick',
-    players: [player(P.nick), player(Object.assign({}, P.sam, { displayName: 'Sam B.' })), player(Object.assign({}, P.dana, { id: 'p_sam2', name: 'Sam', displayName: 'Sam 2' })), player(P.lee)],
+    players: [player(P.nick), player(Object.assign({}, P.sam, { displayName: 'Sam B' })), player(Object.assign({}, P.dana, { id: 'p_sam2', name: 'Sam', displayName: 'Sam 2' })), player(P.lee)],
   })),
   lobby_guest: youDana(base({
     phase: 'lobby', round: 0, cartoon: null, dealerId: 'p_nick', estimateMin: 30,

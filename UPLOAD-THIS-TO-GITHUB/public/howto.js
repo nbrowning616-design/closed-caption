@@ -68,14 +68,14 @@ function view(o) {
 function steps() {
   const done = { p_nick: { score: 0 }, p_sam: { score: 2 }, p_dana: { score: 0 }, p_you: { score: 10 } };
   const bet = (staged) => staged.length >= 2
-    ? 'Tap Place. Bets stay secret until the clock ends.'
+    ? 'Tap Place. Bets stay secret until the betting closes.'
     : staged.length === 1 ? 'Add another, or tap Place and keep one for later. Two on one caption is a Double Down.'
-      : 'Two chips. Bet one or both on the caption you think is real.';
+      : 'Two chips. Bet one or both on the caption you think is real, not your own.';
   return [
     { ms: 9000, live: true, draft: 'The trophy is for the equation. The cane is for the lecture.',
-      idea: 'Everyone sees the same cartoon and writes a fake. The real caption is hidden.',
+      idea: 'Everyone sees the same cartoon and writes a fake. The real one gets mixed in.',
       timer: 120000, v: view({ players: players({ p_sam: { wrote: true } }) }) },
-    { ms: 10000, idea: 'One is hidden, in red: the Closed Caption. Nick, the dealer, reads the rest aloud.',
+    { ms: 10000, idea: 'One is hidden, in red: the Closed Caption. It’s usually a fake. Nick, the dealer, reads the rest aloud.',
       v: view({ phase: 'read', captions: captions(0) }) },
     // The betting waits for you: one tap stages a chip, a second on the same caption is the Double Down.
     { ms: 24000, tappable: true, staged: [], idea: bet,
@@ -90,7 +90,7 @@ function steps() {
       v: view({ phase: 'real', flipped: true, captions: captions(4) }) },
     { ms: 13000, idea: 'A vote is a person, not a chip: your two chips on C are one vote.',
       v: view({ phase: 'votes', flipped: true, captions: captions(5) }) },
-    { ms: 11000, idea: 'Two points for every chip on your fake. Then the deal passes left.',
+    { ms: 11000, idea: 'Two points for every chip on your fake. The dealer gets 4 if nobody else picks the real one.',
       v: view({ phase: 'scores', flipped: true, captions: captions(5), roundScores: { p_nick: 0, p_sam: 2, p_dana: 0, p_you: 10 }, players: players(done) }) },
   ];
 }

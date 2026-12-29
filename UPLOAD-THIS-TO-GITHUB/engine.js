@@ -24,7 +24,7 @@ const BETS_MS = 30000, LATE_MS = 20000, MORE_MS = 20000;
 const BETS_MAX_MS = 50000, BETS_PER_CAPTION_MS = 5000, BETS_BASE_CAPTIONS = 5;   // B7: 30 s for up to five captions, +5 s each beyond, capped at 50 s
 const betsMsFor = (n) => Math.min(BETS_MAX_MS, BETS_MS + BETS_PER_CAPTION_MS * Math.max(0, (Number(n) || 0) - BETS_BASE_CAPTIONS));
 const BIG_TABLE = 6;                                     // B14: at six or more seated the lobby's default length is Once around
-const TO20_EST_ROUNDS = 6;                               // B14: the estimate's round count for First to 20 (what the client used)
+const TO20_EST_ROUNDS = 4;                               // B14: the estimate's round count for First to 20 (what the client used)
 const BEAT_DROP_MS = 1500;
 // The reveal is dealer-paced, with a floor under the three moments the table has to read (owner, Dec 29: "there needs to be a
 // pause"): the dealer's button is refused before the hold is over, so nobody can rush past them. The view carries `nextAt`.
@@ -34,6 +34,7 @@ const HOLD_REAL_MS = 6000;                               // the full-screen real
 const AWAY_WAIT_MS = 12000;                              // a phone that's off is waited on this long in the betting, not a whole clock
 const AWAY_WAIT_WRITE_MS = 25000;                        // R14: longer during the writing (an iOS app switch is longer than 12 s)
 const DEALER_AWAY_MS = Number(process.env.DEALER_AWAY_MS) > 0 ? Number(process.env.DEALER_AWAY_MS) : 120000;   // the dealer's socket closed this long → the host may move on (env: tests only)
+const BACK_GRACE_MS = 45000;                             // the first phone back to a table everyone had left (a break, a restart) waits this long for the rest
 const GONE_MS = 15 * 60000;                              // disconnected this long → gone (seat freed, host passes)
 const HOST_AWAY_MS = 60000;                              // the host's phone off this long where only the host has a button (the lobby, the last screen) → the next phone hosts
 const FINALISTS = 3;                                     // the end-of-game vote: the top three fakes that beat the real caption tonight
@@ -177,10 +178,12 @@ function join(game, a, now) {
   const name = cleanName(a.name);
   if (!name) return fail(game, 'Enter your name.');
   const scores = game.players.filter(seated).map(p => p.score);
-  const lowest = game.phase === 'lobby' || !scores.length ? 0 : Math.min(...scores);
+  // Level with last place; someone back after leaving gets no more than they left with, and no second turn to deal
+  const was = game.phase === 'lobby' ? null : (game.leavers || {})[name.toLowerCase()];
+  const lowest = game.phase === 'lobby' || !scores.length ? 0 : Math.min(...scores, was ? was.score : Infinity);
   const p = {
     id: a.pid, name, displayName: name, color: freeColor(game), score: lowest, fooled: 0, fooledPeople: 0, beat: 0, gamesHere: 0,
-    deals: Math.max(0, game.lap - 1),   // level with a table that has dealt every full lap: a late joiner deals this lap too
+    deals: Math.max(0, game.lap - 1, was ? was.deals : 0),   // level with a table that has dealt every full lap: a late joiner deals this lap too
     connected: true, disconnectedAt: null, gone: false,
     seen: cleanSeen(a.seen), career: cleanCareer(a.career),
     fromRound: game.phase === 'lobby' ? 0 : game.round + 1,   // mid-game: in from the next round
@@ -191,7 +194,7 @@ function join(game, a, now) {
   if (!game.hostId) game.hostId = p.id;
   if (game.phase !== 'lobby') {
     game.ratingSnap[p.id] = Rating.snapshot([{ id: p.id, name, ...(p.career || {}) }])[p.id];
-    say(game, `${firstName(p)} has joined, level with last place.`, now);
+    say(game, `${firstName(p)} joined in last place.`, now);
   }
   recolorLobby(game);
 }
@@ -212,7 +215,7 @@ function cleanText(s, max, collapseSpace = true) {
 }
 const cleanName = (s) => cleanText(s, NAME_MAX);
 const cpLength = (s) => [...String(s || '')].length;
-// R15: what the table calls each player. First names alone; when two share one, "Sam B." (a second word was given) or
+// R15: what the table calls each player. First names alone; when two share one, "Sam B" (a second word was given) or
 // "Sam", "Sam 2", "Sam 3"; anything still colliding gets a number. Recomputed whenever the seats change, in seat order.
 function assignDisplayNames(game) {
   const parts = game.players.map(p => { const w = String(p.name).trim().split(/\s+/); return { p, first: w[0], initial: w[1] ? [...w[1]][0].toUpperCase() : null }; });
@@ -223,7 +226,7 @@ function assignDisplayNames(game) {
     const group = byFirst.get(x.first.toLowerCase());
     let want = x.first;
     if (group.length > 1) {
-      if (x.initial) want = `${x.first} ${x.initial}.`;
+      if (x.initial) want = `${x.first} ${x.initial}`;   // no full stop: it would double the sentence's
       else { const plain = group.filter(y => !y.initial); const i = plain.indexOf(x); if (i > 0) want = `${x.first} ${i + 1}`; }
     }
     let name = want;
@@ -258,11 +261,27 @@ function connect(game, a, now) {
   if (p.gone && game.phase !== 'lobby') p.fromRound = Math.max(p.fromRound, game.round + 1);   // back after being gone: next round
   if (p.gone && game.players.filter(x => seated(x) && x.id !== p.id).length >= MAX_PLAYERS) return fail(game, 'That table is full.');
   if (p.gone && game.players.some(x => x !== p && seated(x) && x.color === p.color)) p.color = freeColor(game);   // back after 15 minutes: the color may have gone to someone new
+  if (!game.players.some(x => x.connected)) tableIsBack(game, p, now);
   p.connected = true; p.disconnectedAt = null; p.gone = false;
   if (game.standInFor === p.id && onlyHostMoves(game)) { game.hostId = p.id; game.standInFor = null; }   // back while the stand-in still has nothing under way: the table is theirs again
-  if (game.phase === 'write' && game.timerPaused) { game.timerPaused = false; game.timerEnd = now + game.settings.timer * 1000; }   // R14: the clock resumes, fresh
+  resumeWriting(game, now);
   if (a.seen) p.seen = cleanSeen([...(p.seen || []), ...a.seen]);
   if (a.career) p.career = newerCareer(p.career, cleanCareer(a.career));
+}
+// R14: a stopped writing clock starts again, whole, when a phone comes back or somebody writes or skips
+function resumeWriting(game, now) {
+  if (game.phase !== 'write' || !game.timerPaused) return;
+  game.timerPaused = false; game.timerEnd = game.settings.timer ? now + game.settings.timer * 1000 : null;
+}
+// The first phone back to a table with nobody at it: the time it stood empty counts against no one (a dinner break is not
+// "gone"), and those who were there until the end get a moment to come back too, before the game goes on without them.
+function tableIsBack(game, first, now) {
+  const off = game.players.filter(x => !x.gone && x.disconnectedAt);
+  if (!off.length) return;
+  const emptied = Math.max(...off.map(x => x.disconnectedAt));
+  // Where only the host has a button, the first one back may stand in at once (the host has it again on returning)
+  if (onlyHostMoves(game)) { for (const x of off) x.disconnectedAt = Math.max(x.disconnectedAt, now - HOST_AWAY_MS); return; }
+  for (const x of off) if (x !== first) x.disconnectedAt = emptied - x.disconnectedAt < AWAY_WAIT_WRITE_MS ? now + BACK_GRACE_MS : now - (emptied - x.disconnectedAt);
 }
 // A phone that was off when the game ended says hello with the rating from before it; the room's own is a game ahead and stays
 function newerCareer(mine, theirs) {
@@ -279,7 +298,7 @@ function leave(game, a, now) {
   const p = player(game, a.pid);
   if (!p) return fail(game, 'Not at this table.');
   if (game.phase === 'lobby') game.players = game.players.filter(x => x.id !== p.id);
-  else { p.connected = false; p.disconnectedAt = p.disconnectedAt || now; p.gone = true; say(game, `${firstName(p)} has left the table.`, now); }   // the score stays; the seat no longer deals
+  else { p.connected = false; p.disconnectedAt = p.disconnectedAt || now; p.gone = true; (game.leavers || (game.leavers = {}))[String(p.name).toLowerCase()] = { score: p.score, deals: p.deals || 0 }; say(game, `${firstName(p)} has left the table.`, now); }   // the score stays; the seat no longer deals
   assignDisplayNames(game);
   recolorLobby(game);
 }
@@ -308,6 +327,7 @@ function start(game, a, now) {
   defaultLength(game);
   game.lastGame = null; game.standInFor = null;
   game.gameNo++;
+  game.leavers = {}; game.unwritten = 0;
   game.round = 0; game.lap = 1; game.laps = LENGTHS[game.settings.length];
   game.usedCardIds = []; game.cartoon = null; game.beatTonight = []; game.finaleVotes = {}; game.ending = null; game.best = {};
   for (const p of game.players) { p.score = 0; p.fooled = 0; p.fooledPeople = 0; p.beat = 0; p.deals = 0; p.fromRound = 0; }
@@ -347,7 +367,7 @@ function deal(game, now, sameRound = false) {
   if (game.cartoon) {
     const here = game.players.filter(seated);
     const recycled = !card || (here.length > 0 && here.every(p => p.seen.includes(game.cartoon.id)));
-    if (recycled && !game.recycleSaid) { game.recycleSaid = true; say(game, 'You’ve seen most of the deck. Some cartoons may return.', now); }
+    if (recycled && !game.recycleSaid) { game.recycleSaid = true; say(game, 'Some cartoons may repeat from here.', now); }
     game.usedCardIds.push(game.cartoon.id);
     for (const p of here) if (!p.seen.includes(game.cartoon.id)) p.seen.push(game.cartoon.id);
   }
@@ -378,7 +398,8 @@ function caption(game, a, now) {
   const realNorm = norm(game.cartoon.correct), mine = norm(text);
   const others = Object.values(game.subs).map(norm).filter(n => n !== realNorm);   // a second match with the real one merges too
   if (mine !== realNorm && others.includes(mine)) return fail(game, 'Someone already wrote that one. Try another.');
-  game.subs[a.pid] = text;
+  game.subs[a.pid] = text; game.unwritten = 0;
+  resumeWriting(game, now);
 }
 function skip(game, a, now) {
   if (otherCartoon(game, a)) return;
@@ -386,6 +407,7 @@ function skip(game, a, now) {
   if (!active(game, player(game, a.pid))) return fail(game, 'You join in the next round.');
   const want = typeof a.on === 'boolean' ? a.on : !game.skips.includes(a.pid);   // R2: set; toggle only when `on` is absent
   game.skips = want ? [...new Set([...game.skips, a.pid])] : game.skips.filter(x => x !== a.pid);
+  resumeWriting(game, now);
   const need = skipNeeded(game);
   if (want && need >= 2 && skipVotes(game) === need - 1) say(game, 'One more to skip.', now);
 }
@@ -396,14 +418,17 @@ const skipVotes = (game) => activePlayers(game).filter(p => game.skips.includes(
 // Writing is over: the list is built, one caption turned face-down, the rest lettered in random order
 function endWriting(game, now) {
   const writers = Object.keys(game.subs);
-  // R14: with nobody on, the clock pauses rather than redealing into an empty room; the first phone back gets a fresh clock
-  if (!writers.length && !anyOn(game, now)) { game.timerEnd = null; game.timerPaused = true; return; }
   const realText = polish(game.cartoon.correct).text;
   const realNorm = norm(game.cartoon.correct);
   const alsoBy = writers.filter(pid => norm(game.subs[pid]) === realNorm);     // R3: merged with the real caption
   // A round needs two fakes (owner, Dec 29): beside one alone, its writer knows the other is real. Someone alone at the table
   // plays on, or no round would ever start for them.
   if (!writers.length || (writers.length - alsoBy.length < 2 && activePlayers(game).length > 1)) {
+    // R14: the clock stops, and nothing is dealt or lost, while a new cartoon would do no good: nobody who could still write
+    // has a phone on, or this is the second cartoon in a row that nobody wrote a word for (the table is on a break)
+    const missing = activePlayers(game).filter(p => game.subs[p.id] === undefined);
+    if ((missing.length && !missing.some(p => on(p, now, game))) || (!writers.length && game.unwritten)) { game.timerEnd = null; game.timerPaused = true; return; }
+    game.unwritten = writers.length ? 0 : 1;
     deal(game, now, true);
     say(game, `${!writers.length ? 'Nobody wrote.' : writers.length === 1 ? 'Only one wrote.' : 'Too few captions.'} New cartoon.`, now);
     return;
@@ -471,8 +496,13 @@ function betsIn(game, now) {
 function lateIn(game, now) {
   return anyOn(game, now) && activePlayers(game).every(p => game.lateDone[p.id] || !chipsLeft(game, p.id) || !on(p, now, game));
 }
+// The writing ends early once everyone awaited has written; not on account of a phone that is off while there is only one fake,
+// because that would throw the one caption away with time still on the clock
 function writingIn(game, now) {
-  return anyOn(game, now) && activePlayers(game).every(p => game.subs[p.id] !== undefined || !on(p, now, game));
+  const here = activePlayers(game), wrote = (p) => game.subs[p.id] !== undefined;
+  if (!anyOn(game, now) || !here.every(p => wrote(p) || !on(p, now, game))) return false;
+  const real = norm(game.cartoon.correct);
+  return here.every(wrote) || Object.values(game.subs).filter(t => norm(t) !== real).length >= 2;
 }
 function drop(game, now) {
   game.clockEnd = null;
@@ -704,6 +734,7 @@ function endGame(game, now) {
     const same = sorted.findIndex(q => q.score === p.score && q.fooled === p.fooled);
     finish[p.id] = same + 1;
   });
+  for (const p of here) if (p.fromRound > game.round) delete game.ratingSnap[p.id];   // here only for a round they sat out: not a game of theirs
   const bonus = Object.fromEntries(here.map(p => [p.id, p.beat || 0]));   // +4 rating per fake that beat the real caption, capped in rating.js
   const settled = Rating.settle(game.ratingSnap, scores, seatsForRating, game.seed + '|' + game.gameNo, null, scale, finish, bonus);
   // The next game at this table starts from here: a phone that stays connected never says hello again, so its rating, its
@@ -806,7 +837,7 @@ function settle(game, now) {
   let again = true;
   for (let guard = 0; again && guard < 4; guard++) {
     again = false;
-    for (const p of game.players) if (!p.gone && !p.connected && p.disconnectedAt && now - p.disconnectedAt >= GONE_MS) { p.gone = true; again = true; }
+    if (game.players.some(p => p.connected)) for (const p of game.players) if (!p.gone && !p.connected && p.disconnectedAt && now - p.disconnectedAt >= GONE_MS) { p.gone = true; again = true; }
     if (game.phase === 'lobby') {
       const before = game.players.length;
       game.players = game.players.filter(p => !p.gone);
@@ -824,7 +855,7 @@ function settle(game, now) {
     // it could never be written or skipped, so it is dealt again with everyone in it
     if (game.phase === 'write' && !activePlayers(game).length && game.players.some(p => seated(p) && p.connected)) {
       for (const p of game.players) if (seated(p)) p.fromRound = game.round;
-      if (!seated(player(game, game.dealerId))) giveDeal(game, nextSeat(game, now).seat);
+      if (!seated(player(game, game.dealerId))) { const { seat, lapEnds } = nextSeat(game, now); if (lapEnds) game.lap = Math.min(game.lap + 1, game.laps || Infinity); giveDeal(game, seat); }
       deal(game, now, true); say(game, 'New cartoon. Everyone is in.', now); again = true;
     } else if (game.phase === 'write' && skipVotes(game) >= skipNeeded(game)) { deal(game, now, true); say(game, 'The table skipped that one.', now); again = true; }
     else if (game.phase === 'write' && writingIn(game, now)) { endWriting(game, now); again = true; }
@@ -968,7 +999,7 @@ function upgrade(game) {
 module.exports = {
   createGame, apply, viewFor, nextDeadline, isOver, upgrade,
   PHASES, TIMERS, LENGTHS, MIN_PLAYERS, MAX_PLAYERS, MAX_SEATS, CAPTION_MAX, NAME_MAX, cleanName, cleanText, cpLength,
-  GONE_MS, DEALER_AWAY_MS, AWAY_WAIT_MS, AWAY_WAIT_WRITE_MS, VOTE_MS,
+  GONE_MS, BACK_GRACE_MS, DEALER_AWAY_MS, AWAY_WAIT_MS, AWAY_WAIT_WRITE_MS, VOTE_MS,
   BEAT_DROP_MS, HOLD_STOLEN_MS, HOLD_FLIP_MS, HOLD_REAL_MS, BETS_MS, BETS_MAX_MS, betsMsFor, LATE_MS, MORE_MS, FINALISTS, HOST_AWAY_MS, FACE_DOWN_REAL, BIG_TABLE,
   // for the tests and the server
   _: { seated, active, dealerAway, moverId, chipsLeft, hashSeed, assignDisplayNames, estimateMin },

@@ -27,7 +27,7 @@ beat the real caption).
 - `polish.js` — caption tidying; `rating.js` + `public/verdicts.js` — the chess-style rating and the lines.
 - `public/` — the phone client: `app.js`, `net.js`, `nav.js` (the Back button), `wake.js` (the screen stays on), `living.js`,
   `zoom.js`, `gallery.js`, `share.js`, `room.js`, `howto.js`, `rules.html`, `style.css`.
-- `test/` — `npm test` (node --test, 203 tests). `qa/` — `shots.mjs` (fixture screens), `e2e.mjs` (phones play a
+- `test/` — `npm test` (node --test, 209 tests). `qa/` — `shots.mjs` (fixture screens), `e2e.mjs` (phones play a
   whole game against the real server at four viewport sizes; it starts the server with `TEST_HOOKS=1`) and `bot.mjs` (bots
   that fill a table, no browser needed). `shots.mjs` and `e2e.mjs` need a browser and have not been run since the
   Dec 29 changes (the rebuilt reveal, one framed a night); `bot.mjs` has.

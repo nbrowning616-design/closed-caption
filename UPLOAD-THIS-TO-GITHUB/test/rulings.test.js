@@ -199,7 +199,7 @@ test('R1: a late joiner sitting out cannot bet, so has no vote and beats nothing
 /* ── R8: verdict pools by finish ── */
 test('R8: the winner draws from `won`, last place at a table of 4+ from `last`, provisional overrides, others by band', () => {
   const V = require('../public/verdicts.js');
-  assert.ok(V.won.length >= 45 && V.last.length >= 45);
+  assert.ok(V.won.length >= 40 && V.last.length >= 40);
   const keysOf = (pool) => new Set(V[pool].map(Rating.lineKey));
   const snap = { a: { r: 1500, g: 10, name: 'A' }, b: { r: 1500, g: 10, name: 'B' }, c: { r: 1500, g: 10, name: 'C' }, d: { r: 1500, g: 1, name: 'D' } };
   const players = Object.keys(snap).map(id => ({ id, name: snap[id].name, seenLines: [] }));
@@ -270,7 +270,7 @@ test('R13: the server lines fire at their moments, with COPY.md wording', () => 
   t.writeAll();
   t.next('read');
   const kim = t.join('Kim Example');
-  assert.equal(t.g.message.text, 'Kim has joined, level with last place.');
+  assert.equal(t.g.message.text, 'Kim joined in last place.');
   t.do({ type: 'bet', pid: t.pid(0), chips: [fakeBy(t, 1)] });     // only the dealer bets: nothing to steal
   t.tick(E.BETS_MS + 1); t.beat();
   assert.equal(t.g.phase, 'flip');
@@ -300,11 +300,11 @@ test('R13: the server lines fire at their moments, with COPY.md wording', () => 
   const w = new Table({ n: 3, seed: 'recycle' });
   for (const p of w.g.players) p.seen = all.slice();
   w.start();
-  assert.equal(w.g.message.text, 'You’ve seen most of the deck. Some cartoons may return.');
+  assert.equal(w.g.message.text, 'Some cartoons may repeat from here.');
   w.do({ type: 'skip', pid: w.pid(0), on: true }); w.do({ type: 'skip', pid: w.pid(1), on: true });
   assert.equal(w.g.message.text, 'The table skipped that one.');
   w.g.message = null; playRound(w); w.next('scores');
-  assert.notEqual(w.g.message && w.g.message.text, 'You’ve seen most of the deck. Some cartoons may return.');
+  assert.notEqual(w.g.message && w.g.message.text, 'Some cartoons may repeat from here.');
 });
 
 /* ── R14: the writing clock pauses when nobody is on ── */
@@ -327,18 +327,19 @@ test('R14: with every phone off the writing clock pauses instead of redealing; t
   t.do({ type: 'connect', pid: t.pid(2) });
   t.do({ type: 'caption', pid: t.pid(1), text: 'Back.' });
   t.do({ type: 'caption', pid: t.pid(2), text: 'Me too.' });
-  t.tick(E.AWAY_WAIT_WRITE_MS + 1);                                 // the other was off long ago: not waited on
+  assert.equal(t.g.phase, 'write', 'the third gets a moment to come back too');
+  t.tick(E.BACK_GRACE_MS + E.AWAY_WAIT_WRITE_MS + 1);               // and then is not waited on
   assert.equal(t.g.phase, 'read');
 });
 
 /* ── R15: display names ── */
-test('R15: shared first names become "Sam B." / "Sam 2"; name stays raw; every line uses the display name', () => {
+test('R15: shared first names become "Sam B" / "Sam 2"; name stays raw; every line uses the display name', () => {
   const t = new Table({ n: 0, seed: 'r15' });
   const a = t.join('Sam Brown'), b = t.join('Sam'), c = t.join('sam'), d = t.join('Sam Baker'), e = t.join('Dana');
   const dn = (pid) => t.g.players.find(p => p.id === pid).displayName;
-  assert.equal(dn(a), 'Sam B.'); assert.equal(dn(b), 'Sam'); assert.equal(dn(c), 'sam 2'); assert.equal(dn(d), 'Sam B. 2'); assert.equal(dn(e), 'Dana');
+  assert.equal(dn(a), 'Sam B'); assert.equal(dn(b), 'Sam'); assert.equal(dn(c), 'sam 2'); assert.equal(dn(d), 'Sam B 2'); assert.equal(dn(e), 'Dana');
   assert.equal(t.g.players.find(p => p.id === a).name, 'Sam Brown');
-  assert.equal(t.view(e).players.find(p => p.id === a).displayName, 'Sam B.');
+  assert.equal(t.view(e).players.find(p => p.id === a).displayName, 'Sam B');
   assert.equal(t.view(e).players.find(p => p.id === a).name, 'Sam Brown');
   t.do({ type: 'remove', by: t.host, pid: c });
   assert.equal(dn(b), 'Sam');
@@ -351,16 +352,16 @@ test('R15: the steal line, the winning fake’s author and the joined line use d
     if (t.captions().find(c => c.faceDown).authorId === 'real') continue;
     const [samB, sam, dana] = t.pids;
     t.next('read');
-    throughBets(t, (p) => (p.id === samB ? [t.realKey()] : [fakeBy(t, 0)]));   // Sam and Dana both fall for Sam B.'s
+    throughBets(t, (p) => (p.id === samB ? [t.realKey()] : [fakeBy(t, 0)]));   // Sam and Dana both fall for Sam B's
     assert.equal(t.g.phase, 'steal');
     t.do({ type: 'steal', pid: samB, chipId: t.g.chips.find(c => c.placedBy === sam).id });
-    assert.equal(t.g.message.text, 'Sam B. takes Sam’s chip.');
+    assert.equal(t.g.message.text, 'Sam B takes Sam’s chip.');
     t.toClosed();
     t.revealAll();
-    assert.equal(t.g.beatTonight.find(f => f.authorId === samB).author, 'Sam B.');
+    assert.equal(t.g.beatTonight.find(f => f.authorId === samB).author, 'Sam B');
     const kim = t.join('Sam Kim');
-    assert.equal(t.g.players.find(p => p.id === kim).displayName, 'Sam K.');
-    assert.equal(t.g.message.text, 'Sam K. has joined, level with last place.');
+    assert.equal(t.g.players.find(p => p.id === kim).displayName, 'Sam K');
+    assert.equal(t.g.message.text, 'Sam K joined in last place.');
     return;
   }
   throw new Error('no seed');

@@ -20,6 +20,7 @@ export function openZoom(src, title) {
   const pointers = new Map();
   let start = null; // pinch/drag start
   let lastTap = 0;
+  let closing = false;
   const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
   const clamp = () => {
     scale = Math.min(4, Math.max(1, scale));
@@ -38,6 +39,7 @@ export function openZoom(src, title) {
   };
 
   const onDown = (e) => {
+    if (e.target === close) return;   // its own click closes; capturing the pointer would take that click away
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     img.setPointerCapture && overlay.setPointerCapture(e.pointerId);
     if (pointers.size === 1) start = { x: e.clientX, y: e.clientY, tx, ty, moved: false, target: e.target };
@@ -66,7 +68,8 @@ export function openZoom(src, title) {
   const onUp = (e) => {
     const wasSingle = pointers.size === 1;
     pointers.delete(e.pointerId);
-    if (!wasSingle || !start || start.moved) { start = pointers.size ? start : null; return; }
+    if (!wasSingle && pointers.size === 1) { const [p] = pointers.values(); start = { x: p.x, y: p.y, tx, ty, moved: true, target: null }; return; }   // one finger of the pinch lifted: the other drags on
+    if (!start || start.moved) { start = null; return; }
     const t = Date.now();
     if (t - lastTap < 320) { // double tap
       lastTap = 0;
@@ -74,9 +77,10 @@ export function openZoom(src, title) {
       return;
     }
     lastTap = t;
-    if (start.target !== img && scale === 1) closeZoom();
+    closing = start.target !== img && scale === 1;   // closed by the click that follows, so the tap never lands on what is underneath
     start = null;
   };
+  overlay.addEventListener('click', () => { if (closing) closeZoom(); });
   overlay.addEventListener('pointerdown', onDown);
   overlay.addEventListener('pointermove', onMove);
   overlay.addEventListener('pointerup', onUp);

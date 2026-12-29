@@ -33,6 +33,7 @@ export function mountCartoon(container, cartoon, opts = {}) {
   container.innerHTML = '';
   if (!cartoon) return null;
   const print = el('figure', 'print', { 'data-cartoon': cartoon.id, role: 'button', tabindex: '0', 'aria-label': 'Cartoon. Tap to enlarge.' });
+  print.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); print.click(); } });
   const stage = el('div', 'stage');
   print.appendChild(stage);
   container.appendChild(print);

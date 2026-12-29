@@ -5,7 +5,7 @@
   `public/index.html`; `/healthz`, `/ping` (204), `/build.json`, `/status`, `/stats?k=<STATS_KEY>`.
 - Env: `RESTORE_KEY` (seals the room copies; warns and uses `dev` if unset), `DATA_DIR` (store.js Gallery + stats.js),
   `STATS_KEY` (`/stats`, `/upgrades`), `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
-- Tests: `npm test` = `node --test test/` (203 tests, ~40 s). `test/sim.js` is the pretend table with a fake clock; use it
+- Tests: `npm test` = `node --test test/` (209 tests, ~40 s). `test/sim.js` is the pretend table with a fake clock; use it
   for new engine tests. `test/rulings.test.js` holds the review-round-1 rulings (R1–R15, message lines, hygiene);
   `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/reveal.test.js` the
   Dec 29 reveal (steps, holds, votes, which fakes beat the real one, upgrades); `test/framing.test.js` the end-of-game vote, the
@@ -125,7 +125,10 @@
 
 ## The reveal, rebuilt (Dec 29, owner's ruling) — what the engine/server did
 - Contract: PROTOCOL.md Decisions, "The reveal, rebuilt (Dec 29…)". Tests: `test/reveal.test.js`; `test/sim.js` walks the new steps.
-- `endWriting` needs two fakes (one alone gives the real caption away to its writer): with fewer, a new cartoon, same dealer, same round. One person alone at the table is the exception.
+- `endWriting` needs two fakes (one alone gives the real caption away to its writer): with fewer, a new cartoon, same dealer, same round. One person alone at the table is the exception. The writing never ends early on account of an off phone while there is only one fake (`writingIn`).
+- The writing clock stops (`timerPaused`) instead of dealing again when nobody who could still write has a phone on, and at the second cartoon in a row that nobody wrote for (`unwritten`). The first caption, skip or returning phone starts it again, whole (`resumeWriting`).
+- Time a table stands empty counts against nobody: `tableIsBack` runs when the first phone returns, and `gone` is only decided while some phone is on. Those who were there to the end get `BACK_GRACE_MS`.
+- `leavers`: what each person who left had, by name, so leaving and coming back never raises a score or earns a second deal.
 - The last bets are secret like the first: `viewFor` leaves everyone's late chips out of `captions[].chips` until `closed` (yours are in `myBet`).
 - `endWriting` puts the Closed Caption at `captions[0]`. `flipIt` → `afterFlip` → `closeBetting` → `revealReal` → `showVotes` →
   `toScores`, each a `dealerStep`.

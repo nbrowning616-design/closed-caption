@@ -29,7 +29,7 @@ function bot(name, create = false) {
   const log = (...a) => console.log(new Date().toISOString().slice(11, 19), name, ...a);
   const connect = () => {
     ws = new WebSocket(url);
-    ws.on('open', () => send({ type: 'hello', name, code: create ? null : code, create, seat, seen: [], career: null, via: 'code' }));
+    ws.on('open', () => send({ type: 'hello', join: 'qa-bot-' + Math.random().toString(36).slice(2).padEnd(12, 'x'), name, code: create ? null : code, create, seat, seen: [], career: null, via: 'code' }));
     ws.on('message', (d) => { try { onMsg(JSON.parse(String(d))); } catch (e) { log('bad message', e.message); } });
     ws.on('close', () => { log('socket closed, reconnecting'); setTimeout(connect, 2000); });
     ws.on('error', (e) => log('error', e.message));

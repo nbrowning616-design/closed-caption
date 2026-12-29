@@ -118,8 +118,15 @@ export function send(msg) {
   const m = Object.assign({ cid }, msg);
   if (!room) return cid;    // no table: nobody to tell
   outbox.push({ cid, msg: m, at: Date.now(), room });
-  if (seated === room) raw(m);
+  if (seated === room) { raw(m); expectAnswer(cid); }
   return cid;
+}
+// A socket can read open and be dead (a phone that has just changed networks). Every send is acked at once, so five seconds
+// without a word from the server means a new socket, while what was tapped is still young enough to be sent again.
+const ANSWER_MS = 5000;
+function expectAnswer(cid) {
+  const sock = ws, at = Date.now();
+  setTimeout(() => { if (ws === sock && lastMsgAt < at && outbox.some((o) => o.cid === cid)) reconnectNow(); }, ANSWER_MS);
 }
 function forgetSent(cid) { const i = outbox.findIndex((o) => o.cid === cid); if (i >= 0) outbox.splice(i, 1); }
 
@@ -144,7 +151,7 @@ export function connect() {
   // Connect watchdog (REVIEW3_ENG N2): a handshake that gets no reply within 10 s is abandoned and retried with the backoff,
   // instead of sitting in CONNECTING until the OS gives up (a minute or more on a phone).
   const watchdog = setTimeout(() => {
-    if (sock === ws && sock.readyState === 0) { dropSocket(); scheduleReconnect(); }
+    if (sock === ws && sock.readyState === 0) { dropSocket(); emit('close'); scheduleReconnect(); }
   }, CONNECT_MS);
   sock.addEventListener('open', () => {
     clearTimeout(watchdog);
@@ -155,7 +162,7 @@ export function connect() {
       if (sock !== ws) return;
       // C13 (REVIEW2_ENG 1): a socket this phone declares dead is dropped AND reconnected at once; the old socket's
       // close listener will not do it (it is no longer `ws`).
-      if (Date.now() - lastMsgAt > DEAD_AFTER) { emit('close'); reconnectNow(); return; }
+      if (Date.now() - lastMsgAt > DEAD_AFTER) { reconnectNow(); return; }
       raw({ type: 'ping' });
     }, 10000);
   });
@@ -195,7 +202,7 @@ function dropSocket() {
 }
 export function reconnectNow() {
   if (!want || parked) return;
-  dropSocket();
+  dropSocket(); emit('close');   // the app says so if this takes a while
   backoff = 500;
   scheduleReconnect(0);
 }

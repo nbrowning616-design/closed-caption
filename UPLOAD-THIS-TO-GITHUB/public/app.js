@@ -96,6 +96,14 @@ function once(key, fn) {
 // C12: a dealer's / host's step button is disabled for 500 ms after every step change, so the second tap of a quick double
 // tap cannot advance the next step. The button keeps its look (`hold`); only the tap is refused. onTick lifts it.
 const HOLD_MS = 500;
+// The same for every other button: when a step changes, or your own Send or vote redraws the screen, whatever now lies under
+// the finger ignores a tap for as long. Captions and chips stay live (picking one is undone by a second tap).
+function holdTaps() { S.holdUntil = Date.now() + HOLD_MS; }
+ROOT.addEventListener('click', (e) => {
+  if (S.demo || Date.now() >= (S.holdUntil || 0)) return;
+  if (!e.target.closest || !e.target.closest('.btn, .write-foot .btn-text, .foot .btn-text, .vote-list button')) return;
+  e.stopPropagation(); e.preventDefault();
+}, true);
 function holdAttrs(g) {
   const until = S.stepAt + HOLD_MS;
   if (S.demo || now() >= until) return {};
@@ -123,7 +131,7 @@ const cardId = () => (G() && G().cartoon ? G().cartoon.id : undefined);   // the
 const G = () => S.view;
 const me = () => (G() ? G().players.find((p) => p.id === S.you) : null);
 const byId = (pid) => (G() ? G().players.find((p) => p.id === pid) : null);
-// The name a phone shows: the server's displayName (R15: "Sam B." / "Sam 2" when two Sams sit down), else the first name.
+// The name a phone shows: the server's displayName (R15: "Sam B" / "Sam 2" when two Sams sit down), else the first name.
 function shownName(p) {
   if (!p) return 'Someone';
   if (p.displayName) return p.displayName;
@@ -149,6 +157,8 @@ function lastRound(g) {
   return g.lap >= g.laps && i === s.length - 1;
 }
 
+const netIsDown = () => !S.demo && !!S.netDown && Date.now() - S.netDown > 2000;
+
 // ---------- render root ----------
 let tick = null;
 export function render() {
@@ -157,10 +167,12 @@ export function render() {
   const active = document.activeElement;
   const keep = active && active.id && ROOT.contains(active)
     ? { id: active.id, value: active.value, s: active.selectionStart, e: active.selectionEnd } : null;
+  const buttons = () => [...ROOT.querySelectorAll('button')];
+  const at = !keep && active && active.tagName === 'BUTTON' ? buttons().indexOf(active) : -1, of = at < 0 ? 0 : buttons().length;
   const oldPrint = ROOT.querySelector('.print[data-cartoon]');
   if (S.route === 'game' && G()) {
     const sk = `${G().code}:${G().round}:${G().phase}:${G().step}:${G().flipped ? 1 : 0}:${G().cartoon ? G().cartoon.id : ''}`;
-    if (sk !== S.stepKey) { S.stepKey = sk; S.stepAt = now(); closeZoom(); }   // an enlarged cartoon never covers the next step
+    if (sk !== S.stepKey) { if (String(S.stepKey).includes(':')) holdTaps(); S.stepKey = sk; S.stepAt = now(); closeZoom(); }   // an enlarged cartoon never covers the next step
   } else S.stepKey = S.route;
   const sameStep = S.stepKey === wasKey;   // the same step again (a tap, a message): what was typed and scrolled stays put
   const scrolled = sameStep ? takeScroll() : null;
@@ -175,6 +187,8 @@ export function render() {
     case 'elsewhere': screen = Elsewhere(); break;
     default: screen = G() ? Game(oldPrint) : Home();
   }
+  const foot = netIsDown() && S.route === 'game' && G() && screen.querySelector('.lobby-foot, .ending > .foot');   // the play screens say it in their strip
+  if (foot) foot.prepend(h('p', { class: 'note', style: 'text-align:center' }, 'Reconnecting…'));
   const key = `${S.route}:${S.route === 'game' && G() ? G().phase + (G().phase === 'ending' ? ':' + endingKind(G()) : '') : ''}`;
   if (key !== S.screenKey) { screen.classList.add('enter'); S.screenKey = key; }
   ROOT.replaceChildren(screen);
@@ -189,6 +203,7 @@ export function render() {
       try { el2.setSelectionRange(keep.s, keep.e); } catch (e) { /* not a text input */ }
     }
   }
+  else if (at >= 0 && sameStep && buttons().length === of) buttons()[at].focus({ preventScroll: true });   // a keyboard or a screen reader stays where it was
   if (scrolled) putScroll(scrolled);
   fitLists();
   announce();
@@ -448,7 +463,7 @@ let lastAnnounced = '';
 function announce() {
   if (!LIVE) return;
   if (!ROOT.querySelector('.message') && sayDue()) return;
-  const el = ROOT.querySelector('.message, .line, .next-up');
+  const el = ROOT.querySelector('.message, .instruct, .step-head .headline, .line, .next-up');
   const text = el ? el.textContent.trim() : '';
   if (text !== lastAnnounced) { lastAnnounced = text; LIVE.textContent = text; }
 }
@@ -621,7 +636,7 @@ function Join(create) {
   const submit = (e) => {
     if (e) e.preventDefault();
     if (!can() || S.busy) return;
-    S.busy = true; S.error = null;
+    S.busy = true; S.busyAt = Date.now(); S.error = null;
     const nm = (S.nameDraft != null ? S.nameDraft : net.getName()).trim().slice(0, 20);
     const cd = S.codeDraft != null ? S.codeDraft : code;
     net.hello({ name: nm, code: create ? null : cd, create, via: create ? null : (S.via || net.viaFromUrl() || 'code') });
@@ -645,7 +660,8 @@ function Join(create) {
           h('input', { class: 'field code', id: 'code', name: 'code', value: code, maxlength: '4', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'ABCD', inputmode: 'text',
             oninput: (e) => { S.codeDraft = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); e.target.value = S.codeDraft; S.busy = false; sync(); } }))),
       S.error && h('p', { class: 'line', style: 'color:var(--accent);text-align:left' }, S.error),
-      Primary(S.busy ? (create ? 'Opening the room' : 'Joining') : (create ? 'Open a room' : 'Join'), submit, { type: 'submit', id: 'go', disabled: !can() || S.busy })),
+      Primary(S.busy ? (create ? 'Opening the room' : 'Joining') : (create ? 'Open a room' : 'Join'), submit, { type: 'submit', id: 'go', disabled: !can() || S.busy }),
+      S.busy ? h('p', Object.assign({ class: 'note slow', role: 'status' }, later((S.busyAt || 0) + 5000 + (now() - Date.now()))), 'The game is waking up. This can take a minute.') : null),
     h('p', { class: 'note', style: 'margin-top:28px' }, create ? 'Three to eight phones at one table. Friends on a call work too.' : arrived ? arrived.note : 'The code is on the host’s phone, four letters.'));
 }
 
@@ -710,7 +726,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     S.stripText = stripMoment ? moment.text : null;
     // Strip: what this screen is · the writing clock. "Reconnecting…" while the socket has been down > 2 s (S10).
     let left;
-    const down = !S.demo && S.netDown && Date.now() - S.netDown > 2000;
+    const down = netIsDown();
     const betting = (g.phase === 'bets' || g.phase === 'late') && !demoOpts;
     const bi = betting ? betInfo(g) : null;
     // F2: in a two-row phase the 4 s line takes the instruction row (which reserves two lines), not the label slot, where
@@ -875,7 +891,7 @@ function Lobby() {
       : h('span', { class: 'seg-static' }, (opts.find(([v]) => v === cur) || [])[1] || ''));
   const n = seated(g).length;
   const link = net.joinLink(g.code, 'link');
-  const flash = (text) => { S.flash = text; render(); clearTimeout(S.flashTimer); S.flashTimer = setTimeout(() => { S.flash = null; render(); }, 2000); };
+  const flash = (text) => { S.flash = text; render(); clearTimeout(S.flashTimer); S.flashTimer = setTimeout(() => { S.flash = null; if (S.route === 'game') render(); }, 2000); };
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); flash('Link copied.'); } catch (e) { /* ignore */ }
   };
@@ -986,7 +1002,7 @@ function Write(g, moment) {
     parts.push(h('p', { class: 'line ink' }, 'Fix the spelling? ', t.typos.map((x, i) => h('span', null, i ? ', ' : '', h('i', null, x.from), ' → ', h('i', null, x.to)))));
     const answer = (fix) => {
       S.captionCid = send({ type: 'caption', text: S.draft, cartoonId: cardId(), [fix ? 'fix' : 'keep']: true });
-      S.typo = null; S.sentDraft = tidyDraft(S.draft, fix ? t.typos : []); render();
+      holdTaps(); S.typo = null; S.sentDraft = tidyDraft(S.draft, fix ? t.typos : []); render();
     };
     parts.push(h('div', { class: 'btn-row' }, Secondary('Keep it', () => answer(false)), Primary('Fix it', () => answer(true))));
     return parts;
@@ -1015,7 +1031,7 @@ function Write(g, moment) {
     S.captionCid = send({ type: 'caption', text, cartoonId: cardId() });
     S.sentDraft = tidyDraft(text);
     if (S.demo) return;
-    m.wrote = true; render();   // optimistic: the waiting line until the state arrives
+    holdTaps(); m.wrote = true; render();   // optimistic: the waiting line until the state arrives
   };
   const left = 100 - cpLen(S.draft);
   parts.push(h('form', { onsubmit: submit, style: 'display:flex;flex-direction:column;gap:8px' },
@@ -1049,7 +1065,8 @@ function CaptionList(g, opts = {}) {
 function CaptionRow(g, c, opts) {
   const tappable = opts.tappable && opts.tappable(c);
   const li = h('li', { class: (c.mine ? 'mine ' : '') + (c.faceDown ? 'facedown ' : '') + (c.beat ? 'beat' : '') });
-  const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', onclick: tappable ? () => opts.tap(c) : null, disabled: tappable ? null : (opts.tappable ? true : null) });
+  const mineHere = (opts.staged || []).filter((k) => k === c.key).length;
+  const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', 'aria-pressed': tappable ? String(mineHere > 0) : null, onclick: tappable ? () => opts.tap(c) : null, disabled: tappable ? null : (opts.tappable ? true : null) });
   row.appendChild(h('span', { class: 'cap-letter' }, c.faceDown ? '' : c.letter));
   const body = h('span', { class: 'cap-body' });
   if (c.faceDown) {
@@ -1071,6 +1088,7 @@ function CaptionRow(g, c, opts) {
     // fixed column at the right edge of every row, there from the first render, so no row ever changes height on a tap.
     stage = h('span', { class: 'cap-stage chipset' + (staged ? ' staged' : ''), onclick: staged && opts.lift ? (e) => { e.stopPropagation(); opts.lift(c); } : null });
     for (let i = 0; i < staged; i++) stage.appendChild(Chip(S.you, opts.placed ? '' : 'ghost'));
+    if (staged) stage.appendChild(h('span', { class: 'sr' }, staged > 1 ? 'Two of your chips' : 'One of your chips'));
   } else if (staged) {
     const set = h('span', { class: 'chipset staged' });
     for (let i = 0; i < staged; i++) set.appendChild(Chip(S.you, opts.placed ? '' : 'ghost'));
@@ -1122,7 +1140,7 @@ function CaptionRow(g, c, opts) {
 }
 // ---- Read ----
 function Read(g) {
-  const late = g.missed ? h('p', { class: 'line ink' }, 'Time ran out before you sent a caption. You can still bet.') : null;
+  const late = g.missed ? h('p', { class: 'line ink' }, 'The writing ended without your caption. You can still bet.') : null;
   if (!isDealer()) return [CaptionList(g), late || waitLine(`${dealerName()} reads them aloud.`)];   // C12: look up from the phone
   // B11: the dealer's job in one line, in the hint style; B18: the list is set at reading size (`.read-dealer`, style.css)
   return [CaptionList(g), late, h('p', { class: 'note dealer-hint' }, 'Read them aloud. Then open the betting.'),
@@ -1363,7 +1381,7 @@ function Votes(g) {
     : beat.length > 2 ? `${['Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][beat.length - 3] || beat.length} fakes beat the real caption.`
       : beat.length > 1 ? `Fakes by ${listNames(uniq)} beat the real caption.` : `${uniq[0] === 'you' ? 'Your' : poss(uniq[0])} fake beat the real caption.`;
   const sub = !beat.length ? 'A fake needs more votes than the real one.'
-    : `${real && !n(real) ? 'Nobody picked the real one.' : beat.length > 1 ? 'They got more votes.' : 'It got more votes.'} The night’s best three come back for a vote.`;
+    : `${real && !n(real) ? 'Nobody picked the real one.' : beat.length > 1 ? 'They got more votes.' : 'It got more votes.'} The night’s best come back at the end.`;
   const list = h('ul', { class: 'votes-list', 'aria-label': 'Who wrote what' }, rows.map((c) => {
     const voters = c.votes || [];
     return h('li', { class: (c.real ? 'real ' : '') + (c.beat && !crowd ? 'beat ' : '') + (voters.length ? '' : 'none') },
@@ -1507,7 +1525,7 @@ function Ending(oldPrint) {
       h('p', { class: 'nm' }, w.length > 1 ? `${listNames(w)} share it.` : `${w[0] || ''} wins.`),
       h('p', { class: 'sub' }, g.round > 1 ? `${g.round} rounds.` : ''));
     const best = bestFake(e, (e.winnerIds || [])[0]);
-    if (best && best.caption) winnerBlock.appendChild(h('p', { class: 'best' }, h('span', { class: 'caption' }, `“${best.caption}”`), h('span', { class: 'sc credit' }, `fooled ${numWord(best.fooled)}`)));
+    if (best && best.caption) winnerBlock.appendChild(h('p', { class: 'best' }, h('span', { class: 'caption' }, `“${best.caption}”`), h('span', { class: 'sc credit' }, `${w.length > 1 ? `${w[0]} · ` : ''}fooled ${numWord(best.fooled)}`)));
     body.appendChild(winnerBlock);
     const standings = e.standings || [];
     const order = standings.length ? standings.map((s) => s.pid) : (e.verdicts || []).map((v) => v.pid);
@@ -1536,7 +1554,7 @@ function Ending(oldPrint) {
     const pendingIds = g.players.filter((p) => !p.gone && p.connected !== false && p.voted === false && canVote(p.id)).map((p) => p.id);
     const meLeft = pendingIds.includes(S.you);
     const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
-    const lead = e.beatCount > finalists.length ? 'These three beat the real caption by the most tonight.' : `${finalists.length === 2 ? 'Two' : 'Three'} fakes beat the real caption tonight.`;
+    const lead = e.beatCount > finalists.length ? 'These are the night’s best three.' : `${finalists.length === 2 ? 'Two' : 'Three'} fakes beat the real caption tonight.`;
     body.appendChild(h('p', { class: 'vote-lead' }, `${lead} ${!canVote(S.you) ? 'They are all yours, so the others pick.' : finalists.length === 2 && finalists.some((f) => f.authorId === S.you) ? 'One is yours, so your vote can only go to the other.' : 'Tap your favorite, not your own.'}`));
     body.appendChild(h('ul', { class: 'vote-list' + (finalists.length >= 3 ? ' three' : ' two') }, finalists.map((f) => {
       const own = f.authorId === S.you;
@@ -1556,8 +1574,8 @@ function Ending(oldPrint) {
     if (winner) {
       const by = winner.cast > 0 ? `${winner.author || 'Someone'} · ${winner.votes} of ${winner.cast} ${winner.cast === 1 ? 'vote' : 'votes'}` : winner.author || 'Someone';
       const why = finalists.length < 2 ? 'The only fake to beat the real caption tonight.'
-        : !winner.cast ? 'Nobody voted, so it goes to the one that won by the most.'
-          : winner.tied ? 'The vote was tied. This one beat the real caption by more.' : null;
+        : !winner.cast ? 'Nobody voted, so the tie-break picked this one.'
+          : winner.tied ? 'The vote was tied. This one won the tie-break.' : null;
       body.appendChild(FramedCard(winner, null, null, { share: true, by, text: night }));
       if (why) body.appendChild(h('p', { class: 'note framed-why' }, why));
       body.appendChild(h('p', { class: 'note framed-why' }, won));

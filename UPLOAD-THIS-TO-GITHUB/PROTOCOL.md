@@ -394,7 +394,7 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
   clock ends with nobody on, the clock pauses (`timerEnd: null`, `timerPaused: true` in the view) instead of a redeal; the first
   phone back gets a fresh writing clock.
 - **Names (R15).** `players[].name` is the name as typed (cleaned, 20 code points; duplicates allowed). `players[].displayName` is
-  what every screen shows: unique at the table. Two players sharing a first name become "Sam B." (a second word was given; its
+  what every screen shows: unique at the table. Two players sharing a first name become "Sam B" (a second word was given; its
   initial) or "Sam", "Sam 2", "Sam 3" (no second word); still-colliding ones get a number. The server's own lines and
   `finalists[].author` use `displayName`. Always render `displayName`.
 - **Finish (R8).** `ending.standings[].finish` and `players[].finish` (1-based standing, ties share a place: 1, 1, 3) in the ending.

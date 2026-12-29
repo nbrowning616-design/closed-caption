@@ -21,7 +21,7 @@ class Phone {
     });
     this.ready = new Promise((res) => this.ws.on('open', res));
   }
-  send(obj) { const cid = `c_${this.load}_${++this.n}`; this.ws.send(JSON.stringify({ cid, ...obj })); return cid; }
+  send(obj) { if (obj.type === 'hello' && !('join' in obj)) obj = { join: require('crypto').randomBytes(16).toString('hex'), ...obj }; const cid = `c_${this.load}_${++this.n}`; this.ws.send(JSON.stringify({ cid, ...obj })); return cid; }
   sendRaw(obj) { this.ws.send(JSON.stringify(obj)); }
   wait(pred, ms = 3000) {
     const found = this.msgs.find(pred);
@@ -281,8 +281,11 @@ test('ws: room creation and wrong-code guesses are rate limited per address, pol
   try {
     const p = new Phone(url); await p.ready;
     const r1 = await p.ack(p.send({ type: 'hello', name: 'A', create: true }));
-    const r2 = await p.ack(p.send({ type: 'hello', name: 'B', create: true }));
-    const r3 = await p.ack(p.send({ type: 'hello', name: 'C', create: true }));
+    const p2 = new Phone(url), p3 = new Phone(url); await p2.ready; await p3.ready;
+    const r2 = await p2.ack(p2.send({ type: 'hello', name: 'B', create: true }));
+    const r3 = await p3.ack(p3.send({ type: 'hello', name: 'C', create: true }));
+    const again = await p.ack(p.send({ type: 'hello', name: 'A again', create: true }));   // the same socket: the room it has, not a second one
+    assert.equal(again.type, 'ack'); assert.equal(p.msgs.filter(m => m.type === 'seat').every(m => m.code === p.seat.code), true);
     assert.equal(r1.type, 'ack'); assert.equal(r2.type, 'ack');
     assert.equal(r3.type, 'error'); assert.match(r3.message, /Try again in an hour/);
     const q = new Phone(url); await q.ready;
@@ -291,7 +294,7 @@ test('ws: room creation and wrong-code guesses are rate limited per address, pol
     assert.ok(guesses.slice(0, 3).every(m => m.type === 'error' && m.reason === 'no_room'));
     assert.equal(guesses[3].reason, 'limited');
     assert.match(guesses[3].message, /Too many wrong codes/);
-    p.close(); q.close();
+    for (const x of [p, p2, p3, q]) x.close();
   } finally { CREATE_LIMIT.n = saveC; GUESS_LIMIT.n = saveG; limits.clear(); }
 });
 
@@ -980,4 +983,29 @@ test('ws: a waiting caption counts when its phone has gone off, and never for th
   await host.stateWhere(g => g.phase === 'read');
   assert.equal(room.game.subs[pid], 'Now teh other one.');
   [host, phones[2]].forEach(p => p.close());
+});
+
+test('hello: a page from before the Dec 29 rebuild is asked to refresh, not seated at a table it cannot play at', async () => {
+  const { code, phones } = await table(3);
+  const old = new Phone(url); await old.ready;
+  const e = await old.ack(old.send({ type: 'hello', name: 'Old', code, join: undefined }));
+  assert.equal(e.type, 'error'); assert.equal(e.reason, 'old_page'); assert.match(e.message, /Refresh this page/);
+  assert.equal(S.rooms.get(code).game.players.length, 3);
+  for (const p of [...phones, old]) p.close();
+});
+test('ws: a caption still at "Fix the spelling?" when the clock ends is filed, and one clock never spends two cartoons', async () => {
+  const E = require('../engine');
+  const { code, phones, host } = await table(3), room = S.rooms.get(code);
+  await host.ack(host.send({ type: 'settings', timer: 60 })); await host.ack(host.send({ type: 'start' })); await host.stateWhere(g => g.phase === 'write');
+  const card = room.game.cartoon.id, used = room.game.usedCardIds.length;
+  await host.ack(host.send({ type: 'caption', text: 'He has teh briefcase' }));
+  for (const p of phones.slice(1)) p.close();
+  await host.stateWhere(g => g.players.filter(p => !p.connected).length === 2);
+  for (const p of room.game.players.slice(1)) p.disconnectedAt -= E.AWAY_WAIT_WRITE_MS;
+  room.game.timerEnd = Date.now() + 30; S._forTest.schedule(room);
+  await host.stateWhere(g => g.players[0].wrote);
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(room.game.cartoon.id, card); assert.equal(room.game.usedCardIds.length, used);
+  assert.equal(room.game.subs[host.seat.pid], 'He has teh briefcase.'); assert.equal(room.game.timerPaused, true);
+  host.close();
 });

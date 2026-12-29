@@ -134,7 +134,7 @@ test('S8: a gone 15-minute phone is pruned at the deal too; a mid-game leaver wh
   const d2 = t.g.players.find(p => p.id === 'p_dana2');
   assert.equal(d2.score, low);
   assert.equal(t.view(nick).players.find(p => p.id === 'p_dana2').sittingOut, true);
-  assert.equal(t.g.message.text, 'Dana has joined, level with last place.');
+  assert.equal(t.g.message.text, 'Dana joined in last place.');
   assert.ok([nick, sam].every(id => t.g.players.some(p => p.id === id)));
 });
 

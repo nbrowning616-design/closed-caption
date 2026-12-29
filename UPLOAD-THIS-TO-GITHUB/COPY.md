@@ -30,15 +30,15 @@ an end card. The strip reads How to play.
 
 | # | Beat | Lesson line | What the demo shows |
 |---|------|-------------|---------------------|
-| 1 | The deal and the write | Everyone sees the same cartoon and writes a fake. The real caption is hidden. | Card 878, still, on the Write screen; your field holds B; timer at 2:00. |
-| 2 | The Closed Caption | One is hidden, in red: the Closed Caption. Nick, the dealer, reads the rest aloud. | The Read list: the red block, A, B (yours), C. |
-| 3 | Blind bets | Two chips. Bet one or both on the caption you think is real. → (one picked) Add another, or tap Place and keep one for later. Two on one caption is a Double Down. → (two picked) Tap Place. Bets stay secret until the clock ends. | Waits for your taps (your own is not tappable); a ghost ring per tap. Place moves on; else 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
+| 1 | The deal and the write | Everyone sees the same cartoon and writes a fake. The real one gets mixed in. | Card 878, still, on the Write screen; your field holds B; timer at 2:00. |
+| 2 | The Closed Caption | One is hidden, in red: the Closed Caption. It’s usually a fake. Nick, the dealer, reads the rest aloud. | The Read list: the red block, A, B (yours), C. |
+| 3 | Blind bets | Two chips. Bet one or both on the caption you think is real, not your own. → (one picked) Add another, or tap Place and keep one for later. Two on one caption is a Double Down. → (two picked) Tap Place. Bets stay secret until the betting closes. | Waits for your taps (your own is not tappable); a ghost ring per tap. Place moves on; else 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
 | 4 | The steal | Say you put both on C. The dealer, Nick, now steals one chip: Dana’s. | The steal card: "Nick took Dana’s chip.", the caption it was on, where its points go. |
 | 5 | The turn | The Closed Caption turns from red to green. It could still be real or fake. | The full-screen Closed Caption, red then green with Sam's fake. |
-| 6 | The last bets | Kept a chip? Bet it now. It pays less, because you know more. | The green block at the head of the list; the late clock (20 s); your hand is empty. |
+| 6 | The last bets | Kept a chip? Bet it now, still in secret. It pays less, because you know more. | The green block at the head of the list; the late clock (20 s); your hand is empty. |
 | 7 | The real caption | Then the real caption, in black and gold. An early chip on it pays 2, a late one 1. | C, full screen under its cartoon. "You picked it." |
 | 8 | Who wrote what | Your fake got more votes than the real one, so it beat it. One vote per person. | "Your fake beat the real caption.", B tagged at three votes, C in black and gold at one. |
-| 9 | The points | Two points for every chip on your fake. Then the deal passes left. | "Most points this round", You, +10; the table with the reasons. |
+| 9 | The points | Two points for every chip on your fake. The dealer gets 4 if nobody else picks the real one. | "Most points this round", You, +10; the table with the reasons. |
 | – | The end card | That’s it. | Three to eight phones. Most points wins. At the end, the three best fakes come back. The table votes, and one gets framed. · Host a game · Back (from a room: Back to the table alone). |
 
 Pacing: every step has ‹ Back / Next › in the foot (Back disabled on step 1, Done on the last); tapping the left third goes back,
@@ -90,7 +90,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Lists | more below the fold | 2 more below (small caps, under the list, until it is scrolled to the end) |
 | Play | the print gave way to the list | See the cartoon |
 | Read | others (C12) | Nick reads them aloud. |
-| Read | the writing ended without yours (dealer too) | Time ran out before you sent a caption. You can still bet. |
+| Read | the writing ended without yours (dealer too) | The writing ended without your caption. You can still bet. |
 | Read | dealer hint (B11) · button | Read them aloud. Then open the betting. · Open the betting |
 | Bets | strip instruction, nothing picked (C12) | Which one is real? Place 1 or 2 chips. |
 | Bets | one picked | One chip picked. Add one, or tap Place. |
@@ -143,12 +143,12 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Verdicts | tally (C32, F5) | 30 points · fooled others 9 times · beat the real one twice (fooled: people, summed over rounds; once / twice / fooled nobody; the last part omitted at zero) |
 | Verdicts | host button · others | Next · Waiting for Nick. |
 | The vote | heading | Which one gets framed? |
-| The vote | lead | Two fakes beat the real caption tonight. / Three fakes beat the real caption tonight. / (more than three did) These three beat the real caption by the most tonight. · then Tap your favorite, not your own. (every one yours: They are all yours, so the others pick.) |
+| The vote | lead | Two fakes beat the real caption tonight. / Three fakes beat the real caption tonight. / (more than three did) These are the night’s best three. · then Tap your favorite, not your own. (every one yours: They are all yours, so the others pick.) |
 | The vote | a row | the cartoon, the caption, Dana (your own: yours) · your pick: Dana · your vote, in ink (D8) |
 | The vote | waiting | Waiting for Sam and Dana to vote. / Your vote closes it. / Waiting for the table to vote. (no button on any phone: it closes by itself) |
 | Last screen | heading | Framed tonight (nothing framed: Closed Caption) |
 | Last screen | the winner's by-line | Dana · 3 of 4 votes · Share (no vote cast: Dana · Share) |
-| Last screen | why it was this one | The only fake to beat the real caption tonight. / Nobody voted, so it goes to the one that won by the most. / The vote was tied. This one beat the real caption by more. (an outright winner: no line) |
+| Last screen | why it was this one | The only fake to beat the real caption tonight. / Nobody voted, so the tie-break picked this one. / The vote was tied. This one won the tie-break. (an outright winner: no line) |
 | Last screen | who won the game | Nick won the game. / Nick and Sam shared the win. |
 | Last screen | nothing framed (C29 a) | Nick won the game. · No fake beat the real caption tonight, so nothing is framed. · the winner's best fake in an ink frame: Nick · fooled four · Share (`share.js shareBest`; never "Framed") |
 | Last screen | buttons | Play again (host) / Waiting for Nick to play again. · Done · The Gallery |
@@ -174,7 +174,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 |--------|------|
 | Table skipped a cartoon | The table skipped that one. |
 | Skip vote short by one | One more to skip. |
-| Player joined mid-game | Dana has joined, level with last place. |
+| Player joined mid-game | Dana joined in last place. |
 | Dealer's (or, in the ending, host's) phone away, 2 min | Sam’s phone has gone quiet. |
 | Moved on without the dealer or host | The table moved on without Sam. |
 | New host | Sam is hosting now. |
@@ -184,7 +184,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Only one person wrote | Only one wrote. New cartoon. (two wrote, one of them the real caption word for word: Too few captions. New cartoon.) |
 | Nobody at the table was in the round | New cartoon. Everyone is in. |
 | Player left mid-game | Sam has left the table. |
-| Deck recycling | You’ve seen most of the deck. Some cartoons may return. |
+| Deck recycling | Some cartoons may repeat from here. |
 
 ### Refusals a player can meet
 
