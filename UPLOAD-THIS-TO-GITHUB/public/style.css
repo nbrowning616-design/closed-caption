@@ -318,8 +318,14 @@ li.mine .cap-letter { color: var(--muted); }
 
 /* Bets and Late (REVIEW4_DESIGN S3): your rings have a fixed 40 px column at the right edge of every row, there from the
    first render, so staging or lifting a chip never changes a row's height; the text measure is 40 px narrower on these screens. */
-.caps.stage .cap-tap { grid-template-columns: 26px 1fr 33px; }   /* two 14 px rings and their 5 px gap; 41 px with the column gap */
+.caps.stage .cap-tap { grid-template-columns: 26px 1fr 42px; }   /* two 20 px chips and their 2 px gap */
 .caps.stage .cap-stage { display: inline-flex; justify-content: flex-end; align-items: center; gap: 5px; align-self: center; min-height: 24px; }
+/* A chip on a caption is a chip (owner, Dec 29), and the row it is on takes its color */
+.caps.stage .cap-stage { gap: 2px; }
+.caps.stage .cap-stage .chip { width: 20px; height: 20px; }
+.caps.stage li.picked { position: relative; }
+.caps.stage li.picked:not(.facedown)::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: 0.13; pointer-events: none; }
+.caps li.facedown.picked { box-shadow: inset 0 0 0 3px var(--paper); }
 /* On a short phone the column would cost the print a line per wrapping row (at 360×640, five rows: no print ≥ 170 px), so the
    two betting screens set their captions in the dense metric the six-caption list already uses; the row count is what the
    taller phone shows. Seven or more rows keep the compact metric below. */
@@ -343,7 +349,7 @@ li.mine .cap-letter { color: var(--muted); }
 .caps li.facedown.hidden { background: var(--closed); }
 .caps li.facedown.turned { background: var(--turned); }
 .caps li.facedown .cap-tap { grid-template-columns: 1fr; padding: 9px 12px 10px; }
-.caps.stage li.facedown .cap-tap { grid-template-columns: 1fr 33px; }
+.caps.stage li.facedown .cap-tap { grid-template-columns: 1fr 42px; }
 .caps li.facedown .cap-letter { display: none; }
 .caps li.facedown .cap-body { flex-direction: column; align-items: stretch; gap: 2px; }
 .caps li.facedown .cap-text, .caps li.facedown .cap-letter { color: #fff; }
@@ -391,13 +397,27 @@ li.mine .cap-letter { color: var(--muted); }
 .tray:empty { display: none; }
 .tray { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 4px; }
 .tray .hand { display: inline-flex; gap: 10px; align-items: center; min-width: 44px; min-height: 44px; padding: 0 4px; margin-left: -4px; }
-.tray .hand .chip { width: 18px; height: 18px; transition: box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.tray .hand .chip { width: 32px; height: 32px; transition: box-shadow var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .tray .clock { font-size: 24px; line-height: 1; color: var(--ink); min-width: 1.6em; }
 .tray .clock.urgent { color: var(--accent); }
 .tray .clock { margin-left: auto; text-align: right; }   /* C14: the clock at the right end, always; +20 s to its left */
 .tray .btn-text { flex: none; margin-left: auto; margin-right: 8px; }
 .tray .btn-text + .clock { margin-left: 0; }
+.tray .undo { margin-left: 0; margin-right: auto; }   /* beside the hand it gives the chip back to */
 .tray .hand.spent { min-width: 44px; min-height: 44px; display: inline-flex; gap: 10px; align-items: center; padding: 0 4px; margin-left: -4px; }
+/* Your turn to bet: the chips fill the screen, then zoom out into the hand (app.js BetCall, CALL_MS) */
+.bet-call { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; width: 100%; padding: 24px; text-align: center;
+  background: var(--paper); color: var(--ink); animation: call-bg 450ms ease-in calc(var(--t, 0ms) + 2450ms) both; }
+.call-head { font-size: min(46px, 11.4vw); line-height: 1.05; font-weight: 600; letter-spacing: -0.02em; animation: vanish 250ms ease-in calc(var(--t, 0ms) + 2250ms) both; }
+.call-note { font-size: 23px; line-height: 1.25; animation: vanish 250ms ease-in calc(var(--t, 0ms) + 2250ms) both; }
+.call-more { display: block; margin-top: 10px; font-size: 18px; color: var(--muted); }
+.call-chips { display: flex; gap: 20px; justify-content: center; }
+.big-chip { display: block; width: min(38vw, 172px); aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 9px var(--c), inset 0 0 0 12px rgba(255,255,255,0.75);
+  animation: chip-big 260ms cubic-bezier(.2,1.3,.5,1) calc(var(--t, 0ms)) both, chip-home 600ms cubic-bezier(.5,0,.2,1) calc(var(--t, 0ms) + 2350ms) forwards; }
+.big-chip + .big-chip { animation-delay: calc(var(--t, 0ms) + 120ms), calc(var(--t, 0ms) + 2400ms); }
+@keyframes chip-big { from { transform: scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes chip-home { from { transform: none; } to { transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--s, 0.2)); } }
+@keyframes call-bg { from { background: var(--paper); } to { background: rgba(247,244,237,0); } }
 .btn-slot { height: 48px; flex: none; }   /* C14: the Place button's room once it is gone — nothing moves on Place */
 .screen.play.full-list .action > .btn-slot { margin-top: auto; }
 

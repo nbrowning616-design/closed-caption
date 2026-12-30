@@ -117,6 +117,7 @@ export function send(msg) {
   const cid = nextCid();
   const m = Object.assign({ cid }, msg);
   if (!room) return cid;    // no table: nobody to tell
+  if (m.type === 'pick') for (let i = outbox.length - 1; i >= 0; i--) if (outbox[i].msg.type === 'pick') outbox.splice(i, 1);   // only where the chips are now matters
   outbox.push({ cid, msg: m, at: Date.now(), room });
   if (seated === room) { raw(m); expectAnswer(cid); }
   return cid;
@@ -318,18 +319,12 @@ function handle(m) {
         store.set('cc.room', g.code);
         setAddress(g.code);
         if (m.you && m.seat) store.set('cc.seat.' + g.code, m.seat);
-        if (Array.isArray(g.galleryEntries)) mergeGallery(g.galleryEntries);
       }
       rememberFromView(m);
       emit('state', m);
       for (const o of lapsed.splice(0)) emit('dropped', o);   // S10
       break;
     }
-    case 'gallery':
-      if (Array.isArray(m.entries)) mergeGallery(m.entries);
-      else if (Array.isArray(m.gallery)) mergeGallery(m.gallery);
-      emit('gallery', m);
-      break;
     case 'seal':
       if (m.code) store.set('cc.seal.' + m.code, { boot: m.boot, data: m.data, at: Date.now() });
       break;
@@ -404,7 +399,7 @@ export function mergeGallery(entries) {
     gal.push({ cartoonId: f.cartoonId, image: f.image || `card_${f.cartoonId}.jpg`, caption: f.caption, author: f.author || 'Someone', month: f.month || monthName(new Date(at)), at, table: table || [] });
     changed = true;
   }
-  if (changed) { gal.sort((a, b) => (b.at || 0) - (a.at || 0)); store.set('cc.gallery', gal.slice(0, 300)); }
+  if (changed) { gal.sort((a, b) => (b.at || 0) - (a.at || 0)); store.set('cc.gallery', gal); }
   return changed;
 }
 
@@ -434,6 +429,8 @@ function rememberFromView(m) {
     // The night's one framed caption, once the vote (if there is one) has settled it; mergeGallery drops repeats
     if (g.ending.framed) mergeGallery([Object.assign({ at: serverNow() }, g.ending.framed)]);
   }
+  // A phone that was off when it was framed finds it in the next lobby
+  if (g.phase === 'lobby' && g.lastGame && g.lastGame.nightWinner) mergeGallery([g.lastGame.nightWinner]);
 }
 
 // Old sealed copies are useless after 6 h (the server refuses them); drop them so storage does not fill (REVIEW_ENG 32).

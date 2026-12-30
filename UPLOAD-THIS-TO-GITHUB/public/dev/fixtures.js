@@ -228,6 +228,11 @@ export const fixtures = {
     phase: 'bets', clockEnd: T0 + 22000, captions: roundCaptions('read'),
     players: SEATS({ sam: { placed: true, chipsLeft: 1 }, lee: { placed: true, chipsLeft: 0 } }),
   })),
+  // Your turn: the two chips fill the screen for a moment, then the captions
+  bets_call: youNick(base({ phase: 'bets', phaseAt: T0 - 900, clockEnd: T0 + 29000, captions: roundCaptions('read'), players: SEATS() })),
+  bets_open: youNick(base({ phase: 'bets', clockEnd: T0 + 26000, captions: roundCaptions('read'), players: SEATS() })),
+  bets_split: Object.assign(youNick(base({ phase: 'bets', clockEnd: T0 + 15000, captions: roundCaptions('read'), players: SEATS() })), { params: 'staged=k1,k4' }),
+  late_call: youNick(base({ phase: 'late', phaseAt: T0 - 900, flipped: true, clockEnd: T0 + 19000, captions: roundCaptions('flip'), players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, lee: { chipsLeft: 0 } }) })),
   // Five rows as the e2e's round 1 has them (two two-liners, one one-liner, the slot, your own two-liner): the S3 case where
   // the print must stay ≥ 170 px at 360×640 beside a list whose rings column is reserved from the first render.
   bets_five: Object.assign(youNick(base({
@@ -322,6 +327,11 @@ export const fixtures = {
     myBet: { placed: false, chips: [] },
     players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, dana: { chipsLeft: 1 }, lee: { chipsLeft: 0 }, mia: { chipsLeft: 1, placed: true } }),
   })),
+  late_picked: Object.assign(youNick(base({
+    phase: 'late', flipped: true, clockEnd: T0 + 14000, captions: roundCaptions('flip'),
+    myBet: { placed: false, chips: [] },
+    players: SEATS({ nick: { chipsLeft: 1 }, sam: { chipsLeft: 0 }, dana: { chipsLeft: 1 }, lee: { chipsLeft: 0 }, mia: { chipsLeft: 1, placed: true } }),
+  })), { params: 'staged=k4' }),
   // The e2e's round-1 late at four players: five rows with chip lines (D1: the print must stay when it would be ≥ 170 px)
   late_five: youDana(base({
     phase: 'late', flipped: true, clockEnd: T0 + 19000, myBet: { placed: false, chips: [] }, dealerId: 'p_nick', round: 1,

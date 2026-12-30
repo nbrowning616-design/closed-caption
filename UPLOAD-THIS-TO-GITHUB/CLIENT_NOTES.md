@@ -343,3 +343,10 @@ The contract is PROTOCOL.md "One framed a night, and the sweep's rules" and "The
 ## Known gaps / for the server
 - og-image.png (REVIEW_DESIGN 31) not redrawn. Pinch zoom still unverified on a real iPhone.
 - Video cards wired, untested (no `.mp4` in the deck).
+
+## Dec 29, evening: the betting screen
+- `BetCall` covers the step for `CALL_MS`; the chips head for the hand at `CALL_ZOOM`, and from then on taps go to the captions.
+  `S.callSeen` remembers a skipped one by room, game, round and step. `aimCall` measures where the chips land after each render.
+- Taps: one chip, then two; with the hand empty a tap on your own chip takes one back and a tap elsewhere moves the older chip.
+- `S.capHold`: after the big chips are tapped away, captions and the hand ignore taps for half a second (a double tap).
+- Fixtures: `bets_call`, `bets_open`, `bets_split`, `late_call`.

@@ -68,9 +68,9 @@ function view(o) {
 function steps() {
   const done = { p_nick: { score: 0 }, p_sam: { score: 2 }, p_dana: { score: 0 }, p_you: { score: 10 } };
   const bet = (staged) => staged.length >= 2
-    ? 'Tap Place. Bets stay secret until the betting closes.'
-    : staged.length === 1 ? 'Add another, or tap Place and keep one for later. Two on one caption is a Double Down.'
-      : 'Two chips. Bet one or both on the caption you think is real, not your own.';
+    ? 'Tap Bet. Bets stay secret until the betting closes.'
+    : staged.length === 1 ? 'Tap it again to bet both, or bet one and keep one for later.'
+      : 'Two chips. Tap the caption you think is real, not your own.';
   return [
     { ms: 9000, live: true, draft: 'The trophy is for the equation. The cane is for the lecture.',
       idea: 'Everyone sees the same cartoon and writes a fake. The real one gets mixed in.',

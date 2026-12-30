@@ -49,7 +49,7 @@
   ],
   "firstGame": false,                                                           // C22: this phone has no game behind it
   "missed": false,                     // `read` only: this player was in the round and the writing ended without a caption of theirs
-  "myBet": { "placed": false, "chips": ["k1", "k1"] },   // what this phone has staged/placed this phase
+  "myBet": { "placed": false, "chips": ["k1", "k1"], "picks": ["k1"] },   // chips: placed this phase; picks: on captions, not placed yet (this phone alone is told)
   "stolen": { "chipId": "ch_7", "fromId": "p_ef56", "captionKey": "k2" } | null,
   "flipped": false,
   "roundScores": { "p_ab12": 4 },      // scores phase
@@ -86,11 +86,12 @@ Rules of the view:
 { "type": "start", "cid": "…" }                                        // host, ≥3 players
 { "type": "caption", "cid": "…", "text": "…", "cartoonId": 878, "fix": true | "keep": true }
 { "type": "skip", "cid": "…", "on": true, "cartoonId": 878 }           // set my skip vote (R2; no `on` = toggle)
-{ "type": "bet", "cid": "…", "chips": ["k1", "k3"] }                   // 1 or 2 keys; places & locks
+{ "type": "pick", "cid": "…", "chips": ["k1"], "at": "3:bets" }        // the chips on captions now (0 to 2 keys), after every change; counted if the time runs out
+{ "type": "bet", "cid": "…", "chips": ["k1", "k3"], "at": "3:bets" }   // 1 or 2 keys; places & locks. at: `${round}:${phase}` it was meant for
 { "type": "more_time", "cid": "…" }
 { "type": "steal", "cid": "…", "chipId": "ch_7" }                     // dealer
 { "type": "next", "cid": "…", "from": "read" | "stolen" | "flip" | "flipped" | "closed" | "real" | "votes" | "scores" | "ending:1" }  // dealer (ending: host)
-{ "type": "pass", "cid": "…" }                                         // late chips: keep my chip
+{ "type": "pass", "cid": "…", "at": "3:late" }                         // late chips: keep my chip
 { "type": "finale_vote", "cid": "…", "cartoonId": 878, "caption": "…" }
 { "type": "move_on", "cid": "…", "from": "read" }                      // host, when dealerAway; from: as in `next`
 { "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host: anyone in the lobby; mid-game, someone `off` 
@@ -99,7 +100,9 @@ Rules of the view:
 { "type": "restore", "cid": "…", "data": "<sealed>" }
 { "type": "ping" }
 ```
-Server → phone, added: `{ "type": "gallery", "entries": [...] }` after `seat` (see Decisions).
+**Picks (owner, Dec 29).** When `bets` or `late` closes, the picks of everyone who neither bet nor passed become their bet. A pick
+for another step, or for a caption that cannot be bet, is dropped without an error. No other phone's view changes. A `bet` or
+`pass` whose `at` is over never acts on the next step; it is refused only if none of that player's chips counted.
 
 `next.from` must match the current phase/step or it is ignored (and acked), so a double tap never
 advances twice. `move_on.from` and the `cartoonId` of `caption` and `skip` work the same way (the step, or the cartoon, on
@@ -124,7 +127,8 @@ This replaces framing in the round, Caption of the Night and its shared ties; th
   `captions[].beat` (`players[].beat` and `standings[].beat` count them). No minimum, no limit per round; a tie is not a beat; the
   real caption never gets it. Nothing is framed in a round. Each goes to the upgrades store at once.
 - **The finalists.** When the game ends, `ending.finalists` = the top three of the night's list by margin over the real caption,
-  then votes, then chips, then the later round. `ending.beatCount` = how long the list was.
+  then votes, then chips, then the later round. Places left over go to the fakes with the most votes that did not beat it (owner,
+  Dec 29: there is a vote every night). A fake nobody voted for never comes back. `ending.beatCount` = how many beat the real one.
 - **Steps.** Two or three finalists: 0 → 1 → 2 (the vote) → 3. One: framed with no vote, 1 → 3. None: `framed` null, 1 → 3.
 - **The vote (R7).** At step 2, `finale_vote` for one finalist that is not your own; it may be changed while the vote is open. It
   closes when everyone who can vote has (seated, with a finalist that is not their own, and on: a phone that just went off has
@@ -132,8 +136,8 @@ This replaces framing in the round, Caption of the Night and its shared ties; th
   what), and the host's `next { from: "ending:2" }` is refused ("The vote is still open.").
 - **Exactly one is framed.** `ending.framed` = the finalist with the most votes, with `votes`, `cast` (all votes) and `tied`. A tie
   goes to the higher-ranked of the tied, and no votes to the first. With one finalist `framed` shows from step 3 on.
-- **The Gallery** gets that one, when it is decided. Play again before or during the vote settles it on the way to the lobby; the
-  next lobby's `lastGame.nightWinner` is the framed caption or null.
+- **The Gallery** is each phone's own (owner, Dec 29): it takes that one, when it is decided; the server keeps none and sends none. Play again before or during the vote settles it on the way to the lobby; the
+  next lobby's `lastGame.nightWinner` is the framed caption or null (someone who sat down since gets its `author` alone).
 - **Rating.** +4 for each fake that beat the real caption, at most 3 counted, framed or not (`rating.js` `FRAMED_BONUS` /
   `FRAMED_CAP`). Ratings, games played and lines seen carry through Play again on the server.
 - **The deal** is counted per player: a lap ends when everyone seated has dealt in it, whichever seat the host has. A phone off 30 s
@@ -273,8 +277,7 @@ The engine/server implements exactly these; the client builds to them. Everythin
   the `hello` → `state` that follows is the truth.
 - **B29 — the table on the credit.** The framed entry carries `table: ["Nick","Sam","Lee"]` (display names of the other seated
   players in the round it beat the real caption in, seat order, the writer left out) and `at` (ms). It is on `ending.framed`, on
-  `lastGame.nightWinner`, and the server's Gallery store persists it: the
-  `gallery` message's entries now carry `table` (may be `[]` for older entries) and `at`. The client renders "Dana · December
+  `lastGame.nightWinner`. The client renders "Dana · December
   26 · with Nick, Sam and Lee"; an entry with an empty `table` keeps the month form.
 - **D12 — provisional verdicts.** `ending.verdicts[].provisional: true|false` (a player's first three games; the rating moved
   twice as fast and the line came from the provisional pool).
@@ -404,9 +407,8 @@ Added after review round 1 (Dec 24 2026, rulings R1–R15 and E1; the engine/ser
 - **Finish (R8).** `ending.standings[].finish` and `players[].finish` (1-based standing, ties share a place: 1, 1, 3) in the ending.
   The verdict line comes from the `won` pool for finish 1, the `last` pool for the lowest score at a table of 4+, the band
   otherwise; `provisional` still overrides for a player's first three games.
-- **Gallery merge (E2).** Right after `seat` and before the first `state`, the server sends `{ "type": "gallery", "entries":
-  [{ "cartoonId", "image", "caption", "author", "month" }] }` (newest first, at most 300) — every caption the server's
-  store holds. Merge into `cc.gallery` (dedupe by cartoonId + normalized caption).
+- **Gallery (E2).** Withdrawn Dec 29: the server used to send every framed caption it held to every phone. Entries a phone already
+  has stay on it; `cc.gallery` is never trimmed.
 - **`message` lines (R13)**, COPY.md wording: "The table skipped that one." · "One more to skip." · "Dana has joined, level with
   last place." · "Sam’s phone has gone quiet." (the moment `dealerAway` turns true; never about someone who left) · "The table moved on without Sam." ·
   "No chip to take this round." · "New cartoon. Everyone is in." · "Nobody wrote. New cartoon." · "Only one wrote. New cartoon." · "Too few captions. New cartoon." · "Sam has left the table." · "You’ve seen most

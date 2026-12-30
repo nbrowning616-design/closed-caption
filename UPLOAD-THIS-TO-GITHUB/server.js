@@ -334,8 +334,7 @@ function remember(room, cid) {
   while (room.cids.length > CIDS_KEPT) room.cidSet.delete(room.cids.shift());
 }
 // Every fake that beats the real caption is logged at once as a deck-upgrade candidate for the owner (never shown in the game).
-// The night's one framed caption goes into the server's Gallery store, stamped as framed at a real table.
-const signFrame = (f) => crypto.createHmac('sha256', SEAL_KEY).update(f.cartoonId + '|' + Store.norm(f.caption)).digest('hex').slice(0, 32);
+// The night's one framed caption is not kept here: it goes to the phones of its own table, in the ending (owner, Dec 29).
 function syncFramed(room) {
   const list = room.game.beatTonight;
   for (; room.beatSynced < list.length; room.beatSynced++) {
@@ -344,8 +343,6 @@ function syncFramed(room) {
     Store.addUpgrade({ cartoonId: f.cartoonId, caption: f.caption, author: f.author, at: f.at, table: f.table || [], fooled: f.fooled || 0 });
   }
   if (room.beatSynced > list.length) room.beatSynced = list.length;   // a new game: the list started over
-  const w = (room.game.ending && room.game.ending.framed) || (room.game.lastGame && room.game.lastGame.nightWinner);   // a Play again mid-vote settles it on the way to the lobby
-  if (w && Store.add({ cartoonId: w.cartoonId, image: w.image, caption: w.caption, author: w.author, table: w.table || [], at: w.at, sig: signFrame(w) })) log('room', room.code, 'framed', w.cartoonId);   // B29: the table travels; Store.add drops repeats
 }
 
 /* ── seats ── */
@@ -408,7 +405,6 @@ function seat(room, ws, pid, msg) {
   if (token) { for (const t of Object.keys(room.joins)) if (room.joins[t] === pid) delete room.joins[t]; room.joins[token] = pid; }   // one per seat
   send(ws, { type: 'seat', code: room.code, pid, key: room.keys[pid], seat: { pid, key: room.keys[pid] } });
   if (msg.cid) { remember(room, pid + ':' + msg.cid); send(ws, { type: 'ack', cid: msg.cid }); }
-  send(ws, { type: 'gallery', entries: Store.recent(300).map(e => ({ cartoonId: e.cartoonId, image: e.image, caption: e.caption, author: e.author, month: e.month, table: e.table || [], at: e.at })) });   // E2: merge into cc.gallery
   room.lastPhoneAt = now();
   syncFramed(room);
   broadcast(room, pid);
@@ -641,11 +637,12 @@ function onMessage(ws, raw) {
       return ok;
     }
     case 'skip': return act(room, ws, { type: 'skip', pid, ...(typeof msg.on === 'boolean' ? { on: msg.on } : {}), ...card }, key);
-    case 'bet': return act(room, ws, { type: 'bet', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [] }, key);
+    case 'bet': return act(room, ws, { type: 'bet', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [], ...(typeof msg.at === 'string' ? { at: msg.at } : {}) }, key);
     case 'more_time': return act(room, ws, { type: 'more_time', pid }, key);
     case 'steal': return act(room, ws, { type: 'steal', pid, chipId: String(msg.chipId || '') }, key);
     case 'next': return act(room, ws, { type: 'next', pid, from: String(msg.from || '') }, key);
-    case 'pass': return act(room, ws, { type: 'pass', pid }, key);
+    case 'pick': return act(room, ws, { type: 'pick', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [], at: String(msg.at || '') }, key);
+    case 'pass': return act(room, ws, { type: 'pass', pid, ...(typeof msg.at === 'string' ? { at: msg.at } : {}) }, key);
     case 'finale_vote': return act(room, ws, { type: 'finale_vote', pid, cartoonId: Number(msg.cartoonId), caption: String(msg.caption || '') }, key);
     case 'move_on': return act(room, ws, { type: 'move_on', pid, ...(typeof msg.from === 'string' ? { from: msg.from } : {}) }, key);
     case 'remove': return act(room, ws, { type: 'remove', by: pid, pid: String(msg.pid || '') }, key);

@@ -100,6 +100,7 @@ const HOLD_MS = 500;
 // the finger ignores a tap for as long. Captions and chips stay live (picking one is undone by a second tap).
 function holdTaps() { S.holdUntil = Date.now() + HOLD_MS; }
 ROOT.addEventListener('click', (e) => {
+  if (Date.now() < (S.capHold || 0) && e.target.closest && e.target.closest('.cap-tap, .hand')) { e.stopPropagation(); e.preventDefault(); return; }   // the second tap of the one that sent the big chips home
   if (S.demo || Date.now() >= (S.holdUntil || 0)) return;
   if (!e.target.closest || !e.target.closest('.btn, .write-foot .btn-text, .foot .btn-text, .vote-list button')) return;
   e.stopPropagation(); e.preventDefault();
@@ -169,7 +170,8 @@ export function render() {
   const keep = active && active.id && ROOT.contains(active)
     ? { id: active.id, value: active.value, s: active.selectionStart, e: active.selectionEnd } : null;
   const buttons = () => [...ROOT.querySelectorAll('button')];
-  const at = !keep && active && active.tagName === 'BUTTON' ? buttons().indexOf(active) : -1, of = at < 0 ? 0 : buttons().length;
+  const cap = !keep && active && active.dataset && active.dataset.cap;   // a caption is found by its own key: Undo comes and goes beside it
+  const at = !keep && !cap && active && active.tagName === 'BUTTON' ? buttons().indexOf(active) : -1, of = at < 0 ? 0 : buttons().length;
   const oldPrint = ROOT.querySelector('.print[data-cartoon]');
   if (S.route === 'game' && G()) {
     const sk = `${G().code}:${G().round}:${G().phase}:${G().step}:${G().flipped ? 1 : 0}:${G().cartoon ? G().cartoon.id : ''}`;
@@ -204,9 +206,11 @@ export function render() {
       try { el2.setSelectionRange(keep.s, keep.e); } catch (e) { /* not a text input */ }
     }
   }
+  else if (cap && sameStep) { const el2 = buttons().find((b) => b.dataset.cap === cap); if (el2) el2.focus({ preventScroll: true }); }
   else if (at >= 0 && sameStep && buttons().length === of) buttons()[at].focus({ preventScroll: true });   // a keyboard or a screen reader stays where it was
   if (scrolled) putScroll(scrolled);
   fitLists();
+  aimCall(ROOT);
   announce();
   keepAwake(!S.demo && !!S.view && S.view.phase !== 'lobby');
   if (nav) nav.sync();
@@ -795,6 +799,7 @@ export function renderPlay(g, you, oldPrint, demoOpts) {
     // F1: under the steal card the figure lives in the column, between the card and the dealer's Flip; fitPlay shows it when
     // the card leaves ≥ 170 px (fitCardPrint), hidden otherwise (360×640 with a long card)
     if (cardShown) { const card = act.querySelector('.steal-card'); if (card) card.after(fig); }
+    if (betting && !bi.done && now() - g.phaseAt < CALL_MS && S.callSeen !== callKey(g)) screen.appendChild(BetCall(g, bi));
     if (g.dealerAway && (g.moverId ? g.moverId === S.you : isHost()) && !isDealer()) {
       const held = g.nextAt && now() < g.nextAt;   // the big moments hold for whoever moves the table on
       act.appendChild(Secondary(`Move on without ${dealerName()}`, () => once('move_on:' + stepOf(g), () => send({ type: 'move_on', from: stepOf(g) })), held ? { disabled: true, 'data-enable-at': g.nextAt } : {}));
@@ -1065,9 +1070,9 @@ function CaptionList(g, opts = {}) {
 }
 function CaptionRow(g, c, opts) {
   const tappable = opts.tappable && opts.tappable(c);
-  const li = h('li', { class: (c.mine ? 'mine ' : '') + (c.faceDown ? 'facedown ' : '') + (c.beat ? 'beat' : '') });
+  const li = h('li', { class: (opts.stage && (opts.staged || []).includes(c.key) ? 'picked ' : '') + (c.mine ? 'mine ' : '') + (c.faceDown ? 'facedown ' : '') + (c.beat ? 'beat' : ''), style: opts.stage ? `--c:${colorOf(S.you)}` : null });
   const mineHere = (opts.staged || []).filter((k) => k === c.key).length;
-  const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', 'aria-pressed': tappable ? String(mineHere > 0) : null, onclick: tappable ? () => opts.tap(c) : null, disabled: tappable ? null : (opts.tappable ? true : null) });
+  const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', 'data-cap': tappable ? c.key : null, 'aria-pressed': tappable ? String(mineHere > 0) : null, onclick: tappable ? () => opts.tap(c) : null, disabled: tappable ? null : (opts.tappable ? true : null) });
   row.appendChild(h('span', { class: 'cap-letter' }, c.faceDown ? '' : c.letter));
   const body = h('span', { class: 'cap-body' });
   if (c.faceDown) {
@@ -1075,7 +1080,7 @@ function CaptionRow(g, c, opts) {
     // turned over (owner, Dec 29). The words say it too, for anyone who does not see red from green.
     li.classList.add(c.text ? 'turned' : 'hidden');
     body.appendChild(h('span', { class: 'fd-label' }, 'The Closed Caption', c.mine ? h('span', { class: 'you-tag' }, ' · yours') : null, c.text ? h('span', { class: 'you-tag' }, ' · real or fake?') : null));
-    body.appendChild(c.text ? h('span', { class: 'cap-text' }, c.text) : h('span', { class: 'fd-hidden' }, 'Hidden for now'));
+    body.appendChild(c.text ? h('span', { class: 'cap-text' }, c.text) : h('span', { class: 'fd-hidden' }, opts.stage && opts.tap && !c.mine ? 'A hidden caption. You can bet on it.' : 'Hidden for now'));
   } else {
     body.appendChild(h('span', { class: 'cap-text' }, c.text));
   }
@@ -1088,7 +1093,7 @@ function CaptionRow(g, c, opts) {
     // REVIEW4_DESIGN S3: on Bets and Late your rings (ghost while staged, filled once placed, REVIEW2_DESIGN 19) live in a
     // fixed column at the right edge of every row, there from the first render, so no row ever changes height on a tap.
     stage = h('span', { class: 'cap-stage chipset' + (staged ? ' staged' : ''), onclick: staged && opts.lift ? (e) => { e.stopPropagation(); opts.lift(c); } : null });
-    for (let i = 0; i < staged; i++) stage.appendChild(Chip(S.you, opts.placed ? '' : 'ghost'));
+    for (let i = 0; i < staged; i++) stage.appendChild(Chip(S.you));   // a chip on a caption looks like one
     if (staged) stage.appendChild(h('span', { class: 'sr' }, staged > 1 ? 'Two of your chips' : 'One of your chips'));
   } else if (staged) {
     const set = h('span', { class: 'chipset staged' });
@@ -1151,7 +1156,7 @@ function Read(g) {
 // ---- Bets ----
 function stagedFor(g, max) {
   const key = `${g.code}:${g.round}:${g.phase}`;
-  if (S.stagedKey !== key) { S.staged = []; S.stagedKey = key; }
+  if (S.stagedKey !== key) { S.staged = ((g.myBet && g.myBet.picks) || []).slice(); S.stagedKey = key; }   // a page that was reloaded finds its chips where they were
   if (S.staged.length > max) S.staged = S.staged.slice(0, max);
   return S.staged;
 }
@@ -1185,16 +1190,14 @@ export function betLine(g, b = betInfo(g)) {
   if (b.sittingOut) return 'You join in the next round.';
   if (b.done) {
     const n = b.placed ? ((g.myBet && g.myBet.chips) || []).length : 0;
-    if (n) return b.late ? 'Placed. Hidden until everyone is done.' : 'Placed.';
+    if (n) return b.late ? 'Bet placed. Hidden until all are done.' : 'Bet placed.';
     return b.placed ? 'Passed.' : 'No chips in hand.';
   }
   const s = b.staged;
-  if (s.length === 0) return b.late ? (b.max === 1 ? 'Last chip. 1 point if it’s on the real one.' : 'Last chips. 1 point each on the real one.') : 'Which one is real? Place 1 or 2 chips.';
-  if (s.length >= 2) {
-    if (s[0] === s[1]) return !b.late && g.captions.find((c) => c.key === s[0] && c.faceDown) ? 'Blind Double Down. Tap Place.' : 'Double Down. Tap Place.';
-    return 'Two chips picked. Tap Place.';
-  }
-  return b.max === 1 ? 'Last chip picked. Tap Place.' : 'One chip picked. Add one, or tap Place.';
+  if (s.length === 0) return b.late ? 'Tap the real one, or pass.' : 'Tap the one you think is real.';
+  const at = (k) => { const c = g.captions.find((x) => x.key === k); return !c || c.faceDown ? (b.late ? 'green' : 'red') : c.letter; };
+  if (s.length >= 2) return s[0] === s[1] ? (b.late ? `2 chips on ${at(s[0])}.` : 'Double Down. 4 points if it’s real.') : `1 on ${at(s[0])}, 1 on ${at(s[1])}. Tap one to undo.`;
+  return b.max === 1 ? `1 chip on ${at(s[0])}. Tap it to undo.` : `1 chip on ${at(s[0])}. Tap it again for 2.`;
 }
 // The instruction row of the two-row strip, by phase
 function instructLine(g, b) {
@@ -1205,18 +1208,48 @@ function instructLine(g, b) {
     if (g.dealerAway && S.stripText !== quietLine()) return quietLine();   // R12, never twice (C7 of R2)
     return `The dealer, ${dealerName()}, takes one chip.`;
   }
-  if (g.phase === 'closed') return 'Betting is closed. Which one is real?';
+  if (g.phase === 'closed') return 'Betting is closed. The real one is next.';
   if (g.phase === 'flip') return isDealer() ? 'No chip to take. Flip the Closed Caption.' : (g.dealerAway && S.stripText !== quietLine() ? quietLine() : `${dealerName()} is flipping the Closed Caption.`);
   return '';
 }
 // Every instruction the two-row strip can show this round, for the height reserved once per round (fitPlay: no shift)
 function stripLines(g) {
   const longest = g.players.map(shownName).sort((a, b) => b.length - a.length)[0] || 'Someone';
-  return ['Placed. Hidden until everyone is done.', 'Passed.', 'No chips in hand.', 'You join in the next round.',
-    'Which one is real? Place 1 or 2 chips.', 'One chip picked. Add one, or tap Place.',
-    'Last chip. 1 point if it’s on the real one.', 'Last chips. 1 point each on the real one.', 'Last chip picked. Tap Place.',
-    'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Two chips picked. Tap Place.',
-    'The chips are down.', STEAL_HEADLINE, `The dealer, ${longest}, takes one chip.`, 'Betting is closed. Which one is real?', `${longest} is flipping the Closed Caption.`];
+  return ['Bet placed. Hidden until all are done.', 'Passed.', 'No chips in hand.', 'You join in the next round.',
+    'Tap the one you think is real.', '1 chip on red. Tap it again for 2.', 'Double Down. 4 points if it’s real.', '1 on red, 1 on C. Tap one to undo.',
+    '1 chip on green. Tap it again for 2.', '1 chip on green. Tap it to undo.',
+    'The chips are down.', STEAL_HEADLINE, `The dealer, ${longest}, takes one chip.`, 'Betting is closed. The real one is next.', `${longest} is flipping the Closed Caption.`];
+}
+// It is your turn to bet (owner, Dec 29: "2 big chips, bet 1 or 2, then zoom out"): the chips in hand fill the screen with how
+// many there are to bet, then shrink into the hand above the captions. A tap goes straight on. The clock is running, so it is
+// short; a phone that comes to the step late starts at the captions.
+const CALL_MS = 3000, CALL_ZOOM = 2450;   // the words go and the chips head home at CALL_ZOOM (style.css .bet-call has the same times)
+const callKey = (g) => `${g.code}:${g.gameNo}:${betStep(g)}`;
+function BetCall(g, b) {
+  const over = () => { if (now() - g.phaseAt < 500) return;   // the second tap of a double one
+    S.callSeen = callKey(g); render(); holdTaps(); S.capHold = Date.now() + HOLD_MS; };
+  const head = !b.late ? 'You have 2 chips' : b.max === 1 ? 'One chip left' : 'Two chips left';
+  const note = !b.late ? 'Bet 1 or 2 on the real caption.' : b.max === 1 ? 'Win 1 point if you pick the real one.' : 'Win 1 point for each on the real one.';
+  const more = !b.late ? 'Each chip on the real one wins 2 points.' : '';
+  const el = h('button', { class: 'bet-call', style: `--t:${-Math.max(0, now() - g.phaseAt)}ms;--c:${colorOf(S.you)}`, 'data-hide-at': g.phaseAt + CALL_MS, 'aria-label': `${head}. ${note} ${more}`.trim(), onclick: over },
+    h('span', { class: 'call-head' }, head),
+    h('span', { class: 'call-chips' }, Array.from({ length: b.max }, () => h('i', { class: 'big-chip' }))),
+    h('span', { class: 'call-note' }, note, more ? h('span', { class: 'call-more' }, more) : null));
+  // Once the captions show through, a tap is for them (with reduced motion nothing shows through until it is gone)
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) setTimeout(() => { el.style.pointerEvents = 'none'; }, Math.max(0, g.phaseAt + CALL_ZOOM - now()));
+  return el;
+}
+// Where each big chip lands: on its small one in the hand
+function aimCall(screen) {
+  const big = [...screen.querySelectorAll('.big-chip')], small = [...screen.querySelectorAll('.tray .hand .chip')];
+  big.forEach((b, i) => {
+    if (!small[i]) return;
+    const to = small[i].getBoundingClientRect(), box = b.offsetParent ? b.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+    if (!to.width || !b.offsetWidth) return;
+    b.style.setProperty('--dx', `${to.left + to.width / 2 - box.left - b.offsetLeft - b.offsetWidth / 2}px`);
+    b.style.setProperty('--dy', `${to.top + to.height / 2 - box.top - b.offsetTop - b.offsetHeight / 2}px`);
+    b.style.setProperty('--s', to.width / b.offsetWidth);
+  });
 }
 function BetUI(g) {
   const b = betInfo(g);
@@ -1238,27 +1271,32 @@ function BetUI(g) {
       slot,
     ];
   }
-  // Tap a caption to stage a chip; tap your chip (or the caption, once your hand is empty) to take it back (§3).
+  // One tap on a caption is one chip, a second tap is two (owner, Dec 29). With the hand empty, a tap on a caption that has your
+  // chips takes one back, and a tap on another moves a chip there. Undo, or a tap on the chip itself, takes the last one back. The server hears every change:
+  // what is on a caption when the clock runs out is the bet.
+  const changed = () => { if (!S.demo) send({ type: 'pick', chips: staged.slice(), at: betStep(g) }); refresh(); };
   const tap = (c) => {
     if (c.mine) return;
     if (staged.length < max) staged.push(c.key);
-    else { const i = staged.lastIndexOf(c.key); if (i >= 0) staged.splice(i, 1); }
-    refresh();
+    else if (staged.includes(c.key)) staged.splice(staged.lastIndexOf(c.key), 1);
+    else { staged.shift(); staged.push(c.key); }
+    changed();
   };
-  const lift = (c) => { const i = staged.lastIndexOf(c.key); if (i >= 0) staged.splice(i, 1); refresh(); };
-  const liftLast = () => { staged.pop(); refresh(); };
+  const lift = (c) => { const i = staged.lastIndexOf(c.key); if (i >= 0) staged.splice(i, 1); changed(); };
+  const liftLast = () => { staged.pop(); changed(); };
   const left = max - staged.length;
   const place = () => once('bet', () => { send({ type: 'bet', chips: staged.slice(), at: betStep(g) }); if (!S.demo) { g.myBet = { placed: true, chips: staged.slice() }; render(); } });
-  // The button says what it places: "Place one chip" / "Place two chips"; with nothing staged it waits, disabled
-  const placeLabel = staged.length === 2 ? 'Place two chips' : staged.length === 1 ? 'Place one chip' : 'Place';
+  // The button says what it bets; with nothing on a caption it waits, disabled, and says how many there are to bet
+  const placeLabel = staged.length === 2 ? 'Bet 2 chips' : staged.length === 1 ? 'Bet 1 chip' : max === 1 ? 'Bet 1 chip' : 'Bet 1 or 2 chips';
   return [
     h('div', { class: 'tray' },
       h('button', { class: 'hand', 'aria-label': 'Your chips. Tap to take the last one back.', onclick: staged.length ? liftLast : null },
         Array.from({ length: max }, (_, i) => Chip(S.you, i < left ? '' : 'ghost'))),
+      staged.length ? TextBtn('Undo', liftLast, { class: 'btn-text plain undo' }) : null,
       more,
       clock),
     CaptionList(g, { staged, tap, lift, tappable: (c) => !c.mine, showChips: late, stage: true }),
-    late
+    late && !staged.length   // with a chip on a caption there is nothing to pass: it would throw that chip away
       ? h('div', { class: 'btn-row' },
         Secondary('Pass', () => once('pass', () => { send({ type: 'pass', at: betStep(g) }); if (!S.demo) { g.myBet = { placed: true, chips: [] }; render(); } })),
         Primary(placeLabel, place, { disabled: staged.length === 0 }))
@@ -1562,7 +1600,7 @@ function Ending(oldPrint) {
     const pendingIds = g.players.filter((p) => !p.gone && p.connected !== false && p.voted === false && canVote(p.id)).map((p) => p.id);
     const meLeft = pendingIds.includes(S.you);
     const pending = pendingIds.filter((id) => id !== S.you).map(nameOf);
-    const lead = e.beatCount > finalists.length ? 'These are the night’s best three.' : `${finalists.length === 2 ? 'Two' : 'Three'} fakes beat the real caption tonight.`;
+    const lead = `These are the night’s best ${finalists.length === 2 ? 'two' : 'three'}.`;
     body.appendChild(h('p', { class: 'vote-lead' }, `${lead} ${!canVote(S.you) ? 'They are all yours, so the others pick.' : finalists.length === 2 && finalists.some((f) => f.authorId === S.you) ? 'One is yours, so your vote can only go to the other.' : 'Tap your favorite, not your own.'}`));
     body.appendChild(h('ul', { class: 'vote-list' + (finalists.length >= 3 ? ' three' : ' two') }, finalists.map((f) => {
       const own = f.authorId === S.you;
@@ -1573,7 +1611,7 @@ function Ending(oldPrint) {
       h('span', { class: 'caption' }, f.caption),
       h('span', { class: 'by' }, own ? 'yours' : f.myVote ? `${f.author || 'Someone'} · your vote` : (f.author || 'Someone'))));   // D8: the vote is marked in ink and words, never the accent
     })));
-    body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(pending)} to vote.` : meLeft ? 'Everyone else has voted. Tap your favorite.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
+    body.appendChild(h('p', { class: 'line vote-line' }, h('span', null, pending.length ? `Waiting for ${listNames(meLeft ? ['you', ...pending] : pending)} to vote.` : meLeft ? 'Everyone else has voted. Tap your favorite.' : 'Waiting for the table to vote.'), e.voteEnds ? h('span', { class: 'clock num', 'data-clock': e.voteEnds }, '') : null));
   } else {
     // The last screen: the night's one framed caption, in its frame. C30: one Share, the picture with the night's four lines as its text
     const night = nightText(g);
@@ -1581,7 +1619,7 @@ function Ending(oldPrint) {
     const won = w.length > 1 ? `${listNames(w)} shared the win.` : `${w[0] || 'Someone'} won the game.`;
     if (winner) {
       const by = winner.cast > 0 ? `${winner.author || 'Someone'} · ${winner.votes} of ${winner.cast} ${winner.cast === 1 ? 'vote' : 'votes'}` : winner.author || 'Someone';
-      const why = finalists.length < 2 ? 'The only fake to beat the real caption tonight.'
+      const why = finalists.length < 2 ? 'The only fake anyone picked tonight.'
         : !winner.cast ? 'Nobody voted, so the tie-break picked this one.'
           : winner.tied ? 'The vote was tied. This one won the tie-break.' : null;
       body.appendChild(FramedCard(winner, null, null, { share: true, by, text: night }));
@@ -1592,7 +1630,7 @@ function Ending(oldPrint) {
       // line (never "Framed"), with its print, the caption, "Nick · fooled four" and the one Share
       const best = bestFake(e, (e.winnerIds || [])[0]);
       body.appendChild(h('p', { class: 'headline', style: 'text-align:center' }, won));
-      body.appendChild(h('p', { class: 'note framed-why', style: 'margin-bottom:12px' }, 'No fake beat the real caption tonight, so nothing is framed.'));
+      body.appendChild(h('p', { class: 'note framed-why', style: 'margin-bottom:12px' }, 'Nobody picked a fake tonight, so nothing is framed.'));
       if (best && best.caption && best.cartoonId != null) {
         const entry = { cartoonId: best.cartoonId, image: best.image || `card_${best.cartoonId}.jpg`, caption: best.caption, author: w[0] || 'Someone', at: now(), fooled: best.fooled,
           table: seated(g).filter((p) => p.id !== (e.winnerIds || [])[0]).map(shownName) };
@@ -1673,6 +1711,11 @@ function stillSending(g) {
     else if ((m.type === 'bet' || m.type === 'pass') && m.at === betStep(g) && g.myBet && !g.myBet.placed) g.myBet = { placed: true, chips: m.chips || [] };
   }
 }
+// The chips on this phone's captions and the ones the server holds are the same, or it hears again (it may have restarted)
+function pickAgain(g) {
+  if (S.stagedKey !== `${g.code}:${g.round}:${g.phase}` || !g.myBet || g.myBet.placed || net.unanswered().some((m) => m.type === 'pick')) return;
+  if (S.staged.join() !== (g.myBet.picks || []).join()) send({ type: 'pick', chips: S.staged.slice(), at: betStep(g) });
+}
 // Did it land after all? The table's own state says so
 function landed(g, m) {
   const p = g && g.players.find((x) => x.id === S.you);
@@ -1691,6 +1734,7 @@ function wire() {
     if (!(S.errorSticky && S.errorAt && now() - S.errorAt < 4000)) { S.error = null; S.errorAt = null; S.errorSticky = false; }
     S.serverView = JSON.stringify(m.game);
     stillSending(m.game);
+    pickAgain(m.game);
     if (S.netDown) { S.netDown = 0; clearTimeout(S.netTimer); }
     dropOldDraft(m.game);
     if (S.returning) {
@@ -1747,7 +1791,6 @@ function wire() {
   net.on('kicked', () => { offTable(); S.error = 'The host removed you from the table.'; go('join'); });   // go(): a demo under it stops (D9)
   // The answer to this phone's last send and no other: a question about a skipped cartoon's caption is dropped
   net.on('caption_check', (m) => { if (m.cid && m.cid !== S.captionCid) return; S.typo = m; render(); });
-  net.on('gallery', () => { if (S.route === 'gallery') render(); });
   // S10: a quiet "Reconnecting…" in the strip once the socket has been down for 2 s; it clears on the next state
   net.on('close', () => {
     if (S.netDown) return;

@@ -127,9 +127,10 @@ function createGame(opts = {}) {
     subs: {}, skips: [],
     timerEnd: null, timerPaused: false, clockEnd: null, moreTimeUsed: false,
     captions: [], chips: [], chipN: 0, keyN: 0,
-    placed: {}, lateDone: {}, stolen: null, flipped: false,
+    placed: {}, lateDone: {}, picks: {}, stolen: null, flipped: false,
     roundScores: {},
-    beatTonight: [],        // every fake that beat the real caption tonight: the end-of-game vote is between its top three
+    beatTonight: [],        // every fake that beat the real caption tonight
+    otherFakes: [],         // every other fake somebody voted for: the end-of-game vote fills its three places from these
     finaleVotes: {}, ending: null, ratingSnap: {},
     message: null, cids: [], recycleSaid: false,
     lengthChosen: !!(opts.settings && opts.settings.length),    // B14: the host picked a length in this lobby (or the game was made with one); the six-or-more default never overrides it
@@ -147,7 +148,7 @@ function createGame(opts = {}) {
 /* ── apply ── */
 const HANDLERS = {
   join, connect, disconnect, leave, remove, settings: changeSettings, start,
-  caption, skip, bet, more_time: moreTime, steal, next, pass, finale_vote: finaleVote, move_on: moveOn,
+  caption, skip, bet, pick, more_time: moreTime, steal, next, pass, finale_vote: finaleVote, move_on: moveOn,
   play_again: playAgain, tick: () => {}, clock_end: clockEnd,
 };
 
@@ -166,7 +167,7 @@ function apply(game, action, now = Date.now()) {
 }
 // What "changed" means (anything a view could show)
 function stateTag(game) {
-  const { error, changed, lastActivity, settledAt, cids, rngState, players, usedCardIds, ...rest } = game;
+  const { error, changed, lastActivity, settledAt, picks, cids, rngState, players, usedCardIds, ...rest } = game;
   rest.players = players.map(({ seen, career, ...p }) => p);   // the seen lists only change on a deal, which changes the cartoon anyway
   return rest;
 }
@@ -357,7 +358,7 @@ function start(game, a, now) {
   game.gameNo++;
   game.leavers = {}; game.unwritten = 0;
   game.round = 0; game.lap = 1; game.laps = LENGTHS[game.settings.length];
-  game.usedCardIds = []; game.cartoon = null; game.beatTonight = []; game.finaleVotes = {}; game.ending = null; game.best = {};
+  game.usedCardIds = []; game.cartoon = null; game.beatTonight = []; game.otherFakes = []; game.finaleVotes = {}; game.ending = null; game.best = {};
   for (const p of game.players) { p.score = 0; p.fooled = 0; p.fooledPeople = 0; p.beat = 0; p.deals = 0; p.fromRound = 0; }
   game.ratingSnap = Rating.snapshot(game.players.map(p => ({ id: p.id, name: p.name, ...(p.career || {}) })));
   giveDeal(game, Math.max(0, game.players.findIndex(p => p.id === game.hostId)));
@@ -400,7 +401,7 @@ function deal(game, now, sameRound = false) {
     for (const p of here) if (!p.seen.includes(game.cartoon.id)) p.seen.push(game.cartoon.id);
   }
   game.subs = {}; game.skips = [];
-  game.captions = []; game.chips = []; game.placed = {}; game.lateDone = {}; game.stolen = null; game.flipped = false;
+  game.captions = []; game.chips = []; game.placed = {}; game.lateDone = {}; game.picks = {}; game.stolen = null; game.flipped = false;
   game.roundScores = {};
   game.clockEnd = null; game.moreTimeUsed = false;
   game.timerEnd = game.settings.timer ? now + game.settings.timer * 1000 : null;
@@ -484,10 +485,20 @@ const ownCaption = (c, pid) => c.authorId === pid || (c.alsoBy || []).includes(p
 /* ── betting ── */
 function openBetting(game, now) {
   game.clockEnd = now + betsMsFor(game.captions.length); game.moreTimeUsed = false;   // B7
+  game.picks = {};
   setPhase(game, 'bets', now);
+}
+// A Bet or a Pass names the step it was meant for, and never acts on another one. If that step is over and counted this player's
+// chips (they were on a caption when the time ran out), nobody is told off for pressing the button a moment late.
+const betStep = (game) => `${game.round}:${game.phase}`;
+const overStep = (game, a) => a.at !== undefined && a.at !== betStep(game);
+function counted(game, a) {
+  const [round, step] = String(a.at).split(':');
+  return Number(round) === game.round && game.chips.some(c => c.placedBy === a.pid && c.blind === (step === 'bets'));
 }
 function bet(game, a, now) {
   const p = player(game, a.pid);
+  if (overStep(game, a)) return counted(game, a) ? undefined : fail(game, 'The betting is closed.');
   if (!BETTING.has(game.phase)) return fail(game, 'The betting is closed.');
   if (!active(game, p)) return fail(game, 'You join in the next round.');
   const late = game.phase === 'late';
@@ -501,13 +512,33 @@ function bet(game, a, now) {
     if (!c) return fail(game, 'Not a caption.');
     if (ownCaption(c, a.pid)) return fail(game, 'Not on your own caption.');
   }
-  for (const k of keys) game.chips.push({ id: 'ch_' + (++game.chipN), ownerId: a.pid, placedBy: a.pid, key: k, blind: !late, stolen: false, fromId: null });
-  if (late) game.lateDone[a.pid] = true; else game.placed[a.pid] = true;
+  putDown(game, a.pid, keys);
+}
+function putDown(game, pid, keys) {
+  const late = game.phase === 'late';
+  for (const k of keys) game.chips.push({ id: 'ch_' + (++game.chipN), ownerId: pid, placedBy: pid, key: k, blind: !late, stolen: false, fromId: null });
+  if (late) game.lateDone[pid] = true; else game.placed[pid] = true;
+  delete game.picks[pid];
+}
+// The chips a player has on captions but has not sent yet (owner, Dec 29: "count picked chips"). Only their own phone is ever
+// told; when the betting closes without their button they count as the bet. A pick for an earlier step, or one that could not
+// be bet, is not a pick, and nobody is told off for it.
+function pick(game, a) {
+  if (!BETTING.has(game.phase) || a.at !== betStep(game) || !active(game, player(game, a.pid))) return;
+  const late = game.phase === 'late';
+  if (late ? game.lateDone[a.pid] : game.placed[a.pid]) return;
+  const ok = (k) => { const c = captionByKey(game, k); return !!c && !ownCaption(c, a.pid); };
+  (game.picks || (game.picks = {}))[a.pid] = (Array.isArray(a.chips) ? a.chips : []).filter(ok).slice(0, late ? chipsLeft(game, a.pid) : CHIPS);
+}
+function countPicks(game) {
+  for (const p of activePlayers(game)) { const keys = (game.picks || {})[p.id]; if (keys && keys.length && !(game.phase === 'late' ? game.lateDone : game.placed)[p.id]) putDown(game, p.id, keys); }
+  game.picks = {};
 }
 function pass(game, a) {
+  if (overStep(game, a)) return;
   if (game.phase !== 'late') return fail(game, 'Nothing to pass on.');
   if (!active(game, player(game, a.pid))) return fail(game, 'You join in the next round.');
-  game.lateDone[a.pid] = true;
+  game.lateDone[a.pid] = true; delete (game.picks || {})[a.pid];
 }
 function moreTime(game, a, now) {
   if (game.phase !== 'bets') return fail(game, 'No clock to add to.');
@@ -533,6 +564,7 @@ function writingIn(game, now) {
   return here.every(wrote) || Object.values(game.subs).filter(t => norm(t) !== real).length >= 2;
 }
 function drop(game, now) {
+  countPicks(game);
   game.clockEnd = null;
   setPhase(game, 'drop', now);
 }
@@ -563,11 +595,12 @@ function flipIt(game, now) {
   setPhase(game, 'flip', now);
 }
 function afterFlip(game, now) {
-  if (activePlayers(game).some(p => chipsLeft(game, p.id) > 0)) { game.clockEnd = now + LATE_MS; setPhase(game, 'late', now); }
+  if (activePlayers(game).some(p => chipsLeft(game, p.id) > 0)) { game.picks = {}; game.clockEnd = now + LATE_MS; setPhase(game, 'late', now); }
   else closeBetting(game, now);
 }
 // Every bet is in: the table sees the whole board, and the dealer says when the real one comes
 function closeBetting(game, now) {
+  if (game.phase === 'late') countPicks(game);
   game.clockEnd = null;
   setPhase(game, 'closed', now);
 }
@@ -595,7 +628,10 @@ function showVotes(game, now) {
     if (!b || people > b.fooled || (people === b.fooled && n >= (b.chips || 0))) game.best[w.id] = { caption: c.text, fooled: people, chips: n, cartoonId: game.cartoon.id, round: game.round };
   }
   // Best first, so the night's list is in the order the votes put them
-  for (const c of game.captions.slice().sort((a, b) => votesFor(game, b) - votesFor(game, a))) if (beatsReal(game, c)) noteBeat(game, c, now);
+  for (const c of game.captions.slice().sort((a, b) => votesFor(game, b) - votesFor(game, a))) {
+    if (beatsReal(game, c)) noteBeat(game, c, now);
+    else if (c !== real && votesFor(game, c)) (game.otherFakes || (game.otherFakes = [])).push(nightEntry(game, c, now));
+  }
   setPhase(game, 'votes', now);
 }
 function toScores(game, now) {
@@ -636,8 +672,13 @@ function noteBeat(game, c, now) {
   c.beat = true;
   const w = player(game, c.authorId);
   if (w) w.beat = (w.beat || 0) + 1;
+  game.beatTonight.push(nightEntry(game, c, now));
+}
+// A fake as the night remembers it
+function nightEntry(game, c, now) {
+  const w = player(game, c.authorId);
   const table = game.players.filter(p => seated(p) && p.id !== c.authorId).map(firstName);   // B29: who was at the table (display names, seat order)
-  game.beatTonight.push({ cartoonId: game.cartoon.id, image: game.cartoon.image, caption: c.text, authorId: c.authorId, author: w ? firstName(w) : '', table, at: now, round: game.round, fooled: votesFor(game, c), chips: chipsOn(game, c), margin: votesFor(game, c) - votesFor(game, realCaption(game)) });   // first names only: the winner goes to the Gallery
+  return { cartoonId: game.cartoon.id, image: game.cartoon.image, caption: c.text, authorId: c.authorId, author: w ? firstName(w) : '', table, at: now, round: game.round, fooled: votesFor(game, c), chips: chipsOn(game, c), margin: votesFor(game, c) - votesFor(game, realCaption(game)) };   // first names only: the winner goes to the Gallery
 }
 
 /* ── the dealer's button ── */
@@ -786,9 +827,11 @@ function endGame(game, now) {
   setPhase(game, 'ending', now, 0);
 }
 // Framed (owner, Dec 29, second ruling): one a night. The three fakes that beat the real caption by the most come back (level
-// ones by the most votes, then the most chips, then the later round), everyone taps a favorite that is not their own, and the
-// winner is framed. One fake alone is framed without a vote; on a night with none, nothing is.
-const finalistsOf = (game) => game.beatTonight.slice().sort((a, b) => (b.margin || 0) - (a.margin || 0) || (b.fooled || 0) - (a.fooled || 0) || (b.chips || 0) - (a.chips || 0) || (b.round || 0) - (a.round || 0)).slice(0, FINALISTS);
+// ones by the most votes, then the most chips, then the later round). Places left over go to the fakes with the most votes
+// that did not beat it, so there is a vote every night ("always hold the framing vote"). Everyone taps a favorite that is not
+// their own, and the winner is framed. With one fake voted for all night it is framed without a vote; with none, nothing is.
+const by = (...keys) => (a, b) => { for (const k of keys) if ((b[k] || 0) !== (a[k] || 0)) return (b[k] || 0) - (a[k] || 0); return 0; };
+const finalistsOf = (game) => [...game.beatTonight.slice().sort(by('margin', 'fooled', 'chips', 'round')), ...(game.otherFakes || []).slice().sort(by('fooled', 'margin', 'chips', 'round'))].slice(0, FINALISTS);
 // R7: who still has to vote: seated, with something to vote for that is not their own, and on (or only just off: a glance at
 // a text never closes the vote)
 function voters(game, now) {
@@ -839,7 +882,7 @@ function playAgain(game, a, now) {
   };
   game.players = game.players.filter(seated);
   for (const p of game.players) { p.score = 0; p.fooled = 0; p.fooledPeople = 0; p.beat = 0; p.deals = 0; p.fromRound = 0; }
-  game.beatTonight = [];
+  game.beatTonight = []; game.otherFakes = [];
   game.round = 0; game.lap = 0; game.cartoon = null; game.usedCardIds = []; game.recycleSaid = false;
   game.captions = []; game.chips = []; game.subs = {}; game.skips = []; game.stolen = null; game.flipped = false;
   game.roundScores = {}; game.ending = null; game.finaleVotes = {}; game.message = null; game.best = {};
@@ -931,6 +974,12 @@ function nextDeadline(game, now = Date.now()) {
 const isOver = (game) => game.phase === 'ending';
 
 /* ── the view ── */
+// The last game's framed caption is for the phones that were at the table for it (their Gallery); someone who sat down since
+// hears only whose it was
+function nightWinnerFor(game, p) {
+  const w = game.lastGame.nightWinner;
+  return !w ? null : p && p.gamesHere ? { ...w } : { author: w.author };
+}
 function viewFor(game, pid, now = Date.now()) {
   const me = player(game, pid);
   const showCaptions = CAPTIONS_SHOWN.has(game.phase);
@@ -947,7 +996,7 @@ function viewFor(game, pid, now = Date.now()) {
     round: game.round, lap: game.lap, laps: game.laps, gameNo: game.gameNo,
     settings: { ...game.settings, lengthChosen: !!game.lengthChosen },
     estimateMin: game.phase === 'lobby' ? estimateMin(game) : null,   // B14
-    lastGame: game.phase === 'lobby' && game.lastGame ? { winnerNames: game.lastGame.winnerNames.slice(), nightWinner: game.lastGame.nightWinner ? { ...game.lastGame.nightWinner } : null } : null,   // B16
+    lastGame: game.phase === 'lobby' && game.lastGame ? { winnerNames: game.lastGame.winnerNames.slice(), nightWinner: nightWinnerFor(game, me) } : null,   // B16
     hostId: game.hostId, dealerId: game.dealerId,
     nextDealerId: nextDealerId(game, now), lastRound: endsAfterThisRound(game, now),
     players: game.players.map(p => ({
@@ -983,7 +1032,7 @@ function viewFor(game, pid, now = Date.now()) {
       points: c.revealed ? c.points.map(x => ({ ...x })) : [],
     })) : [],
     myBet: BETTING.has(game.phase)
-      ? { placed: late ? !!game.lateDone[pid] : !!game.placed[pid], chips: myChips.filter(ch => ch.blind !== late).map(ch => ch.key) }
+      ? { placed: late ? !!game.lateDone[pid] : !!game.placed[pid], chips: myChips.filter(ch => ch.blind !== late).map(ch => ch.key), picks: ((game.picks || {})[pid] || []).slice() }
       : { placed: false, chips: [] },
     missed: game.phase === 'read' && !!me && active(game, me) && game.subs[pid] === undefined,   // the writing ended without one of theirs
     stolen: game.stolen ? { ...game.stolen } : null,
@@ -1008,6 +1057,8 @@ function viewFor(game, pid, now = Date.now()) {
 function upgrade(game) {
   if (!PHASES.includes(game.phase)) game.phase = 'scores';   // caught in a step that no longer exists (before Dec 29)
   if (!game.beatTonight) game.beatTonight = game.framedTonight || [];
+  if (!game.otherFakes) game.otherFakes = [];
+  if (!game.picks) game.picks = {};
   delete game.framedTonight;
   for (const c of game.captions || []) { if (c.beat === undefined) c.beat = !!c.framed; delete c.framed; }
   game.players.forEach((p, i) => {

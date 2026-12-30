@@ -209,3 +209,10 @@
   after a successful connect, key dropped on refusal; ENG 17 restore refuses a code held by a different game (`createdAt`).
 - Not done here: ENG 13 CSP (client markup owns the inline `style=`/`CC_BUILD` script; a header needs the client's agreement
   and an e2e run — proposed for round 3), ENG 19 ITP note on the privacy page (client), ENG 12 (client tick).
+
+## Dec 29, evening: picks, the vote every night, a private Gallery
+- `game.picks` {pid: keys} is set by `pick`, cleared at each step, and turned into bets by `countPicks` when the betting closes. It is
+  left out of the copy's change tag, so a pick alone does not send new copies; phones that stay open send theirs again (`pickAgain`).
+- `betStep` / `overStep` / `counted`: a Bet or Pass that arrives after its step is over.
+- `game.otherFakes`: fakes with votes that did not beat the real one; `finalistsOf` fills the three places from them.
+- `store.js` still has the deck code for framed captions, but nothing adds to it; the upgrades list is unchanged.
