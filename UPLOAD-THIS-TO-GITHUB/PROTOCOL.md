@@ -91,7 +91,6 @@ Rules of the view:
 { "type": "more_time", "cid": "…" }
 { "type": "steal", "cid": "…", "chipId": "ch_7" }                     // dealer
 { "type": "next", "cid": "…", "from": "read" | "stolen" | "flip" | "flipped" | "closed" | "real" | "votes" | "scores" | "ending:1" }  // dealer (ending: host)
-{ "type": "pass", "cid": "…", "at": "3:late" }                         // late chips: keep my chip
 { "type": "finale_vote", "cid": "…", "cartoonId": 878, "caption": "…" }
 { "type": "move_on", "cid": "…", "from": "read" }                      // host, when dealerAway; from: as in `next`
 { "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host: anyone in the lobby; mid-game, someone `off` 
@@ -100,9 +99,9 @@ Rules of the view:
 { "type": "restore", "cid": "…", "data": "<sealed>" }
 { "type": "ping" }
 ```
-**Picks (owner, Dec 29).** When `bets` or `late` closes, the picks of everyone who neither bet nor passed become their bet. A pick
-for another step, or for a caption that cannot be bet, is dropped without an error. No other phone's view changes. A `bet` or
-`pass` whose `at` is over never acts on the next step; it is refused only if none of that player's chips counted.
+**Picks (owner, Dec 29).** When `bets` or `late` closes, the picks of everyone who has not bet become their bet. A pick
+for another step, or for a caption that cannot be bet, is dropped without an error. No other phone's view changes. A `bet`
+whose `at` is over never acts on the next step; it is refused only if none of that player's chips counted.
 
 `next.from` must match the current phase/step or it is ignored (and acked), so a double tap never
 advances twice. `move_on.from` and the `cartoonId` of `caption` and `skip` work the same way (the step, or the cartoon, on
@@ -198,7 +197,7 @@ The round from the steal on, every step the dealer's tap (or, with the dealer aw
 |---|---|---|---|
 | `stolen` | whose chip went | `stolen` (held 2.5 s) | `flip`, flipped |
 | `flip`, `flipped:false` | only when there was no chip to steal | `flip` | `flip`, flipped |
-| `flip`, `flipped:true` | full screen: the Closed Caption, red, then green with its text | `flipped` (held 5 s) | `late`; `closed` when nobody holds a chip |
+| `flip`, `flipped:true` | full screen: the Closed Caption, red, then the red lifts off its text | `flipped` (held 5 s) | `late`; `closed` when nobody holds a chip |
 | `late` | last bets | (clock, or everyone done) | `closed` |
 | `closed` | the whole board, betting over | `closed` | `real` |
 | `real` | full screen: the real caption, alone | `real` (held 6 s) | `votes` |

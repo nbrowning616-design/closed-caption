@@ -642,7 +642,6 @@ function onMessage(ws, raw) {
     case 'steal': return act(room, ws, { type: 'steal', pid, chipId: String(msg.chipId || '') }, key);
     case 'next': return act(room, ws, { type: 'next', pid, from: String(msg.from || '') }, key);
     case 'pick': return act(room, ws, { type: 'pick', pid, chips: Array.isArray(msg.chips) ? msg.chips.slice(0, 2).map(String) : [], at: String(msg.at || '') }, key);
-    case 'pass': return act(room, ws, { type: 'pass', pid, ...(typeof msg.at === 'string' ? { at: msg.at } : {}) }, key);
     case 'finale_vote': return act(room, ws, { type: 'finale_vote', pid, cartoonId: Number(msg.cartoonId), caption: String(msg.caption || '') }, key);
     case 'move_on': return act(room, ws, { type: 'move_on', pid, ...(typeof msg.from === 'string' ? { from: msg.from } : {}) }, key);
     case 'remove': return act(room, ws, { type: 'remove', by: pid, pid: String(msg.pid || '') }, key);

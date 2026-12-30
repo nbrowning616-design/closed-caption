@@ -213,6 +213,6 @@
 ## Dec 29, evening: picks, the vote every night, a private Gallery
 - `game.picks` {pid: keys} is set by `pick`, cleared at each step, and turned into bets by `countPicks` when the betting closes. It is
   left out of the copy's change tag, so a pick alone does not send new copies; phones that stay open send theirs again (`pickAgain`).
-- `betStep` / `overStep` / `counted`: a Bet or Pass that arrives after its step is over.
+- `betStep` / `overStep` / `counted`: a Bet that arrives after its step is over.
 - `game.otherFakes`: fakes with votes that did not beat the real one; `finalistsOf` fills the three places from them.
 - `store.js` still has the deck code for framed captions, but nothing adds to it; the upgrades list is unchanged.

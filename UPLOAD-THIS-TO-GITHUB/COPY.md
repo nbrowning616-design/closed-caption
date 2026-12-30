@@ -34,8 +34,8 @@ an end card. The strip reads How to play.
 | 2 | The Closed Caption | One is hidden, in red: the Closed Caption. It’s usually a fake. Nick, the dealer, reads the rest aloud. | The Read list: the red block, A, B (yours), C. |
 | 3 | Blind bets | Two chips. Tap the caption you think is real, not your own. → (one down) Tap it again to bet both, or bet one and keep one for later. → (two down) Tap Bet. Bets stay secret until the betting closes. | Waits for your taps (your own is not tappable); a chip per tap. Bet moves on; else 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
 | 4 | The steal | Say you put both on C. The dealer, Nick, now steals one chip: Dana’s. | The steal card: "Nick took Dana’s chip.", the caption it was on, where its points go. |
-| 5 | The turn | The Closed Caption turns from red to green. It could still be real or fake. | The full-screen Closed Caption, red then green with Sam's fake. |
-| 6 | The last bets | Kept a chip? Bet it now. It stays hidden until everyone is done, and pays 1 point. | The green block at the head of the list; the late clock (20 s); your hand is empty. |
+| 5 | The turn | The Closed Caption opens. It could still be real or fake. | The full-screen Closed Caption, red, then on paper with Sam's fake. |
+| 6 | The last bets | Kept a chip? Bet it now. It stays hidden until everyone is done, and pays 1 point. | The red-outlined block at the head of the list; the late clock (20 s); your hand is empty. |
 | 7 | The real caption | Then the real caption, in black and gold. An early chip on it pays 2, a late one 1. | C, full screen under its cartoon. "You picked it." |
 | 8 | Who wrote what | Your fake got more votes than the real one, so it beat it. One vote per person. | "Your fake beat the real caption.", B tagged at three votes, C in black and gold at one. |
 | 9 | The points | Two points for every chip on your fake. The dealer gets 4 if nobody else picks the real one. | "Most points this round", You, +10; the table with the reasons. |
@@ -86,19 +86,19 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Write | sent (C23) | the caption first, 20 px ink; then Sent. Waiting for Sam and Dana. |
 | Write | skip control | Skip this cartoon (with votes in: Skip this cartoon · 1 of 2) |
 | Write | spelling | Fix the spelling? teh → the · Keep it · Fix it |
-| Lists | the Closed Caption, at the head of every list | The Closed Caption (yours: The Closed Caption · yours) over Hidden for now, on red (while you bet, and it is not yours: A hidden caption. You can bet on it.); once turned over, The Closed Caption · real or fake? over its text, on green |
-| Lists | own caption | yours |
+| Lists | the Closed Caption, at the head of every list | The Closed Caption (yours: The Closed Caption · yours) over Hidden for now, on red (while you bet, and it is not yours: Hidden. Pays 5 a chip if it’s real.); once turned over, The Closed Caption · real or fake? over its text, on paper with a red outline |
+| Lists | own caption (full ink, never faded; while betting the word stands where a chip would go) | yours · tapped while betting: That one is yours. Bet on another. |
 | Lists | more below the fold | 2 more below (small caps, under the list, until it is scrolled to the end) |
 | Play | the print gave way to the list | See the cartoon |
 | Read | others (C12) | Nick reads them aloud. |
 | Read | the writing ended without yours (dealer too) | The writing ended without your caption. You can still bet. |
 | Read | dealer hint (B11) · button | Read them aloud. Then open the betting. · Open the betting |
-| Bets / Last bets | the big chips, full screen for 3 s, then they shrink into the hand; a tap goes straight on (owner, Dec 29) | You have 2 chips · Bet 1 or 2 on the real caption. · Each chip on the real one wins 2 points. — One chip left · Win 1 point if you pick the real one. — Two chips left · Win 1 point for each on the real one. |
+| Bets / Last bets | the big chips, full screen for 3 s, then they shrink into the hand; a tap goes straight on (owner, Dec 29) | You have 2 chips · Bet 1 or 2 on the real caption. · The real one pays 2 points a chip, or 5 if it’s the Closed Caption. (yours is the hidden one: The real one pays 2 points a chip.) — One chip left · Win 1 point if you pick the real one. — Two chips left · Win 1 point for each on the real one. |
 | Bets | strip instruction, no chip down (C12) | Tap the one you think is real. |
-| Bets | one chip down | 1 chip on C. Tap it again for 2. (the Closed Caption: on red) |
-| Bets | two chips, on two captions | 1 on A, 1 on C. Tap one to undo. |
-| Bets | two chips, on one caption | Double Down. 4 points if it’s real. |
-| Bets / Late | after | Bet placed. (last bets: Bet placed. Hidden until all are done.) · Passed. · No chips in hand. |
+| Bets | one chip down | 1 chip on C. Tap it again for 2. · on the hidden one: 5 points if it’s real. Tap again for 10. |
+| Bets | two chips, on two captions | 1 on A, 1 on C. Tap one to undo. · 1 on the hidden one, 1 on C. |
+| Bets | two chips, on one caption | Double Down. 4 points if it’s real. · on the hidden one: Double Down. 10 points if it’s real. |
+| Bets / Late | after | Bet placed. (last bets: Bet placed. Hidden until all are done.) · No chips in hand. |
 | Bets / Late | strip label slot (C15) | Round 3 until you have placed; then Waiting for Sam and Dana. / Waiting for Sam and 3 more. At ≤ 375 with the list on the screen, from two names: Waiting for 2. (F4) |
 | Bets | button · beside the hand | Bet 1 or 2 chips (disabled, no chip down) · Bet 1 chip · Bet 2 chips · Undo (once a chip is down) |
 | Bets | more time | +20 s |
@@ -115,11 +115,11 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Stolen / Flip | dealer button (after 2.5 s on the card) | Flip the Closed Caption |
 | Flip | no chip to take, strip | dealer: No chip to take. Flip the Closed Caption. · others: Nick is flipping the Closed Caption. |
 | The Closed Caption, turned (full screen) | label · on the red | The Closed Caption · Turning over |
-| The Closed Caption, turned | the note, on the green | It may be real. It may be a fake. |
+| The Closed Caption, turned | the note, on paper | It may be real. It may be a fake. |
 | The Closed Caption, turned | dealer button (after 5 s) | Start the last bets (nobody holds a chip: Back to the captions) |
 | The Closed Caption, turned | others | Nick starts the last bets. / Nick goes back to the captions. |
-| Last bets | strip instruction (C13 a, C15) | Tap the real one, or pass. · 1 chip on C. Tap it to undo. (two in hand: 1 chip on C. Tap it again for 2. · 2 chips on C.) (the Closed Caption: on green) |
-| Last bets | pass | Pass (gone while a chip is on a caption: Undo brings it back) |
+| Last bets | strip instruction (C13 a, C15) | Tap the one you think is real. · 1 chip on C. Tap it to undo. (two in hand: 1 chip on C. Tap it again for 2. · 2 chips on C.) · 1 chip on the Closed Caption. |
+| Last bets | no Pass (owner, Dec 30) | A chip on no caption when the time is up sits the round out; nothing is said about it |
 | Betting closed | strip instruction | Betting is closed. The real one is next. |
 | Betting closed | dealer button · others | Reveal the real caption · Nick reveals the real caption. |
 | The real caption (full screen) | label · the first two seconds | The real caption · The real caption is |

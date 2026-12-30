@@ -69,7 +69,7 @@ function steps() {
   const done = { p_nick: { score: 0 }, p_sam: { score: 2 }, p_dana: { score: 0 }, p_you: { score: 10 } };
   const bet = (staged) => staged.length >= 2
     ? 'Tap Bet. Bets stay secret until the betting closes.'
-    : staged.length === 1 ? 'Tap it again to bet both, or bet one and keep one for later.'
+    : staged.length === 1 ? 'Tap it again to bet both, or bet one and keep one for the last bets.'
       : 'Two chips. Tap the caption you think is real, not your own.';
   return [
     { ms: 9000, live: true, draft: 'The trophy is for the equation. The cane is for the lecture.',
@@ -82,7 +82,7 @@ function steps() {
       clock: 40000, v: view({ phase: 'bets', captions: captions(0) }) },
     { ms: 11000, fresh: true, idea: 'Say you put both on C. The dealer, Nick, now steals one chip: Dana’s.',
       v: view({ phase: 'stolen', captions: captions(2), myBet: { placed: true, chips: ['k4', 'k4'] }, stolen: { chipId: 'c1', fromId: 'p_dana', captionKey: 'k3' }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true, chipsLeft: 1 }, p_dana: { placed: true, chipsLeft: 1 }, p_sam: { placed: true, chipsLeft: 1 } }) }) },
-    { ms: 11000, fresh: true, idea: 'The Closed Caption turns from red to green. It could still be real or fake.',
+    { ms: 11000, fresh: true, idea: 'The Closed Caption turns over. It could still be real or fake.',
       v: view({ phase: 'flip', flipped: true, captions: captions(2).map((c) => (c.faceDown ? Object.assign(c, { text: 'Nobody told him the Nobel was a banquet.' }) : c)), players: players({ p_you: { chipsLeft: 0 }, p_nick: { chipsLeft: 1 } }) }) },
     { ms: 11000, idea: 'Kept a chip? Bet it now. It stays hidden until everyone is done, and pays 1 point.',
       clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 1, placed: true }, p_dana: { chipsLeft: 1 }, p_sam: { chipsLeft: 1 } }) }) },

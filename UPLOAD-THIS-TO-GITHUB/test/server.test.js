@@ -577,10 +577,10 @@ async function tableAtSteal() {
 }
 const step = (g) => (g.phase === 'flip' && g.flipped ? 'flipped' : g.phase);
 const unhold = (room) => { room.game.phaseAt -= 10000; };   // the hold, hurried for the test
-// The dealer's taps from `stolen` to `to`, the late chips passed
+// The dealer's taps from `stolen` to `to`; the last chips stay in hand until the time is up
 async function tapTo(room, phones, host, to) {
   while (step(room.game) !== to) {
-    if (room.game.phase === 'late') { for (const p of phones) assert.equal((await p.ack(p.send({ type: 'pass' }))).type, 'ack'); continue; }
+    if (room.game.phase === 'late') { room.game.clockEnd = Date.now() - 5000; S._forTest.schedule(room); while (room.game.phase === 'late') await new Promise(r => setTimeout(r, 5)); continue; }
     unhold(room);
     assert.equal((await host.ack(host.send({ type: 'next', from: step(room.game) }))).type, 'ack');
   }

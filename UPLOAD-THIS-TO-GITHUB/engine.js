@@ -148,7 +148,7 @@ function createGame(opts = {}) {
 /* ── apply ── */
 const HANDLERS = {
   join, connect, disconnect, leave, remove, settings: changeSettings, start,
-  caption, skip, bet, pick, more_time: moreTime, steal, next, pass, finale_vote: finaleVote, move_on: moveOn,
+  caption, skip, bet, pick, more_time: moreTime, steal, next, finale_vote: finaleVote, move_on: moveOn,
   play_again: playAgain, tick: () => {}, clock_end: clockEnd,
 };
 
@@ -488,7 +488,7 @@ function openBetting(game, now) {
   game.picks = {};
   setPhase(game, 'bets', now);
 }
-// A Bet or a Pass names the step it was meant for, and never acts on another one. If that step is over and counted this player's
+// A Bet names the step it was meant for, and never acts on another one. If that step is over and counted this player's
 // chips (they were on a caption when the time ran out), nobody is told off for pressing the button a moment late.
 const betStep = (game) => `${game.round}:${game.phase}`;
 const overStep = (game, a) => a.at !== undefined && a.at !== betStep(game);
@@ -533,12 +533,6 @@ function pick(game, a) {
 function countPicks(game) {
   for (const p of activePlayers(game)) { const keys = (game.picks || {})[p.id]; if (keys && keys.length && !(game.phase === 'late' ? game.lateDone : game.placed)[p.id]) putDown(game, p.id, keys); }
   game.picks = {};
-}
-function pass(game, a) {
-  if (overStep(game, a)) return;
-  if (game.phase !== 'late') return fail(game, 'Nothing to pass on.');
-  if (!active(game, player(game, a.pid))) return fail(game, 'You join in the next round.');
-  game.lateDone[a.pid] = true; delete (game.picks || {})[a.pid];
 }
 function moreTime(game, a, now) {
   if (game.phase !== 'bets') return fail(game, 'No clock to add to.');

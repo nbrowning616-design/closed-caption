@@ -50,7 +50,7 @@ test('picks: no other phone is told, by the view or by the copy’s tag', () => 
   assert.deepEqual(t.view(t.pid(0)).myBet, { placed: false, chips: [], picks: [k, k] });
 });
 
-test('picks: the last chips count the same way, one chip or none more than you have, and Pass takes them off', () => {
+test('picks: the last chips count the same way, no more than you have; a chip nobody placed sits the round out', () => {
   const t = toBets({ seed: 'pick5', n: 4 }), k = t.realKey();
   const other = t.pids.map(p => t.fakeKeyNotBy(p));
   t.pids.forEach((p, i) => t.do({ type: 'bet', pid: p, chips: [other[i]] }));
@@ -59,7 +59,7 @@ test('picks: the last chips count the same way, one chip or none more than you h
   t.next('stolen'); t.next('flipped');
   assert.equal(t.g.phase, 'late');
   pick(t, 0, [k, k]); assert.deepEqual(t.g.picks[t.pid(0)], [k], 'one chip left, one pick');
-  pick(t, 1, [k]); t.do({ type: 'pass', pid: t.pid(1) });
+  pick(t, 1, [k]); pick(t, 1, []);
   const shown = JSON.stringify(t.view(t.pid(2))); pick(t, 0, [k]); assert.equal(JSON.stringify(t.view(t.pid(2))), shown);
   t.tick(E.LATE_MS + 1);
   assert.equal(t.g.phase, 'closed');
@@ -75,7 +75,7 @@ test('picks: they never outlive their step, and a pick alone never ends the bett
   assert.equal(t.g.chips.length, 3);
 });
 
-test('picks: Bet or Pass pressed a moment late: nobody is told off once their chips counted, and it never acts on the next step', () => {
+test('picks: Bet pressed a moment late: nobody is told off once their chips counted, and it never acts on the next step', () => {
   const t = toBets({ seed: 'pick8' }), k = t.realKey(), step = at(t);
   pick(t, 0, [k]);
   t.tick(E.BETS_MAX_MS); assert.notEqual(t.g.phase, 'bets');
@@ -84,8 +84,6 @@ test('picks: Bet or Pass pressed a moment late: nobody is told off once their ch
   while (t.g.phase !== 'late') { if (t.g.phase === 'drop') t.beat(); else if (t.g.phase === 'steal') t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id }); else t.next(t.g.phase === 'flip' && t.g.flipped ? 'flipped' : t.g.phase); }
   assert.equal(t.try({ type: 'bet', pid: t.pid(0), chips: [k], at: step }), null, 'a Bet that was on its way when the line dropped');
   assert.deepEqual(mine(t, 0), [k], 'does not spend the chip that was kept');
-  t.try({ type: 'pass', pid: t.pid(1), at: step }); assert.ok(!t.g.lateDone[t.pid(1)]);
-  t.do({ type: 'pass', pid: t.pid(1), at: at(t) }); assert.ok(t.g.lateDone[t.pid(1)]);
 });
 
 test('lobby: the last game’s framed caption goes to the phones that were at the table for it; a newcomer hears only whose it was', () => {
@@ -95,6 +93,17 @@ test('lobby: the last game’s framed caption goes to the phones that were at th
   t.do({ type: 'join', pid: 'p_new', name: 'Zed' });
   assert.equal(t.view(t.pid(0)).lastGame.nightWinner.caption, 'Ours.');
   assert.deepEqual(t.view('p_new').lastGame.nightWinner, { author: 'Sam' });
+});
+
+test('last chips: there is no Pass; the betting closes when everyone with a chip has bet, or when the time is up', () => {
+  const t = toBets({ seed: 'nopass', n: 4 }), k = t.realKey();
+  t.do({ type: 'bet', pid: t.pid(0), chips: [k] }); t.pids.slice(1).forEach(p => t.do({ type: 'bet', pid: p, chips: [k, k] }));
+  t.beat(); if (t.g.phase === 'steal') t.do({ type: 'steal', pid: t.dealer, chipId: t.g.chips.find(c => c.ownerId !== t.dealer).id });
+  t.next('stolen'); t.next('flipped');
+  assert.equal(t.g.phase, 'late');
+  t.try({ type: 'pass', pid: t.pid(0) }); assert.equal(t.g.phase, 'late'); assert.deepEqual(t.g.lateDone, {});
+  t.timeUp(); assert.equal(t.g.phase, 'closed');
+  assert.equal(t.g.chips.filter(c => !c.blind).length, 0, 'the chip stays unplaced: nothing is bet for anyone');
 });
 
 test('upgrade: a table saved before picks and other fakes comes back with none, and plays on', () => {

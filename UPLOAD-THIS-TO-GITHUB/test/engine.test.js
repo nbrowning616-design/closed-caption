@@ -68,7 +68,7 @@ test('scoring A: blind double down on the real one, steal on a fake (no consolat
   t.next('flipped');
   assert.equal(t.g.phase, 'late');
   t.do({ type: 'bet', pid: nick, chips: [t.realKey()] });                  // late on the real: +1
-  t.do({ type: 'pass', pid: dana });
+  t.timeUp();
   assert.equal(t.g.phase, 'closed');
   t.revealAll();
   assert.equal(score(t, 1), 4 + 2);   // Sam: two blind chips on the real (+4), writer +2 for Nick's chip on Sam's fake
@@ -92,8 +92,8 @@ test('scoring B: the Closed Caption is the real one: +5 per blind chip, a stolen
   t.do({ type: 'steal', pid: nick, chipId: sams.id });
   t.next('stolen'); t.next('flipped');
   assert.equal(t.view(dana).captions.find(c => c.faceDown).text !== null, true);
-  t.do({ type: 'pass', pid: nick });
   t.do({ type: 'bet', pid: dana, chips: [down] });                         // late on the real: +1
+  t.timeUp();
   t.revealAll();
   assert.equal(score(t, 1), 5);          // Sam: one blind chip left on the face-down real
   assert.equal(score(t, 0), 5 + 2);      // Nick: the stolen chip on the face-down real (+5), writer +2
@@ -112,7 +112,7 @@ test("scoring C: dealer's revenge +4 when no other player's chip ends on the rea
   t.beat();
   t.do({ type: 'steal', pid: nick, chipId: t.g.chips.find(c => c.ownerId === sam).id });
   t.next('stolen'); t.next('flipped');
-  for (const p of [nick, sam, dana]) t.do({ type: 'pass', pid: p });
+  t.timeUp();
   t.revealAll();
   assert.equal(score(t, 0), 2 + 4);
   assert.equal(score(t, 1), 2);       // writer only: Sam's stolen chip sat on Dana's fake and pays Sam nothing (C1)
@@ -130,7 +130,7 @@ test('scoring D (R4): stealing the only correct chip pays the dealer the chip, n
   t.beat();
   t.do({ type: 'steal', pid: nick, chipId: t.g.chips.find(c => c.ownerId === sam).id });
   t.next('stolen'); t.next('flipped');
-  for (const p of [nick, sam, dana]) t.do({ type: 'pass', pid: p });
+  t.timeUp();
   t.revealAll();
   assert.equal(score(t, 0), 2);       // blind on the real (stolen); Sam placed it, so no revenge (R4)
   assert.equal(score(t, 1), 4);       // writer: two chips on Sam's fake; nothing returned for a chip stolen off the real one
@@ -428,8 +428,7 @@ test('dealer away: after a while the mover sees the button; move_on makes the de
   t.now += E.HOLD_FLIP_MS;
   t.do({ type: 'move_on', pid: sam });
   assert.equal(t.g.phase, 'late');
-  for (const p of t.active()) if (E._.chipsLeft(t.g, p.id) && p.id !== nick) t.do({ type: 'pass', pid: p.id });
-  t.tick(E.AWAY_WAIT_MS + 1);
+  t.timeUp();
   for (const phase of ['closed', 'real', 'votes']) {
     assert.equal(t.g.phase, phase);
     assert.equal(t.view(sam).dealerAway, true);
@@ -590,7 +589,7 @@ test('nextDeadline: the beats and clocks', () => {
   t.next('flipped');
   assert.equal(t.g.phase, 'late');
   assert.equal(E.nextDeadline(t.g, t.now).at, t.now + E.LATE_MS);
-  for (const p of t.active()) t.do({ type: 'pass', pid: p.id });
+  t.timeUp();
   for (const phase of ['closed', 'real', 'votes', 'scores']) {   // no clock from here on
     assert.equal(t.g.phase, phase);
     assert.equal(E.nextDeadline(t.g, t.now), null);

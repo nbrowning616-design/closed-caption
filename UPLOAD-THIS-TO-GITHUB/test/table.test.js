@@ -425,14 +425,14 @@ test('late: nobody sees where, or how many, last chips go until the betting clos
   const leftBefore = left(t.pid(3));
   assert.deepEqual(leftBefore, [2, 1, 0, 2]);
   t.do({ type: 'bet', pid: t.pid(0), chips: [other(t.pid(0)), other(t.pid(0), 1)] });
-  t.do({ type: 'pass', pid: t.pid(1) });
-  assert.deepEqual(board(t.pid(3)), before); assert.deepEqual(left(t.pid(3)), leftBefore, 'one bet and one passed: they look the same');
+  t.do({ type: 'bet', pid: t.pid(1), chips: [other(t.pid(1))] });
+  assert.deepEqual(board(t.pid(3)), before); assert.deepEqual(left(t.pid(3)), leftBefore, 'one bet two and one bet one: they look the same');
   assert.deepEqual(t.view(t.pid(3)).players.map(p => p.placed), [true, true, false, false]);
   assert.equal(t.view(t.pid(0)).myBet.chips.length, 2, 'your own you can see');
   assert.equal(left(t.pid(0))[0], 0);
   t.do({ type: 'bet', pid: t.pid(3), chips: [other(t.pid(3))] });
   assert.equal(t.g.phase, 'closed');
-  for (const pid of t.pids) assert.equal(board(pid).length, before.length + 3);
+  for (const pid of t.pids) assert.equal(board(pid).length, before.length + 4);
 });
 
 test('housekeeping: a tick that comes due between an action and the scheduling after it still fires, once', () => {

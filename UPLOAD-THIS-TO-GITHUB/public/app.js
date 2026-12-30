@@ -437,8 +437,8 @@ function fitCardPrint(screen) {
   } else screen.classList.remove('card-print');
 }
 
-// The bar around the page (the phone's status bar) wears the color of the full screens: red, green, black; paper after.
-const THEME = { paper: '#F7F4ED', closed: '#B3201B', turned: '#1B6B38', night: '#141414' };   // style.css :root
+// The bar around the page (the phone's status bar) wears the color of the full screens: red, black; paper after.
+const THEME = { paper: '#F7F4ED', closed: '#B3201B', night: '#141414' };   // style.css :root
 const TURN_MS = 1500, FLIP_TEXT_MS = 1900, FLIP_NOTE_MS = 2900, REAL_TEXT_MS = 2000;          // style.css, the takeovers
 const lessMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 let themeTimer = null;
@@ -449,9 +449,9 @@ function paintTheme(screen) {
   if (screen.classList.contains('real')) return set('night');
   if (!screen.classList.contains('cc')) return set('paper');
   const left = lessMotion() ? 0 : TURN_MS + (parseFloat(screen.style.getPropertyValue('--t')) || 0);   // --t: minus the time so far
-  if (left <= 0) return set('turned');
+  if (left <= 0) return set('paper');
   set('closed');
-  themeTimer = setTimeout(() => { if (screen.isConnected && screen.classList.contains('cc')) set('turned'); }, left);
+  themeTimer = setTimeout(() => { if (screen.isConnected && screen.classList.contains('cc')) set('paper'); }, left);
 }
 
 // The one live region: the plain line of the moment, nothing else (REVIEW_DESIGN 28, D11). On the reveal's screens it is the
@@ -1070,23 +1070,23 @@ function CaptionList(g, opts = {}) {
 }
 function CaptionRow(g, c, opts) {
   const tappable = opts.tappable && opts.tappable(c);
-  const li = h('li', { class: (opts.stage && (opts.staged || []).includes(c.key) ? 'picked ' : '') + (c.mine ? 'mine ' : '') + (c.faceDown ? 'facedown ' : '') + (c.beat ? 'beat' : ''), style: opts.stage ? `--c:${colorOf(S.you)}` : null });
+  const li = h('li', { class: (opts.stage && (opts.staged || []).includes(c.key) ? 'picked ' : '') + (c.faceDown ? 'facedown ' : '') + (c.beat ? 'beat' : ''), style: opts.stage ? `--c:${colorOf(S.you)}` : null });
   const mineHere = (opts.staged || []).filter((k) => k === c.key).length;
-  const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', 'data-cap': tappable ? c.key : null, 'aria-pressed': tappable ? String(mineHere > 0) : null, onclick: tappable ? () => opts.tap(c) : null, disabled: tappable ? null : (opts.tappable ? true : null) });
+  const row = h(tappable ? 'button' : 'div', { class: 'cap-tap', 'data-cap': tappable ? c.key : null, 'aria-pressed': tappable ? String(mineHere > 0) : null, onclick: tappable ? () => opts.tap(c) : c.mine && opts.own ? opts.own : null });
   row.appendChild(h('span', { class: 'cap-letter' }, c.faceDown ? '' : c.letter));
   const body = h('span', { class: 'cap-body' });
   if (c.faceDown) {
-    // The Closed Caption is a block of color in the list, on every phone, all round: red while it is hidden, green once it has
-    // turned over (owner, Dec 29). The words say it too, for anyone who does not see red from green.
+    // The Closed Caption heads the list on every phone, all round: a red block while it is hidden (owner, Dec 29), open paper in
+    // the same red once it has turned over. Shut and open read without the color; green said "correct", and it is a fake most rounds.
     li.classList.add(c.text ? 'turned' : 'hidden');
-    body.appendChild(h('span', { class: 'fd-label' }, 'The Closed Caption', c.mine ? h('span', { class: 'you-tag' }, ' · yours') : null, c.text ? h('span', { class: 'you-tag' }, ' · real or fake?') : null));
-    body.appendChild(c.text ? h('span', { class: 'cap-text' }, c.text) : h('span', { class: 'fd-hidden' }, opts.stage && opts.tap && !c.mine ? 'A hidden caption. You can bet on it.' : 'Hidden for now'));
+    body.appendChild(h('span', { class: 'fd-label' }, 'The Closed Caption', c.mine && !opts.stage ? h('span', { class: 'you-tag' }, ' · yours') : null, c.text ? h('span', { class: 'you-tag' }, ' · real or fake?') : null));
+    body.appendChild(c.text ? h('span', { class: 'cap-text' }, c.text) : h('span', { class: 'fd-hidden' }, c.mine ? 'Hidden from everyone else.' : opts.stage && opts.tap ? 'Hidden. Pays 5 a chip if it’s real.' : 'Hidden for now'));
   } else {
     body.appendChild(h('span', { class: 'cap-text' }, c.text));
   }
   // Chips: staged (ghost rings), then the dropped chips grouped by owner
   const meta = h('span', { class: 'cap-meta' });
-  if (c.mine && !c.faceDown) meta.appendChild(h('span', { class: 'you-tag' }, 'yours'));
+  if (c.mine && !c.faceDown && !opts.stage) meta.appendChild(h('span', { class: 'you-tag' }, 'yours'));
   const staged = (opts.staged || []).filter((k) => k === c.key).length;
   let stage = null;
   if (opts.stage) {
@@ -1094,6 +1094,7 @@ function CaptionRow(g, c, opts) {
     // fixed column at the right edge of every row, there from the first render, so no row ever changes height on a tap.
     stage = h('span', { class: 'cap-stage chipset' + (staged ? ' staged' : ''), onclick: staged && opts.lift ? (e) => { e.stopPropagation(); opts.lift(c); } : null });
     for (let i = 0; i < staged; i++) stage.appendChild(Chip(S.you));   // a chip on a caption looks like one
+    if (c.mine) stage.appendChild(h('span', { class: 'you-tag' }, 'yours'));   // where a chip would go: not one to bet on
     if (staged) stage.appendChild(h('span', { class: 'sr' }, staged > 1 ? 'Two of your chips' : 'One of your chips'));
   } else if (staged) {
     const set = h('span', { class: 'chipset staged' });
@@ -1191,12 +1192,15 @@ export function betLine(g, b = betInfo(g)) {
   if (b.done) {
     const n = b.placed ? ((g.myBet && g.myBet.chips) || []).length : 0;
     if (n) return b.late ? 'Bet placed. Hidden until all are done.' : 'Bet placed.';
-    return b.placed ? 'Passed.' : 'No chips in hand.';
+    return 'No chips in hand.';
   }
   const s = b.staged;
-  if (s.length === 0) return b.late ? 'Tap the real one, or pass.' : 'Tap the one you think is real.';
-  const at = (k) => { const c = g.captions.find((x) => x.key === k); return !c || c.faceDown ? (b.late ? 'green' : 'red') : c.letter; };
-  if (s.length >= 2) return s[0] === s[1] ? (b.late ? `2 chips on ${at(s[0])}.` : 'Double Down. 4 points if it’s real.') : `1 on ${at(s[0])}, 1 on ${at(s[1])}. Tap one to undo.`;
+  if (s.length === 0) return 'Tap the one you think is real.';
+  // The Closed Caption pays more while it is hidden (5 a chip), so its lines say so
+  const cc = (k) => { const c = g.captions.find((x) => x.key === k); return !c || c.faceDown; };
+  const at = (k) => (cc(k) ? (b.late ? 'the Closed Caption' : 'the hidden one') : g.captions.find((x) => x.key === k).letter);
+  if (s.length >= 2) return s[0] === s[1] ? (b.late ? `2 chips on ${at(s[0])}.` : `Double Down. ${cc(s[0]) ? 10 : 4} points if it’s real.`) : cc(s[0]) || cc(s[1]) ? `1 on ${at(s[0])}, 1 on ${at(s[1])}.` : `1 on ${at(s[0])}, 1 on ${at(s[1])}. Tap one to undo.`;
+  if (cc(s[0])) return b.late ? `1 chip on ${at(s[0])}.` : '5 points if it’s real. Tap again for 10.';
   return b.max === 1 ? `1 chip on ${at(s[0])}. Tap it to undo.` : `1 chip on ${at(s[0])}. Tap it again for 2.`;
 }
 // The instruction row of the two-row strip, by phase
@@ -1215,9 +1219,9 @@ function instructLine(g, b) {
 // Every instruction the two-row strip can show this round, for the height reserved once per round (fitPlay: no shift)
 function stripLines(g) {
   const longest = g.players.map(shownName).sort((a, b) => b.length - a.length)[0] || 'Someone';
-  return ['Bet placed. Hidden until all are done.', 'Passed.', 'No chips in hand.', 'You join in the next round.',
-    'Tap the one you think is real.', '1 chip on red. Tap it again for 2.', 'Double Down. 4 points if it’s real.', '1 on red, 1 on C. Tap one to undo.',
-    '1 chip on green. Tap it again for 2.', '1 chip on green. Tap it to undo.',
+  return ['Bet placed. Hidden until all are done.', 'No chips in hand.', 'You join in the next round.',
+    'Tap the one you think is real.', '1 chip on C. Tap it again for 2.', '5 points if it’s real. Tap again for 10.', 'Double Down. 10 points if it’s real.', '1 on the hidden one, 1 on C.', '1 on C, 1 on D. Tap one to undo.',
+    '1 chip on the Closed Caption.', '1 on the Closed Caption, 1 on C.', '1 chip on C. Tap it to undo.',
     'The chips are down.', STEAL_HEADLINE, `The dealer, ${longest}, takes one chip.`, 'Betting is closed. The real one is next.', `${longest} is flipping the Closed Caption.`];
 }
 // It is your turn to bet (owner, Dec 29: "2 big chips, bet 1 or 2, then zoom out"): the chips in hand fill the screen with how
@@ -1230,7 +1234,7 @@ function BetCall(g, b) {
     S.callSeen = callKey(g); render(); holdTaps(); S.capHold = Date.now() + HOLD_MS; };
   const head = !b.late ? 'You have 2 chips' : b.max === 1 ? 'One chip left' : 'Two chips left';
   const note = !b.late ? 'Bet 1 or 2 on the real caption.' : b.max === 1 ? 'Win 1 point if you pick the real one.' : 'Win 1 point for each on the real one.';
-  const more = !b.late ? 'Each chip on the real one wins 2 points.' : '';
+  const more = !b.late ? g.captions.some((c) => c.faceDown && !c.mine) ? 'The real one pays 2 points a chip, or 5 if it’s the Closed Caption.' : 'The real one pays 2 points a chip.' : '';
   const el = h('button', { class: 'bet-call', style: `--t:${-Math.max(0, now() - g.phaseAt)}ms;--c:${colorOf(S.you)}`, 'data-hide-at': g.phaseAt + CALL_MS, 'aria-label': `${head}. ${note} ${more}`.trim(), onclick: over },
     h('span', { class: 'call-head' }, head),
     h('span', { class: 'call-chips' }, Array.from({ length: b.max }, () => h('i', { class: 'big-chip' }))),
@@ -1282,6 +1286,7 @@ function BetUI(g) {
     else { staged.shift(); staged.push(c.key); }
     changed();
   };
+  const own = () => { if (S.demo) return; S.error = 'That one is yours. Bet on another.'; S.errorAt = now(); render(); };
   const lift = (c) => { const i = staged.lastIndexOf(c.key); if (i >= 0) staged.splice(i, 1); changed(); };
   const liftLast = () => { staged.pop(); changed(); };
   const left = max - staged.length;
@@ -1295,12 +1300,8 @@ function BetUI(g) {
       staged.length ? TextBtn('Undo', liftLast, { class: 'btn-text plain undo' }) : null,
       more,
       clock),
-    CaptionList(g, { staged, tap, lift, tappable: (c) => !c.mine, showChips: late, stage: true }),
-    late && !staged.length   // with a chip on a caption there is nothing to pass: it would throw that chip away
-      ? h('div', { class: 'btn-row' },
-        Secondary('Pass', () => once('pass', () => { send({ type: 'pass', at: betStep(g) }); if (!S.demo) { g.myBet = { placed: true, chips: [] }; render(); } })),
-        Primary(placeLabel, place, { disabled: staged.length === 0 }))
-      : Primary(placeLabel, place, { disabled: staged.length === 0 }),
+    CaptionList(g, { staged, tap, own, lift, tappable: (c) => !c.mine, showChips: late, stage: true }),
+    Primary(placeLabel, place, { disabled: staged.length === 0 }),
   ];
 }
 function Bets(g) { return BetUI(g); }
@@ -1360,8 +1361,8 @@ function Stolen(g) {
 }
 
 // ---- The flip: the Closed Caption, full screen ----
-// Red, a beat and a half; then it turns green with its text, as big as the phone allows, and it stays until the dealer has
-// seen everyone read it (style.css times the turn from `--t`). Green says "turned over", not "real": the line under it does too.
+// Red, a beat and a half; then the red lifts and leaves its text on paper, as big as the phone allows, and it stays until the dealer has
+// seen everyone read it (style.css times the turn from `--t`). Open paper says "turned over" and nothing about real or fake.
 function Flip(g) {
   if (!g.flipped) {   // nobody had a chip to take: the dealer's own tap turns it
     return [CaptionList(g, { showChips: true }),
@@ -1426,7 +1427,7 @@ function Votes(g) {
     return h('li', { class: (c.real ? 'real ' : '') + (c.beat && !crowd ? 'beat ' : '') + (voters.length ? '' : 'none') },
       h('span', { class: 'n num' }, h('b', null, n(c)), h('span', { class: 'sc' }, n(c) === 1 ? 'vote' : 'votes')),
       h('div', { class: 'body' },
-        c.real || (c.beat && !crowd) || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.beat && !crowd ? h('span', { class: 'tag beat' }, 'Beat the real one') : null, c.faceDown ? h('span', { class: 'tag green' }, 'Closed Caption') : null) : null,
+        c.real || (c.beat && !crowd) || c.faceDown ? h('p', { class: 'tags' }, c.real ? h('span', { class: 'tag gold' }, 'The real caption') : null, c.beat && !crowd ? h('span', { class: 'tag beat' }, 'Beat the real one') : null, c.faceDown ? h('span', { class: 'tag cc' }, 'Closed Caption') : null) : null,
         h('p', { class: 'cap-text' }, c.text),
         h('p', { class: 'by' }, c.real ? null : h('b', null, c.authorId === S.you ? 'You wrote it' : `${nameOf(c.authorId)} wrote it`),
           voters.length ? h('span', { class: 'pb' }, 'Picked by') : null,
@@ -1708,7 +1709,7 @@ function stillSending(g) {
   const p = g.players.find((x) => x.id === S.you);
   for (const m of net.unanswered()) {
     if (m.type === 'caption' && g.phase === 'write' && g.cartoon && m.cartoonId === g.cartoon.id) { if (p) p.wrote = true; }
-    else if ((m.type === 'bet' || m.type === 'pass') && m.at === betStep(g) && g.myBet && !g.myBet.placed) g.myBet = { placed: true, chips: m.chips || [] };
+    else if (m.type === 'bet' && m.at === betStep(g) && g.myBet && !g.myBet.placed) g.myBet = { placed: true, chips: m.chips || [] };
   }
 }
 // The chips on this phone's captions and the ones the server holds are the same, or it hears again (it may have restarted)
@@ -1722,7 +1723,7 @@ function landed(g, m) {
   if (!p) return true;
   if (m.type === 'caption') return g.phase === 'write' && g.cartoon && g.cartoon.id === m.cartoonId ? !!p.wrote : true;   // the writing is over: the next screen says if it ended without theirs
   if (m.at === betStep(g)) return !!(g.myBet && g.myBet.placed);
-  if (m.type === 'pass' || !(g.captions || []).length || !String(m.at).startsWith(`${g.round}:`)) return true;   // that round's board is gone: nothing here says either way
+  if (!(g.captions || []).length || !String(m.at).startsWith(`${g.round}:`)) return true;   // that round's board is gone: nothing here says either way
   return g.captions.some((c) => (c.chips || []).some((ch) => ch.placedBy === S.you && ch.blind === String(m.at).endsWith(':bets')));
 }
 // The Gallery is open while nothing is being played: in the lobby and at the end. When a game starts it is over.
@@ -1801,7 +1802,7 @@ function wire() {
   net.on('open', () => { /* the first state clears the line */ });
   // S10: an unacked caption or bet older than 15 s is not replayed; say so once, so the rollback explains itself
   net.on('dropped', (m) => {
-    if (!m || !m.msg || !['caption', 'bet', 'pass'].includes(m.msg.type) || landed(S.view, m.msg)) return;
+    if (!m || !m.msg || !['caption', 'bet'].includes(m.msg.type) || landed(S.view, m.msg)) return;
     S.error = m.msg.type !== 'caption' && m.msg.at !== betStep(S.view) ? 'Your bet didn’t go through.' : 'That didn’t go through. Try again.'; S.errorAt = now(); S.errorSticky = true;
     if (S.route === 'game') render();
   });

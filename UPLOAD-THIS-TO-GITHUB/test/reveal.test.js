@@ -48,7 +48,7 @@ test('steps: stolen → flipped → late → closed → real → votes → score
   t.next('stolen'); assert.equal(at(t), 'flipped');
   t.next('flipped'); assert.equal(at(t), 'late');
   assert.equal(t.view(t.pid(1)).clockEnd, t.now + E.LATE_MS);
-  for (const p of t.pids) t.do({ type: 'pass', pid: p });
+  t.timeUp();
   assert.equal(at(t), 'closed');
   assert.equal(t.view(t.pid(1)).clockEnd, null);
   t.next('closed'); assert.equal(at(t), 'real');
@@ -95,7 +95,7 @@ test('steps: a tap repeated, or meant for another step, never skips one', () => 
     while (at(t) !== 'scores') {
       const step = at(t);
       seen.push(step);
-      if (step === 'late') { for (const p of t.pids) t.do({ type: 'pass', pid: p }); continue; }
+      if (step === 'late') { t.timeUp(); continue; }
       t.now += 60000;                                  // long past any hold: only `from` stops these
       for (const from of froms) if (from !== step) { tap(t, from); assert.equal(at(t), step, `${from} at ${step}`); assert.equal(t.g.changed, false); }
       t.do({ type: 'next', pid: t.pid(1), from: step }, { expectError: true });   // not the dealer
@@ -123,7 +123,7 @@ test('holds: stolen 2.5 s, the Closed Caption 5 s, the real caption 6 s: "Not ye
   steal(t);
   for (const step of ['stolen', 'flipped', 'late', 'closed', 'real', 'votes', 'scores']) {
     assert.equal(at(t), step);
-    if (step === 'late') { noHold(); for (const p of t.pids) t.do({ type: 'pass', pid: p }); continue; }
+    if (step === 'late') { noHold(); t.timeUp(); continue; }
     if (!HOLD[step]) { noHold(); tap(t, step); continue; }   // open at once
     const open = t.g.phaseAt + HOLD[step];
     for (const p of t.pids) assert.equal(t.view(p).nextAt, open);
@@ -232,7 +232,7 @@ test('views: at every step, on every phone, only what the table has been shown',
     steal(t); check();
     t.next('stolen'); check();
     t.next('flipped'); check();
-    for (const p of t.active()) { t.do({ type: 'pass', pid: p.id }); check(); }
+    t.timeUp(); check();
     assert.equal(at(t), 'closed', name);
     t.next('closed'); check();
     t.next('real'); check();
@@ -283,7 +283,7 @@ test('the Closed Caption is the real one: turned over it is only text; `real` na
     assert.equal(at(t), step);
     const c = capOf(t, down, dana);
     assert.equal(typeof c.text, 'string'); assert.equal(c.real, null); assert.equal(c.authorId, null); assert.equal(c.revealed, false);
-    if (step === 'late') for (const p of t.pids) t.do({ type: 'pass', pid: p }); else t.next(step);
+    if (step === 'late') t.timeUp(); else t.next(step);
   }
   assert.equal(at(t), 'real');
   const v = t.view(dana);

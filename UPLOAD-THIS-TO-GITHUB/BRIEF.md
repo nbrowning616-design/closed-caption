@@ -61,10 +61,10 @@ the deal passes to the left (seat order = join order) after every round; the hos
    - A stolen chip counts as the dealer's from now on. On a fake it is worth nothing to anyone but the
      writer, who still gets the +2 for it. It is still the vote of whoever placed it.
 6. **The flip.** The dealer taps **Flip the Closed Caption** and it fills every phone: red for a beat and
-   a half, then it turns green and shows its text, with "It may be real. It may be a fake." It stays until
+   a half, then the red lifts off and leaves its text on paper, with "It may be real. It may be a fake." It stays until
    the dealer moves on, and not before 5 s. Then **last bets**: anyone with a chip left can place it now
-   (same rules), with the Closed Caption as a green block in the list. Clock 20 s, ends early when
-   everyone holding a chip has placed or passed. Chips placed now are "late". Nobody holding a chip: no
+   (same rules), with the Closed Caption outlined in red in the list. Clock 20 s, ends early when
+   everyone holding a chip has placed; there is no Pass (owner, Dec 30), and a chip nobody placed sits the round out. Chips placed now are "late". Nobody holding a chip: no
    last bets.
 7. **Betting is closed.** The whole board on every phone, every chip showing: "Betting is closed. Which one
    is real?" The dealer taps **Reveal the real caption**.
@@ -144,11 +144,10 @@ Place: "Placed." and "Waiting for…". At the drop: all chips appear beside the 
 Nick, takes one chip." Result: whose chip, off which caption, where its points go; dealer **Flip the
 Closed Caption**.
 
-**The Closed Caption.** Full screen, red then green, its text as big as the phone allows. Dealer: **Start the
+**The Closed Caption.** Full screen, red, then its text on paper as big as the phone allows. Dealer: **Start the
 last bets** (**Back to the captions** when nobody holds a chip). Others: "Nick starts the last bets."
 
-**Last bets.** The list, the Closed Caption now a green block with its text. If you have a chip left, place or
-**Pass**; else "Waiting for…".
+**Last bets.** The list, the Closed Caption now open, outlined in red. If you have a chip left, place it; else "Waiting for…".
 
 **Betting closed.** "Betting is closed. Which one is real?" over the whole board. Dealer: **Reveal the real caption**.
 
@@ -178,9 +177,8 @@ a button); a host who leaves passes it to the next seat.
 - **Paper** `#F7F4ED`, **ink** `#141414`, **rule** `#D8D2C4`, **muted** `#6E6A61`, **accent**
   `#A8321F` (one accent; used for the live timer's last 10 s, a framed caption at the ending and in the
   Gallery, the active tab — rarely).
-- **The reveal's three colors**, each with one meaning. **Red** `#B3201B`: the Closed Caption while it is
-  hidden. **Green** `#1B6B38`: the Closed Caption turned over — not "right"; it may still be a fake, and the
-  words say so. **Black and gold** `#141414` / `#F0C24B`: the real caption and nothing else.
+- **The reveal's colors**, each with one meaning. **Red** `#B3201B`: the Closed Caption, solid while it is
+  hidden, an outline once it is open. No green: players read it as "this is the answer", and it is usually a fake (Dec 30). **Black and gold** `#141414` / `#F0C24B`: the real caption and nothing else.
 - Dark mode: none. Paper is the brand.
 - **Type**: Newsreader (Google Fonts, `opsz` axis) for everything, with the system serif stack as
   fallback (`"Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif`). Wordmark:
@@ -197,9 +195,9 @@ a button); a host who leaves passes it to the next seat.
   paper margin inside it, like a print. Tap → full-screen zoom (pinch allowed).
 - **Captions in lists**: letter in small caps, then the caption in italic serif; a chip is a 14 px
   filled circle in the player's color beside the caption, with the player's first name in 11 px small
-  caps when revealed. The Closed Caption: no letter, a solid block at the head of the list, red then green,
-  white type; chips on it sit on paper so their colors read.
-- **Motion in the UI**: 180–240 ms ease-out for state changes; the drop, the red-to-green turn (700 ms)
+  caps when revealed. The Closed Caption: no letter, a solid block at the head of the list, red with
+  white type while hidden, a red outline on paper once open.
+- **Motion in the UI**: 180–240 ms ease-out for state changes; the drop, the red lifting off (350 ms)
   and the real caption's fade-in as specified; nothing bounces, nothing wiggles, nothing loops; the cartoon is still (§5). `prefers-reduced-
   motion`: everything static.
 - **Sound**: none. (Phones at a table with eight sound effects is noise.)
@@ -232,7 +230,7 @@ view strips other players' secrets: captions' authors before the reveal, bets be
 which caption is real before `real`, the hidden text before the flip). Plus `ack`, `error`, `seal`,
 `kicked`. Phone → server: `hello {name, code?, seat?, create?, seen, career}`, `settings`, `start`,
 `caption`, `skip`, `bet {chips:[captionKey,...]}`, `more_time`, `steal {chipId}`, `next {from}` (dealer/host
-advance; idempotent by phase+step; refused before the view's `nextAt`), `pass`, `finale_vote`, `move_on`, `play_again`,
+advance; idempotent by phase+step; refused before the view's `nextAt`), `finale_vote`, `move_on`, `play_again`,
 `remove {pid}`, `leave`, `restore {data}`. Every phone→server message carries `cid` (client id, unique);
 the server answers `ack {cid}`; the phone resends unacked after reconnect; the server ignores a
 repeated `cid`. Phases: `lobby write read bets drop steal stolen flip late closed real votes scores ending`. Phase advances name the phase/step they advance from, so a double tap can't skip two.

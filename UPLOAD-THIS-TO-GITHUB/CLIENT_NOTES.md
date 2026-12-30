@@ -283,11 +283,12 @@ Built per qa/BALLOT2.md and qa/PANEL2_RESULT.md; the view fields are PROTOCOL.md
 ## The reveal, rebuilt (Dec 29, owner) — client side
 The contract is PROTOCOL.md "The reveal, rebuilt (Dec 29…)"; the strings are COPY.md (c). `renderPlay` maps the phases to `Flip`,
 `Closed`, `Real`, `Votes`, `Scores`.
-- **Colors** (`style.css` `:root`): `--closed` red, `--turned` green, `--night` + `--gold` for the real caption only. In a list the
-  Closed Caption is the first row, `li.facedown.hidden` (red, "Hidden for now") then `li.facedown.turned` (green, its text). The
-  words say the state too, for anyone who cannot tell red from green. Chips on the block sit on a paper pill.
+- **Colors** (`style.css` `:root`): `--closed` red, `--night` + `--gold` for the real caption only. In a list the
+  Closed Caption is the first row, `li.facedown.hidden` (solid red; "Hidden. Pays 5 a chip if it’s real." while betting) then `li.facedown.turned`
+  (paper, a 2 px red outline, its text; Dec 30: green read as "this is the answer"). Chips on the red block sit on a paper pill.
+- **Your own caption** is never faded. On the betting screens the word "yours" stands where a chip would go; a tap on it says so.
 - **The takeovers** (`.screen.takeover.cc`, `.screen.takeover.real`): the whole phone, painted by `::before`
-  (the Closed Caption's green is `::after`, which comes down over the red like a blind). `--t` on the screen is
+  (the Closed Caption: paper, with the red as `::after`, which lifts off it like a blind). `--t` on the screen is
   minus the time since `phaseAt` and every animation's delay is counted from it, so a re-render or a late phone picks the moment up
   where the others are. Closed Caption: red to 1.5 s, turned by 1.85 s, text at 1.9 s, "It may be real. It may be a fake." at 2.9 s;
   no strip instruction, no print. Real: "The real caption is" to 1.7 s, then at 2 s the label, the cartoon in a gold frame and the

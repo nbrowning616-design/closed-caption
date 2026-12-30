@@ -23,9 +23,9 @@
   --rule: #D8D2C4;
   --muted: #6E6A61;
   --accent: #A8321F;
-  /* The reveal's three colors, used for nothing else in a round (owner, Dec 29). Red: the Closed Caption, hidden. Green: the
-     Closed Caption, turned over (it may still be a fake). Black and gold: the real caption, and only the real caption. */
-  --closed: #B3201B; --turned: #1B6B38; --gold: #F0C24B; --night: #141414;
+  /* The reveal's colors, used for nothing else in a round (owner, Dec 29). Red: the Closed Caption, solid while it
+     is hidden and an outline once it is open. Black and gold: the real caption, and only the real caption. */
+  --closed: #B3201B; --gold: #F0C24B; --night: #141414;
   --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --gutter: 20px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -309,12 +309,10 @@ button.cap-tap:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .cap-body { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .caps.dense .cap-text { font-size: 18px; line-height: 1.3; }
 .caps.dense .cap-tap { padding: 7px 0; }
-li.mine .cap-text { color: var(--muted); }
-li.mine .cap-letter { color: var(--muted); }
 .cap-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 16px; align-self: center; }
 .cap-meta:empty { display: none; }
 .cap-meta.chips { flex-basis: 100%; }   /* B23: dropped chips always start a line of their own under the caption */
-.you-tag { font-size: 12px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+.you-tag { font-size: 14px; font-variant-caps: all-small-caps; letter-spacing: 0.06em; color: var(--ink); font-weight: 600; white-space: nowrap; }   /* your own caption: full strength, and named */
 
 /* Bets and Late (REVIEW4_DESIGN S3): your rings have a fixed 40 px column at the right edge of every row, there from the
    first render, so staging or lifting a chip never changes a row's height; the text measure is 40 px narrower on these screens. */
@@ -324,8 +322,8 @@ li.mine .cap-letter { color: var(--muted); }
 .caps.stage .cap-stage { gap: 2px; }
 .caps.stage .cap-stage .chip { width: 20px; height: 20px; }
 .caps.stage li.picked { position: relative; }
-.caps.stage li.picked:not(.facedown)::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: 0.13; pointer-events: none; }
-.caps li.facedown.picked { box-shadow: inset 0 0 0 3px var(--paper); }
+.caps.stage li.picked:not(.hidden)::before { content: ""; position: absolute; inset: 0; background: var(--c); opacity: 0.13; pointer-events: none; }
+.caps li.facedown.hidden.picked { box-shadow: inset 0 0 0 3px var(--paper); }
 /* On a short phone the column would cost the print a line per wrapping row (at 360×640, five rows: no print ≥ 170 px), so the
    two betting screens set their captions in the dense metric the six-caption list already uses; the row count is what the
    taller phone shows. Seven or more rows keep the compact metric below. */
@@ -344,26 +342,28 @@ li.mine .cap-letter { color: var(--muted); }
 .screen.read-dealer .action > .caps + .dealer-hint { margin-top: 0; }
 .dealer-hint { text-align: center; }
 
-/* The Closed Caption in the list: a block of color at the head of it, red while hidden, green once turned over */
-.caps li.facedown { border-bottom: 0; margin: 8px 0 6px; border-radius: 3px; color: #fff; }
-.caps li.facedown.hidden { background: var(--closed); }
-.caps li.facedown.turned { background: var(--turned); }
+/* The Closed Caption at the head of the list: a red block while it is hidden; once turned over, open paper with the red round it */
+.caps li.facedown { border-bottom: 0; margin: 8px 0 6px; border-radius: 3px; }
+.caps li.facedown.hidden { background: var(--closed); color: #fff; }
+.caps li.facedown.turned { box-shadow: inset 0 0 0 2px var(--closed); }
+.caps li.facedown.turned .fd-label { color: var(--closed); }
 .caps li.facedown .cap-tap { grid-template-columns: 1fr; padding: 9px 12px 10px; }
 .caps.stage li.facedown .cap-tap { grid-template-columns: 1fr 42px; }
 .caps li.facedown .cap-letter { display: none; }
 .caps li.facedown .cap-body { flex-direction: column; align-items: stretch; gap: 2px; }
-.caps li.facedown .cap-text, .caps li.facedown .cap-letter { color: #fff; }
 .fd-label { display: block; font-weight: 600; font-size: 17px; line-height: 1.2; font-variant-caps: all-small-caps; letter-spacing: 0.06em; }
 .fd-hidden { display: block; font-size: 16px; line-height: 1.3; }
 .caps li.facedown .you-tag { font-size: inherit; color: inherit; }
-/* chips on the colored block sit on paper, so every player's color reads */
-.caps li.facedown .cap-meta.chips { align-self: flex-start; flex-basis: auto; margin-top: 5px; padding: 3px 9px; border-radius: 12px; background: var(--paper); color: var(--ink); }
-.caps li.facedown .cap-stage .chip { box-shadow: 0 0 0 2px var(--paper); }
+/* chips on the red block sit on paper, so every player's color reads */
+.caps li.facedown .cap-meta.chips { margin-top: 5px; }
+.caps li.facedown.hidden .cap-meta.chips { align-self: flex-start; flex-basis: auto; margin-top: 5px; padding: 3px 9px; border-radius: 12px; background: var(--paper); color: var(--ink); }
+.caps li.facedown.hidden .cap-stage .chip { box-shadow: 0 0 0 2px var(--paper); }
 .caps li.facedown .cap-stage .chip.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--paper); }
 /* six captions or more: the block gives back what it can */
 .caps.dense li.facedown { margin: 5px 0 3px; }
 .caps.dense li.facedown .cap-tap { padding: 6px 10px 7px; }
-.caps.dense li.facedown .cap-meta.chips { margin-top: 3px; padding: 1px 9px; }
+.caps.dense li.facedown .cap-meta.chips { margin-top: 3px; }
+.caps.dense li.facedown.hidden .cap-meta.chips { padding: 1px 9px; }
 .caps li.facedown button.cap-tap:not([disabled]):active { background: rgba(0,0,0,0.14); }
 
 /* Chips: three honest states — ghost ring (staged, or spent in the hand), filled (placed), ring-with-core (late). */
@@ -447,15 +447,23 @@ li.mine .cap-letter { color: var(--muted); }
    that comes back late, picks the turn up where everyone else's is. With reduced motion the end state simply shows. */
 .screen.takeover { position: relative; z-index: 0; color: #fff; }
 .screen.takeover::before, .takeover.cc::after { content: ""; position: fixed; inset: 0; z-index: -1; }
-/* The green comes down over the red like a blind, a hard edge from the top: the two are never mixed (mixed, they are brown) */
-.takeover.cc::before { background: var(--closed); }
-.takeover.cc::after { background: var(--turned); transform-origin: 50% 0; animation: cc-turn 350ms ease-in-out calc(var(--t, 0ms) + 1500ms) both; }
+/* The red lifts off like a blind, a hard edge going up, and the caption is on the paper under it. The words change from white to
+   ink as it passes. */
+.takeover.cc::before { background: var(--paper); }
+.takeover.cc::after { background: var(--closed); transform-origin: 50% 0; transform: scaleY(0); animation: cc-turn 350ms ease-in-out calc(var(--t, 0ms) + 1500ms) both; }
+.screen.takeover.cc { color: var(--ink); animation: cc-ink 60ms linear calc(var(--t, 0ms) + 1660ms) both; }
+.takeover.cc .take-label { color: var(--closed); animation: cc-red 60ms linear calc(var(--t, 0ms) + 1660ms) both; }
+@keyframes cc-ink { from { color: #fff; } to { color: var(--ink); } }
+@keyframes cc-red { from { color: #fff; } to { color: var(--closed); } }
 .takeover.real::before { background: var(--night); }
-@keyframes cc-turn { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes cc-turn { from { transform: none; } to { transform: scaleY(0); } }
 .takeover .strip, .takeover .strip .strip-label, .takeover .strip .btn-text, .takeover .strip .message, .takeover .leave-confirm, .takeover .line { color: #fff; }
 .takeover .strip .btn-text { text-decoration-color: rgba(255,255,255,0.5); }
 .takeover .btn-primary, .takeover .btn-primary.hold[disabled] { background: var(--paper); color: var(--ink); }
 .takeover .btn-secondary { color: #fff; box-shadow: inset 0 0 0 1px #fff; }
+.takeover.cc :is(.strip, .strip .strip-label, .strip .btn-text, .strip .message, .leave-confirm, .line) { color: inherit; }
+.takeover.cc .strip .btn-text { text-decoration-color: currentColor; }
+.takeover.cc .btn-primary, .takeover.cc .btn-primary.hold[disabled] { background: var(--ink); color: var(--paper); }
 .takeover .line { font-size: 17px; min-height: 48px; display: flex; align-items: center; justify-content: center; }   /* the dealer's button's room */
 .take { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
 .takeover.cc .take { flex: 1 1 auto; }
@@ -482,7 +490,7 @@ li.mine .cap-letter { color: var(--muted); }
 .takeover.real .take-text.long { font-size: 25px; }
 .takeover.real .real-show { animation: appear 600ms ease-out calc(var(--t, 0ms) + 2000ms) both; }
 .real-wait { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 34px; line-height: 1.1; color: var(--gold); opacity: 0; pointer-events: none; animation: vanish 300ms ease-in calc(var(--t, 0ms) + 1700ms) both; }
-.cc-tag { font-weight: 600; font-size: 17px; line-height: 1.2; background: var(--turned); border-radius: 3px; padding: 6px 12px; }
+.cc-tag { font-weight: 600; font-size: 17px; line-height: 1.2; background: var(--closed); border-radius: 3px; padding: 6px 12px; }
 /* fitType: a long caption steps down before the cartoon does */
 .takeover.real[data-fit="1"] .take-text { font-size: 27px; }
 .takeover.real[data-fit="2"] .take-text { font-size: 24px; }
@@ -509,7 +517,7 @@ li.mine .cap-letter { color: var(--muted); }
 .votes-list .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .tag { font-weight: 600; font-size: 14px; line-height: 1.2; border-radius: 2px; padding: 2px 7px; }
 .tag.gold { background: var(--gold); color: var(--ink); }
-.tag.green { background: var(--turned); color: #fff; }
+.tag.cc { background: var(--closed); color: #fff; }
 .tag.beat { background: var(--ink); color: var(--paper); }
 /* a framed fake wears a frame; the real one wears its black and gold */
 .votes-list li.beat { border: 2px solid var(--ink); padding: var(--pad) 8px var(--pad) 5px; margin-bottom: 7px; }   /* only a tag in the round; the frame itself is for the one that wins the night */
@@ -701,7 +709,7 @@ li.mine .cap-letter { color: var(--muted); }
 .vote-list button { --thumb: min(170px, 19vh); width: 100%; min-height: 48px; border-radius: 2px; transition: background-color var(--fast) var(--ease); display: grid; grid-template-columns: var(--thumb) 1fr; column-gap: 14px; row-gap: 2px; align-content: center; text-align: left; padding: 9px 0; }   /* two or three finalists: one row each, the cartoon beside its caption */
 .vote-list button:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .vote-list button:not([disabled]):active .print { border-color: var(--ink); }
-.vote-list button.own .print { opacity: 0.6; }
+.vote-list button.own .by { color: var(--ink); font-weight: 600; }
 /* The vote's waiting line: the sentence left, the clock right, tabular (REVIEW5_DESIGN M2) */
 .ending .vote-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; }
 .ending .vote-line .clock { flex: none; font-size: 20px; line-height: 1; color: var(--ink); min-width: 1.6em; text-align: right; }
@@ -753,6 +761,9 @@ li.mine .cap-letter { color: var(--muted); }
 .howto.takeover, .howto.takeover .btn-text { color: #fff; }
 .howto.takeover .action .btn-primary { color: #fff; box-shadow: inset 0 0 0 1px #fff; }
 .howto.takeover .dots i { background: rgba(255,255,255,0.4); } .howto.takeover .dots i.on { background: #fff; }
+.howto.takeover.cc .btn-text { color: inherit; }
+.howto.takeover.cc .action .btn-primary { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+.howto.takeover.cc .dots i { background: currentColor; opacity: 0.3; } .howto.takeover.cc .dots i.on { background: currentColor; opacity: 1; }
 .howto .take-text { font-size: 30px; }
 
 /* ---------- Prose pages (rules, privacy) ---------- */
@@ -818,7 +829,8 @@ li.mine .cap-letter { color: var(--muted); }
 .screen.play[data-tight] .caps .cap-tap { padding: var(--tight-pad) 0; min-height: var(--tight-row); }
 .screen.play[data-tight] .caps li.facedown { margin: 3px 0 2px; }
 .screen.play[data-tight] .caps li.facedown .cap-tap { padding: calc(var(--tight-pad) - 1px) 10px var(--tight-pad); }
-.screen.play[data-tight] .caps li.facedown .cap-meta.chips { margin-top: 2px; padding: 0 8px; }
+.screen.play[data-tight] .caps li.facedown .cap-meta.chips { margin-top: 2px; }
+.screen.play[data-tight] .caps li.facedown.hidden .cap-meta.chips { padding: 0 8px; }
 /* from the third step the chips follow the last word instead of taking a line of their own, and so does the hidden one's note */
 .screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-body, .facedown .cap-body) { display: block; }
 .screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-text, .fd-label, .fd-hidden) { display: inline; margin-right: 8px; }

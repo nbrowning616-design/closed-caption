@@ -92,7 +92,7 @@ function bot(name, create = false) {
     if (ph === 'late' && my.chipsLeft > 0 && !my.placed) {
       await delay(3000 + rnd(5000));
       const opts = (g.captions || []).filter((c) => !c.mine).map((c) => c.key);
-      if (Math.random() < 0.5 && opts.length) send({ type: 'bet', chips: [pick(opts)] }); else send({ type: 'pass' }); return;
+      if (opts.length) send({ type: 'bet', chips: [pick(opts)] }); return;
     }
     if (ph === 'closed' && dealer) return tapNext(g, 'closed', 4000 + rnd(3000));   // the whole board, betting over
     if (ph === 'real' && dealer) return tapNext(g, 'real', 7000 + rnd(2000));       // the real caption, alone

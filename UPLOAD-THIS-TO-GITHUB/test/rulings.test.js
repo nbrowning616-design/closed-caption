@@ -114,7 +114,7 @@ test('R5: a player who sat out the blind bets may place both chips after the fli
   assert.equal(t.g.phase, 'late');
   assert.equal(t.view(dana).players.find(p => p.id === dana).chipsLeft, 2);
   t.do({ type: 'bet', pid: dana, chips: [t.realKey(), t.realKey()] });
-  for (const p of [nick, sam]) if (E._.chipsLeft(t.g, p) && !t.g.lateDone[p]) t.do({ type: 'pass', pid: p });
+  if (t.g.phase === 'late') t.timeUp();
   t.revealAll();
   const real = t.view(dana).captions.find(c => c.real);
   assert.deepEqual(real.points.filter(p => p.pid === dana), [{ pid: dana, pts: 2, why: 'late' }]);

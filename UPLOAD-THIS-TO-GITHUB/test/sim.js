@@ -77,6 +77,7 @@ class Table {
       assert.equal(this.game.phase, steps[at + 1]);
     }
   }
+  timeUp() { this.tick(Math.max(0, this.game.clockEnd - this.now) + 1); }   // nobody taps: the clock closes the betting
   revealAll() { this.revealTo('scores'); }
   // from the drop (or any step after it) to `closed`: the dealer steals `pick(pool)` (or the first stealable chip), the flip, and every late chip is
   // `lateFor(p)` or passed
@@ -97,7 +98,7 @@ class Table {
       for (const p of this.active()) {
         if (!E._.chipsLeft(g, p.id) || g.lateDone[p.id]) continue;
         const k = lateFor ? lateFor(p) : null;
-        if (k && k.length) this.do({ type: 'bet', pid: p.id, chips: k }); else this.do({ type: 'pass', pid: p.id });
+        if (k && k.length) this.do({ type: 'bet', pid: p.id, chips: k });
       }
       if (g.phase === 'late') this.tick(E.LATE_MS + 1);
     }
@@ -153,7 +154,7 @@ function playOut(t) {
     else if (step === 'bets') { by.filter(p => !g.placed[p]).forEach(p => t.do({ type: 'bet', pid: p, chips: [t.captions().find(c => c.authorId !== p && !c.alsoBy.includes(p)).key] })); if (g.phase === 'bets') t.tick(E.BETS_MAX_MS); }
     else if (step === 'drop') t.beat();
     else if (step === 'steal') t.do({ type: 'steal', pid: t.dealer, chipId: g.chips.find(c => c.ownerId !== t.dealer).id });
-    else if (step === 'late') { by.filter(p => !g.lateDone[p] && E._.chipsLeft(g, p)).forEach(p => t.do({ type: 'pass', pid: p })); if (g.phase === 'late') t.tick(E.LATE_MS); }
+    else if (step === 'late') t.timeUp();
     else if (step === 'ending') { if (t.view(t.host).ending.voteOpen) t.tick(E.VOTE_MS); t.next('ending:' + g.step, t.host); }
     else t.next(step);
   }
