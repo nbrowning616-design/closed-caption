@@ -622,7 +622,9 @@ button.cap-tap:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .lobby-body .settings { margin-bottom: 0; }
 .lobby-foot { flex: none; padding-top: 12px; }
 .invite .qr svg { width: 100%; height: 100%; display: block; }
-.invite .row { display: flex; gap: 4px; align-items: center; justify-content: center; }
+.invite .link { user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; text-align: center; }   /* one press takes the whole address */
+.invite .btn-text { white-space: nowrap; }
+.invite .row { display: flex; gap: 18px; align-items: center; justify-content: center; }
 
 /* ---------- Home ---------- */
 .home { justify-content: center; gap: 24px; text-align: center; }

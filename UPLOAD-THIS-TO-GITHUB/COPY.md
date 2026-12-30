@@ -63,7 +63,8 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Join | heading · fields · button · note | Join a game · Your name · Room code (ABCD) · Join (Joining) · The code is on the host’s phone, four letters. |
 | Join | arrived by link (B12 b) | heading **Nick’s table.** (host unknown: **Room TLTT.**); the code as static text, not a field; the name field focused; note Your first name is all it needs. (`room.js roomFromPage()`) |
 | Lobby | invite | Invite |
-| Lobby | host share control (B15) | Send the link (where the share sheet exists; else Copy link) · after a copy: Link copied. |
+| Lobby | host share control (B15) | Send the link (where the share sheet exists; else Copy the link) · after a copy: Link copied. · the share sheet will not open (Dec 30): Text the link · Copy the link · the copy is refused too: the link itself under them |
+| Lobby | the invite, as sent | Join my table at Closed Caption: https://…/g/WXYZ |
 | Lobby | start | Start |
 | Lobby | start disabled hint | Three to play. Eight at most. |
 | Lobby | who deals (B11) | Nick deals first. |
@@ -72,7 +73,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Lobby | settings rows (host) | Timer: 1 min · 2 min · 3 min · None / Length: Once around · Twice around · First to 20 / Cartoons: Family · Standard · Everything / About 40 minutes. / the picked deck's line: Good with kids at the table. · Grown-up jokes, but nothing racy. · Racy and darker jokes. Not for kids. |
 | Lobby | settings line (guest, C26) | 2 min · Twice around · Standard · About 40 minutes. (no timer: No timer) |
 | Lobby | header links (C24 b) | guest: How to play · Gallery (How to play returns to the lobby) · host: Gallery |
-| Lobby | host invite (C27) | the QR, the big code, Send the link / Copy link — no printed URL |
+| Lobby | host invite (C27) | the QR, the big code, Send the link / Copy the link — no printed URL unless the copy is refused |
 | Lobby | seat tags | you · host · away |
 | The points | host, a phone off 30 s | Sam’s phone is off. Remove → Remove Sam · Keep (4 s) · then: Sam is out of the game. |
 | Lobby | remove | × → Remove Sam · Keep (4 s) |

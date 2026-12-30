@@ -864,11 +864,16 @@ function lengthEstimate(g) {
   }
   return `About ${mins} minutes.`;
 }
-// B28 / B15: the phone's share sheet, with the clipboard as the fallback. Returns 'shared' | 'copied' | null.
-async function shareText(data) {
-  try { if (navigator.share) { await navigator.share(data); return 'shared'; } } catch (e) { return e && e.name === 'AbortError' ? 'shared' : null; }
-  try { await navigator.clipboard.writeText(data.url ? (data.text ? `${data.text} ${data.url}` : data.url) : data.text); return 'copied'; } catch (e) { return null; }
+// B28 / B15: the invite goes out through the phone's share sheet. The link is the end of the text, never the sheet's `url`:
+// an iPhone's Messages has been seen to put another address in place of `url`. Some iPhones open the sheet once and refuse every
+// later try until the page reloads, and used to do it without a word (Dec 30), so a refusal is the caller's to answer.
+// Returns 'shared' (or put away) | 'refused'.
+async function shareInvite(text) {
+  try { await navigator.share({ text }); return 'shared'; } catch (e) { return e && e.name === 'AbortError' ? 'shared' : 'refused'; }
 }
+const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const canText = () => onApple() || /Android|Mobi/.test(navigator.userAgent);
+const smsLink = (text) => `sms:${onApple() ? '&' : '?'}body=${encodeURIComponent(text)}`;   // a new message with the words in it, nobody picked yet
 // B16: the lobby after Play again remembers the game just played
 function lastGameLine(g) {
   const lg = g.lastGame;
@@ -896,17 +901,23 @@ function Lobby() {
       opts.map(([v, label]) => h('button', { 'aria-pressed': String(cur === v), onclick: () => set(key, v) }, label)))
       : h('span', { class: 'seg-static' }, (opts.find(([v]) => v === cur) || [])[1] || ''));
   const n = seated(g).length;
-  const link = net.joinLink(g.code, 'link');
+  const link = net.joinLink(g.code), inviteWords = `Join my table at Closed Caption: ${link}`;   // /g/CODE says by itself that a link brought them
   const flash = (text) => { S.flash = text; render(); clearTimeout(S.flashTimer); S.flashTimer = setTimeout(() => { S.flash = null; if (S.route === 'game') render(); }, 2000); };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); flash('Link copied.'); } catch (e) { /* ignore */ }
+    try { await navigator.clipboard.writeText(link); flash('Link copied.'); } catch (e) { S.inviteBy = 'hand'; render(); }
   };
-  // B15: the invite goes out through the phone's share sheet ("Send the link"); without one, the link is copied
+  // B15: the invite goes out through the phone's share sheet ("Send the link"); without one, the link is copied. Where the sheet
+  // will not open, the same place offers a text message and a copy; where even the copy is refused, the link itself, to press and hold.
+  const canShare = typeof navigator.share === 'function' && !S.inviteBy;
   const invite = async () => {
-    const r = await shareText({ title: 'Closed Caption', text: 'Join my table at Closed Caption:', url: link });
-    if (r === 'copied') flash('Link copied.');
+    if (!canShare) return copy();
+    if (await shareInvite(inviteWords) === 'refused') { S.inviteBy = 'text'; if (S.route === 'game') render(); }
   };
-  const canShare = typeof navigator.share === 'function';
+  const inviteRow = (label) => [
+    h('div', { class: 'row' },
+      S.inviteBy && !S.flash && canText() ? h('a', { class: 'btn-text', href: smsLink(inviteWords) }, 'Text the link') : null,
+      TextBtn(S.flash || (S.inviteBy ? 'Copy the link' : label), invite)),
+    S.inviteBy === 'hand' ? h('p', { class: 'note link' }, link) : null];
   const removeRow = (p) => (S.confirmRemove === p.id ? RemoveAsk(p)
     : h('button', { class: 'x', 'aria-label': `Remove ${shownName(p)}`, onclick: () => askRemove(p) }, '×'));
   const ask = LeaveCtl();   // the same Leave → "Leave the table? Leave · Stay" as every in-room screen; the title steps aside for it
@@ -929,8 +940,8 @@ function Lobby() {
       hostMe
         ? h('div', { class: 'invite' },
           QR(net.joinLink(g.code, 'qr')),   // C27: no printed URL — the QR, the big code and the share control say it
-          h('div', { class: 'row' }, TextBtn(S.flash || (canShare ? 'Send the link' : 'Copy link'), canShare ? invite : copy)))
-        : h('div', { class: 'invite' }, h('div', { class: 'row' }, TextBtn(S.flash || 'Invite', invite)))),
+          inviteRow(canShare ? 'Send the link' : 'Copy the link'))
+        : h('div', { class: 'invite' }, inviteRow('Invite'))),
     h('ul', { class: 'seats', 'aria-label': 'Seats' }, seated(g).map((p) => h('li', null,
       Chip(p.id),
       h('span', { class: 'nm' }, shownName(p), p.id === S.you ? h('span', { class: 'you-tag' }, ' you') : null),
@@ -1828,6 +1839,7 @@ export function boot() {
       if (params.get('draft')) S.draft = params.get('draft');
       if (params.get('error')) { S.error = params.get('error'); S.errorAt = f.now; }
       if (params.get('staged')) { S.staged = params.get('staged').split(','); S.stagedKey = `${f.game.code}:${f.game.round}:${f.game.phase}`; }
+      if (params.get('invite')) S.inviteBy = params.get('invite');   // the share sheet (text) or the copy (hand) refused
       if (params.get('remove')) S.confirmRemove = params.get('remove');   // the host's Remove, asked once
       if (params.get('leave')) S.leaveAsk = f.now;   // the inline "Leave the table?" confirm, for the shots
       if (params.get('steal')) S.stealStage = { key: `${f.game.code}:${f.game.round}:steal`, chipId: params.get('steal') };
