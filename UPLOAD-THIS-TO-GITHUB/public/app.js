@@ -1678,7 +1678,9 @@ function landed(g, m) {
   const p = g && g.players.find((x) => x.id === S.you);
   if (!p) return true;
   if (m.type === 'caption') return g.phase === 'write' && g.cartoon && g.cartoon.id === m.cartoonId ? !!p.wrote : true;   // the writing is over: the next screen says if it ended without theirs
-  return m.at === betStep(g) ? !!(g.myBet && g.myBet.placed) : m.type === 'pass' || (g.captions || []).some((c) => (c.chips || []).some((ch) => ch.placedBy === S.you));
+  if (m.at === betStep(g)) return !!(g.myBet && g.myBet.placed);
+  if (m.type === 'pass' || !(g.captions || []).length || !String(m.at).startsWith(`${g.round}:`)) return true;   // that round's board is gone: nothing here says either way
+  return g.captions.some((c) => (c.chips || []).some((ch) => ch.placedBy === S.you && ch.blind === String(m.at).endsWith(':bets')));
 }
 // The Gallery is open while nothing is being played: in the lobby and at the end. When a game starts it is over.
 const inGallery = () => S.route === 'gallery' && !!S.view && (S.view.phase === 'lobby' || S.view.phase === 'ending');

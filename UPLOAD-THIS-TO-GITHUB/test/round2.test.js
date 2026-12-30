@@ -118,7 +118,7 @@ test('S8: a seat that left mid-game is dropped at the next deal; the deal still 
   assert.equal(t.g.lap, 2);
 });
 
-test('S8: a gone 15-minute phone is pruned at the deal too; a mid-game leaver who returns gets a fresh seat at the lowest score', () => {
+test('S8: a phone off 15 minutes keeps its seat, unseated, and its player comes back with their score; from another phone it is a fresh seat at the lowest', () => {
   const t = new Table({ n: 4, seed: 'prune2' });
   const [nick, sam, dana] = t.pids;
   t.start();
@@ -127,15 +127,22 @@ test('S8: a gone 15-minute phone is pruned at the deal too; a mid-game leaver wh
   assert.equal(t.g.players.find(p => p.id === dana).gone, true);
   playRound(t);
   t.next('scores');
-  assert.ok(!t.g.players.some(p => p.id === dana));
+  assert.ok(t.g.players.find(p => p.id === dana).gone); t.g.players.find(p => p.id === dana).score = 40;
   // Dana comes back by name: a new seat, sitting out this round, at the lowest score
-  const low = Math.min(...t.g.players.map(p => p.score));
-  t.do({ type: 'join', pid: 'p_dana2', name: 'Dana' });
-  const d2 = t.g.players.find(p => p.id === 'p_dana2');
+  const low = Math.min(...t.g.players.filter(p => !p.gone).map(p => p.score));
+  t.do({ type: 'join', pid: 'p_dana_b', name: 'Dana' });
+  const d2 = t.g.players.find(p => p.id === 'p_dana_b');
   assert.equal(d2.score, low);
-  assert.equal(t.view(nick).players.find(p => p.id === 'p_dana2').sittingOut, true);
+  assert.equal(t.view(nick).players.find(p => p.id === 'p_dana_b').sittingOut, true);
   assert.equal(t.g.message.text, 'Dana joined in last place.');
   assert.ok([nick, sam].every(id => t.g.players.some(p => p.id === id)));
+  assert.equal(d2.displayName, 'Dana');                                            // the empty seat does not make her "Dana 2"
+  t.do({ type: 'leave', pid: 'p_dana_b' });
+  playRound(t); t.next('scores');
+  t.do({ type: 'connect', pid: dana });
+  const back = t.view(nick).players.find(p => p.id === dana);
+  assert.deepEqual([back.gone, back.score, back.sittingOut, back.displayName], [false, 40, false, 'Dana']);
+  assert.ok(t.g.players.find(p => p.id === dana).deals >= t.g.lap - 1);
 });
 
 test('S8: join/leave churn mid-round is capped at 16 rows (8 seated + 8 departed) and the array shrinks at the deal', () => {

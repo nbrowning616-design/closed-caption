@@ -222,7 +222,7 @@ const cpLength = (s) => [...String(s || '')].length;
 // "Sam", "Sam 2", "Sam 3"; anything still colliding gets a number. Recomputed whenever the seats change, in seat order.
 const TITLE = /^(the|dr|mr|mrs|ms|miss|sir|lady|aunt|auntie|uncle|grandma|grandpa|big|little|lil|old)$/i;
 function assignDisplayNames(game) {
-  const parts = game.players.map(p => {
+  const parts = [...game.players.filter(seated), ...game.players.filter(p => !seated(p))].map(p => {   // those at the table choose first: an empty seat never makes the Lee who is here "Lee 2"
     const w = String(p.name).trim().split(/\s+/).map(x => x.replace(/\.+$/, '') || x), k = w[1] && TITLE.test(w[0]) ? 2 : 1;   // "The Dude", "Dr Bob", "Uncle Nick": the first word alone is no name
     return { p, first: w.slice(0, k).join(' '), initial: w[k] ? [...w[k]][0].toUpperCase() : null };
   });
@@ -265,11 +265,14 @@ function cleanCareer(c) {
 function connect(game, a, now) {
   const p = player(game, a.pid);
   if (!p) return fail(game, 'Not at this table.');
+  if (p.gone && game.phase !== 'lobby') p.deals = Math.max(p.deals || 0, game.lap - 1);   // back after laps away: they owe one turn to deal, not several
   if (p.gone && game.phase !== 'lobby' && game.phase !== 'write') p.fromRound = Math.max(p.fromRound, game.round + 1);   // back after being gone: next round, or this one while it is still being written
   if (p.gone && game.players.filter(x => seated(x) && x.id !== p.id).length >= MAX_PLAYERS) return fail(game, 'That table is full.');
   if (p.gone && game.players.some(x => x !== p && seated(x) && x.color === p.color)) p.color = freeColor(game);   // back after 15 minutes: the color may have gone to someone new
   if (!game.players.some(x => x.connected)) tableIsBack(game, p, now);
+  const was = p.gone;
   p.connected = true; p.disconnectedAt = null; p.gone = false; delete p.graced;
+  if (was) assignDisplayNames(game);
   if (game.standInFor === p.id && onlyHostMoves(game)) { game.hostId = p.id; game.standInFor = null; }   // back while the stand-in still has nothing under way: the table is theirs again
   resumeWriting(game, now);
   if (a.seen) p.seen = cleanSeen([...(p.seen || []), ...a.seen]);
@@ -315,8 +318,8 @@ function leave(game, a, now) {
   const p = player(game, a.pid);
   if (!p) return fail(game, 'Not at this table.');
   if (game.phase === 'lobby') game.players = game.players.filter(x => x.id !== p.id);
-  else { giveUpSeat(game, p, now); say(game, `${firstName(p)} has left the table.`, now); }
-  assignDisplayNames(game);
+  else { giveUpSeat(game, p, now); p.left = true; say(game, `${firstName(p)} has left the table.`, now); }
+  if (game.phase === 'lobby') assignDisplayNames(game);   // mid-round the board keeps its names
   recolorLobby(game);
 }
 function remove(game, a, now) {
@@ -333,7 +336,7 @@ function remove(game, a, now) {
     giveUpSeat(game, p, now);
     say(game, `${firstName(p)} is out of the game.`, now);
   } else game.players = game.players.filter(x => x.id !== p.id);
-  assignDisplayNames(game);
+  if (game.phase === 'lobby') assignDisplayNames(game);   // mid-round the board keeps its names
   recolorLobby(game);
 }
 
@@ -732,12 +735,13 @@ function nextRoundOrEnd(game, now) {
   pruneGone(game);
   deal(game, now);
 }
-// S8: a seat that left (or has been gone 15 min) is dropped from the array at the round boundary. Nothing downstream
-// needs its row: standings and the ending are built from seated players, chips are cleared by the deal, framed captions
-// carry the author's name as text. A returning phone with that seat's key is simply a new seat (at the lowest score).
+// S8: a seat somebody left (they tapped Leave) is dropped from the array at the round boundary. Nothing downstream needs its
+// row: standings and the ending are built from seated players, chips are cleared by the deal, a beaten caption carries its
+// author's name as text. A seat whose phone is only off (fifteen minutes, or taken out by the host) stays, unseated: when the
+// phone comes back, so does its player, with their score (owner, Dec 29).
 function pruneGone(game) {
-  if (!game.players.some(p => p.gone)) return;
-  game.players = game.players.filter(p => !p.gone);
+  if (!game.players.some(p => p.left)) return;
+  game.players = game.players.filter(p => !p.left);
   game.dealerSeat = Math.max(0, game.players.findIndex(p => p.id === game.dealerId));
   assignDisplayNames(game);
 }

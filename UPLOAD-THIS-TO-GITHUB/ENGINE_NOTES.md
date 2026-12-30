@@ -182,8 +182,8 @@
     nobody has acted; a phone whose socket died 10 min before a deploy holds a 10-min-old seal, and if it is first back and its
     owner taps before the others arrive, the table is back a round or two. Window of seconds, low likelihood, no cheap fix
     (the phones cannot compare copies they cannot read). Left as is.
-12. S8 prune and a returning player: a mid-game leaver who comes back after the next deal is a new seat at the lowest score,
-    not their old score. That is the ruling ("gone for good"); the 15-minute return-to-your-seat still works within the round.
+12. S8 prune and a returning player: someone who tapped Leave and comes back is a new seat at the lowest score ("gone for good").
+    A phone that was only off, or was taken out by the host, keeps its seat (`gone`, not dealt to) and its score all game.
 
 ## Integration pass (Dec 24, qa/e2e.mjs)
 - `act()` now always reschedules the room's timer, even when an action changed nothing (a housekeeping `tick` used to return

@@ -358,7 +358,8 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
 - **Names** are trimmed to 20 code points (format and control characters stripped, whitespace collapsed) on the server, and
   kept as text: the phone renders names and captions with text nodes, never HTML. Removing a player (`remove`) in the
   lobby deletes the seat (its phone gets `kicked`). Mid-game it works on a phone that has been off 30 s (`players[].off`): the seat
-  is given up as by `leave`, but its key still opens it until the next deal, so a phone that was only flat is back in, score and all.
+  is not dealt to or waited for, but it is kept, so a phone that was only flat is back in, score and all. The same goes for a
+  phone off 15 minutes; only `leave` gives a seat up for good.
 
 Added by the integration pass (Dec 24 2026, e2e):
 - **The invite link is `/g/<CODE>`.** The server serves `index.html` there; the phone reads the code from the path (or `?code=`)
