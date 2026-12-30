@@ -1009,3 +1009,16 @@ test('ws: a caption still at "Fix the spelling?" when the clock ends is filed, a
   assert.equal(room.game.subs[host.seat.pid], 'He has teh briefcase.'); assert.equal(room.game.timerPaused, true);
   host.close();
 });
+
+test('restore: the time the server was down is held against nobody, neither those who were on nor those already off', async () => {
+  const E = require('../engine');
+  const { code, phones, host } = await table(3), room = S.rooms.get(code);
+  await host.ack(host.send({ type: 'start' })); await host.stateWhere(g => g.phase === 'write');
+  phones[2].close(); await host.stateWhere(g => g.players.some(p => !p.connected));
+  const real = Date.now, data = S.seal(room), pid = room.game.players[2].id; let back;
+  try { Date.now = () => real() + 25 * 60000; back = await restartWith(code, phones, data); } finally { Date.now = real; }
+  const now = S.rooms.get(code), p = now.game.players.find(x => x.id === pid);
+  assert.equal(now.game.players.length, 3); assert.ok(!p.gone);
+  for (const x of now.game.players) assert.ok(!x.gone && x.fromRound <= 1, 'everyone is still in the round');
+  assert.ok(E.GONE_MS > 0); void back; phones.forEach(x => x.close());
+});

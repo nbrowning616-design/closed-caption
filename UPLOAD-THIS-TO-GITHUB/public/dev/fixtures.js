@@ -126,6 +126,7 @@ const roundOf = (list) => { const t = {}; for (const c of list) for (const p of 
 const scoresView = (list, o = {}) => { const rs = Object.assign({ p_nick: 0, p_sam: 0, p_dana: 0, p_lee: 0, p_mia: 0 }, roundOf(list)); const b = { p_nick: 14, p_sam: 11, p_dana: 17, p_lee: 6, p_mia: 9 };
   return base(Object.assign({ phase: 'scores', flipped: true, nextDealerId: 'p_dana', lastRound: false, captions: list, roundScores: rs, players: SEATS(Object.fromEntries(Object.keys(P).map((k) => [k, { score: b['p_' + k] + (rs['p_' + k] || 0) }]))) }, o)); };
 
+const offline = (game, ...ids) => { for (const p of game.players) if (ids.includes(p.id)) Object.assign(p, { connected: false, away: true, off: true }); return game; };
 const youNick = (game) => ({ you: 'p_nick', now: T0, game });
 const youDana = (game) => ({ you: 'p_dana', now: T0, game });
 const youSam = (game) => ({ you: 'p_sam', now: T0, game });
@@ -377,6 +378,10 @@ export const fixtures = {
   scores_dealer: youSam(scoresView(mineOf(settle(beatenCaptions(), 'p_sam', AUTHORS), 'p_sam'))),
   scores_you: youDana(scoresView(mineOf(settle(beatenCaptions(), 'p_sam', AUTHORS), 'p_dana'))),
   scores_last: youSam(scoresView(mineOf(settle(beatenCaptions(), 'p_sam', AUTHORS), 'p_sam'), { lap: 2, laps: 2, round: 10, nextDealerId: null, lastRound: true })),
+  // Mia's phone has been off a while: the host may take her seat out of the game
+  scores_off: youNick(offline(scoresView(settle(roundCaptions('late'), 'p_sam', AUTHORS)), 'p_mia')),
+  scores_off_ask: Object.assign(youNick(offline(scoresView(settle(roundCaptions('late'), 'p_sam', AUTHORS)), 'p_mia')), { params: 'remove=p_mia' }),
+  votes_away: youNick(offline(base({ phase: 'votes', flipped: true, dealerAway: true, moverId: 'p_nick', message: { text: 'Sam’s phone has gone quiet.', at: T0 - 1000 }, captions: settle(roundCaptions('late'), 'p_sam', AUTHORS) }), 'p_sam')),
   scores_leave: Object.assign(youNick(scoresView(settle(roundCaptions('late'), 'p_sam', AUTHORS))), { params: 'leave=1' }),
 
   // ---- ending (three screens: the verdicts · the vote · the last screen) ----
@@ -411,6 +416,7 @@ export const fixtures = {
     return {
       // Screen 1: the verdicts, with the standings folded in (B33) and the winner's best fake (B32b)
       ending_verdicts: g(0),
+      ending_verdicts_tied: g(0, { ending: Object.assign({}, ending, { standings: ending.standings.map((s, i) => (i === 1 ? Object.assign({}, s, { score: ending.standings[0].score }) : s)) }) }),
       ending_verdicts_guest: Object.assign({}, g(0), { you: 'p_lee' }),
       ending_verdicts_shared: g(0, { ending: Object.assign({}, ending, { winnerIds: ['p_dana', 'p_nick'] }) }),
       // Screen 2: the vote between the night's best two or three, while it is open; skipped with fewer
@@ -507,6 +513,8 @@ export const fixtures = {
       votes_eight: { you: 'p_sam', now: T0, game: g8({ phase: 'votes', flipped: true, captions: caps8('settled') }) },
       scores_eight: (() => { const c = caps8('settled'); const rs = Object.assign(Object.fromEntries(E.map((p) => [p.id, 0])), roundOf(c));
         return { you: 'p_sam', now: T0, game: g8({ phase: 'scores', flipped: true, nextDealerId: 'p_dana', lastRound: false, captions: c, roundScores: rs, players: seats8(Object.fromEntries(E.map((p) => [p.id, { score: scores8[p.id] + rs[p.id] }]))) }) }; })(),
+      scores_eight_off: (() => { const c = caps8('settled'); const rs = Object.assign(Object.fromEntries(E.map((p) => [p.id, 0])), roundOf(c));
+        return youNick(offline(g8({ phase: 'scores', flipped: true, nextDealerId: 'p_dana', lastRound: false, captions: c, roundScores: rs, players: seats8(Object.fromEntries(E.map((p) => [p.id, { score: scores8[p.id] + rs[p.id] }]))) }), 'p_mia', 'p_omar')); })(),
     };
   })(),
 };

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'public', 'net.js'), 'utf8').replace(/^export /gm, '');
-const API = '{ on, store, send, hello, leaveRoom, takeOver, reconnectNow, codeFromUrl, carried }';
+const API = '{ on, store, send, hello, leaveRoom, takeOver, reconnectNow, codeFromUrl, carried, unanswered }';
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 function storage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -189,4 +189,16 @@ test('net: a full or switched-off localStorage falls back to this page’s memor
   const p = page({ disk: new Proxy(disk, { get: (o, k) => (k === 'setItem' ? () => { throw new Error('full'); } : o[k]) }) });
   p.net.store.set('cc.name', 'New'); assert.equal(p.net.store.get('cc.name'), 'New');
   p.net.store.del('cc.name'); assert.equal(p.net.store.get('cc.name', 'none'), 'none');
+});
+
+test('net: a tap too old to send again is reported only once the table has said how it stands', async () => {
+  const p = await seated(); const order = []; p.net.on('state', () => order.push('state')); p.net.on('dropped', () => order.push('dropped'));
+  p.net.send({ type: 'caption', text: 'x' }); assert.deepEqual(p.net.unanswered().map((m) => m.type), ['caption']);
+  const real = Date.now;
+  try {
+    Date.now = () => real() + 16000; p.net.reconnectNow(); await up(p);
+    p.sock.say({ type: 'welcome', boot: 'B1', build: 'b1' }); p.sock.seat();
+  } finally { Date.now = real; }
+  assert.deepEqual(order, ['state', 'dropped']); assert.equal(p.net.unanswered().length, 0);
+  assert.equal(p.sock.types().includes('caption'), false);
 });

@@ -449,3 +449,64 @@ test('housekeeping: a tick that comes due between an action and the scheduling a
   const n = E.nextDeadline(t.g, due);
   assert.ok(!n || n.at > due, 'and it does not fire again');
 });
+
+/* ── the last pass, Dec 29 ── */
+test('remove: between or during rounds the host may take out someone whose phone has been off a while; back is back in', () => {
+  const t = new Table({ n: 4, seed: 'remove' }); t.start();
+  const [nick, sam, dana, lee] = t.pids;
+  t.do({ type: 'disconnect', pid: lee });
+  assert.equal(t.try({ type: 'remove', by: nick, pid: lee }), 'Lee is here.');               // only just off
+  t.tick(E.DEALER_AWAY_MS - 1); assert.equal(t.view(nick).players[3].off, false);
+  const d = E.nextDeadline(t.g, t.now); assert.deepEqual(d.action, { type: 'tick' });
+  t.beat(); assert.equal(t.g.changed, true, 'the moment is broadcast');
+  assert.equal(t.view(nick).players[3].off, true);
+  assert.equal(t.try({ type: 'remove', by: sam, pid: lee }), 'Only the host can do that.');
+  assert.equal(t.try({ type: 'remove', by: nick, pid: sam }), 'Sam is here.');
+  assert.equal(t.try({ type: 'remove', by: nick, pid: nick }), 'The host stays.');
+  t.g.players[3].score = 7;
+  t.do({ type: 'remove', by: nick, pid: lee });
+  assert.equal(t.g.message.text, 'Lee is out of the game.');
+  assert.equal(t.view(nick).players[3].gone, true); assert.equal(t.view(nick).players[3].off, false);
+  t.do({ type: 'connect', pid: lee });                                                       // the phone was only flat
+  assert.equal(t.view(nick).players[3].gone, false); assert.equal(t.g.players[3].score, 7);
+  assert.equal(t.view(lee).players[3].sittingOut, false, 'the writing is still open: in it at once');
+  void dana;
+});
+test('remove: the dealer taken out never stops the round; the deal goes on to the next seat', () => {
+  const t = new Table({ n: 4, seed: 'remove dealer' }); t.start(); t.writeAll();
+  const [nick, sam] = t.pids; assert.equal(t.dealer, nick);
+  t.do({ type: 'disconnect', pid: nick }); t.tick(E.GONE_MS); assert.equal(t.host, sam);     // the host changed hands long ago
+  t.do({ type: 'connect', pid: nick }); t.do({ type: 'disconnect', pid: nick }); t.tick(E.DEALER_AWAY_MS);
+  t.do({ type: 'remove', by: sam, pid: nick });
+  assert.equal(t.view(sam).dealerAway, true); t.do({ type: 'move_on', pid: sam }); assert.equal(t.g.phase, 'bets');
+});
+test('writing: someone back after fifteen minutes is in the round while it is still being written', () => {
+  const t = new Table({ n: 4, seed: 'solo', timer: 0 }); t.g.settings.timer = 0; t.start();
+  for (const p of t.pids.slice(1)) t.do({ type: 'disconnect', pid: p });
+  t.tick(E.GONE_MS + 1); assert.ok(t.g.players.slice(1).every(p => p.gone));
+  for (const p of t.pids.slice(1)) t.do({ type: 'connect', pid: p });
+  assert.equal(t.active().length, 4);
+});
+test('a new player who is the first one at an empty table takes nothing from those who were there', () => {
+  const t = new Table({ n: 1, seed: 'early guest' }), [nick] = t.pids;
+  t.do({ type: 'disconnect', pid: nick }); t.now += 20 * 60000;
+  t.do({ type: 'join', pid: 'p_new', name: 'Kim' });
+  assert.ok(t.g.players.some(p => p.id === nick)); assert.equal(t.host, 'p_new');            // standing in
+  t.do({ type: 'connect', pid: nick }); assert.equal(t.host, nick);
+});
+test('the grace for a table coming back is given once per absence, not each time the last phone blinks', () => {
+  const t = new Table({ n: 3, seed: 'blink' }); t.start(); t.writeAll();
+  const [nick, sam, dana] = t.pids; assert.equal(t.dealer, nick);
+  t.do({ type: 'disconnect', pid: nick }); t.do({ type: 'disconnect', pid: dana });
+  for (let i = 0; i < 4; i++) { t.tick(20000); t.do({ type: 'disconnect', pid: sam }); t.tick(1000); t.do({ type: 'connect', pid: sam }); }
+  t.tick(E.BACK_GRACE_MS + E.DEALER_AWAY_MS - 4 * 21000 + 21000);
+  assert.equal(t.view(sam).dealerAway, true);
+});
+test('names: a title or an article keeps the word after it; no trailing full stops; "constructor" is a name', () => {
+  const t = new Table({ n: 3, seed: 'names' });
+  const show = (names) => { t.g.players.forEach((p, i) => { p.name = names[i]; }); E._.assignDisplayNames(t.g); return t.g.players.map(p => p.displayName); };
+  assert.deepEqual(show(['The Dude', 'Dr. Bob', 'Uncle Nick B.']), ['The Dude', 'Dr Bob', 'Uncle Nick']);
+  assert.deepEqual(show(['Mary Ann', 'The', 'J.']), ['Mary', 'The', 'J']);
+  assert.deepEqual(show(['Uncle Nick', 'Uncle Sam', 'Nick']), ['Uncle Nick', 'Uncle Sam', 'Nick']);
+  t.start(); t.do({ type: 'join', pid: 'p_c', name: 'constructor' }); assert.equal(t.g.players[3].score, 0);
+});

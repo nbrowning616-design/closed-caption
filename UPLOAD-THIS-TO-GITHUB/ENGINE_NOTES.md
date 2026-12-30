@@ -5,7 +5,7 @@
   `public/index.html`; `/healthz`, `/ping` (204), `/build.json`, `/status`, `/stats?k=<STATS_KEY>`.
 - Env: `RESTORE_KEY` (seals the room copies; warns and uses `dev` if unset), `DATA_DIR` (store.js Gallery + stats.js),
   `STATS_KEY` (`/stats`, `/upgrades`), `RENDER_GIT_COMMIT` (Render sets it; becomes `BUILD`, else the boot time).
-- Tests: `npm test` = `node --test test/` (209 tests, ~40 s). `test/sim.js` is the pretend table with a fake clock; use it
+- Tests: `npm test` = `node --test test/` (217 tests, ~40 s). `test/sim.js` is the pretend table with a fake clock; use it
   for new engine tests. `test/rulings.test.js` holds the review-round-1 rulings (R1–R15, message lines, hygiene);
   `test/round2.test.js` the round-2 ones (S3, S5, S8, ENG 14); `test/reveal.test.js` the
   Dec 29 reveal (steps, holds, votes, which fakes beat the real one, upgrades); `test/framing.test.js` the end-of-game vote, the

@@ -40,7 +40,7 @@ export function dateLine(at) {
 }
 export function creditLine(entry, kind = 'framed') {
   const who = (entry && entry.author) || 'Someone';
-  if (kind === 'best') return `${who} · best fake of the night · ${dateLine(entry && entry.at)}`;
+  if (kind === 'best') { const n = Number(entry && entry.fooled); return `${who} · ${n > 0 ? `fooled ${numWord(n)} · ` : ''}${dateLine(entry && entry.at)}`; }
   const table = Array.isArray(entry && entry.table) ? entry.table.filter(Boolean) : [];
   // The table's night is dated ("December 26"); an older entry that carries only its month keeps the month form.
   if (table.length) return `${who} · ${dateLine(entry.at)} · with ${listNames(table)}`;
@@ -49,9 +49,7 @@ export function creditLine(entry, kind = 'framed') {
 // The plain-text form, the last fallback and the text beside the picture.
 export function shareLine(entry, kind = 'framed') {
   if (kind === 'best') {
-    const n = Number(entry.fooled);
-    const tail = n > 0 ? `Fooled ${numWord(n)} at Closed Caption.` : 'Closed Caption.';
-    return `“${entry.caption}” — ${creditLine(entry, 'best')}. ${tail} ${location.origin}/`;
+    return `“${entry.caption}” — ${creditLine(entry, 'best')}. Closed Caption. ${location.origin}/`;
   }
   return `“${entry.caption}” — ${creditLine(entry)}. Framed at Closed Caption. ${location.origin}/`;
 }

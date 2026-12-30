@@ -93,7 +93,7 @@ Rules of the view:
 { "type": "pass", "cid": "…" }                                         // late chips: keep my chip
 { "type": "finale_vote", "cid": "…", "cartoonId": 878, "caption": "…" }
 { "type": "move_on", "cid": "…", "from": "read" }                      // host, when dealerAway; from: as in `next`
-{ "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host (lobby) 
+{ "type": "remove", "cid": "…", "pid": "p_ef56" }                      // host: anyone in the lobby; mid-game, someone `off` 
 { "type": "play_again", "cid": "…" }                                   // host, from ending
 { "type": "leave", "cid": "…" }
 { "type": "restore", "cid": "…", "data": "<sealed>" }
@@ -136,9 +136,12 @@ This replaces framing in the round, Caption of the Night and its shared ties; th
   next lobby's `lastGame.nightWinner` is the framed caption or null.
 - **Rating.** +4 for each fake that beat the real caption, at most 3 counted, framed or not (`rating.js` `FRAMED_BONUS` /
   `FRAMED_CAP`). Ratings, games played and lines seen carry through Play again on the server.
-- **The deal** is counted per player: a lap ends when everyone seated has dealt in it, whichever seat the host has. A phone off 2+
-  minutes is passed over while someone else still has a turn in the lap, then gets its turn. A late joiner starts level with the
+- **The deal** is counted per player: a lap ends when everyone seated has dealt in it, whichever seat the host has. A phone off 30 s
+  or more (`DEALER_AWAY_MS`) is passed over while someone else still has a turn in the lap, then gets its turn. A late joiner starts level with the
   laps already finished.
+- **Back during the writing.** Someone who was gone (15 minutes, or removed) and returns while captions are still being written is in
+  that round; at any later step, in the next one. A new player who is the first at an empty table takes nothing from those who were
+  there (`tableIsBack`), and a restored copy holds the time the server was down against nobody.
 - **No frozen writing.** If nobody at the table is in the round during `write` (all away 15 minutes and back, or only late joiners
   left), a new cartoon is dealt in the same round with everyone in: "New cartoon. Everyone is in."
 - **Skips.** Only players in the round count, for the votes and for the half that is needed; someone leaving can complete it.
@@ -250,8 +253,7 @@ The engine/server implements exactly these; the client builds to them. Everythin
   count drops under six before Start, still untouched). A host's `settings { length }` marks the length as chosen
   (`settings.lengthChosen: true` in the view) and the default never overrides it again; `play_again` keeps the choice.
   The view carries `estimateMin` (integer minutes, lobby only, `null` elsewhere) computed server-side with the ballot's
-  formula: `rounds × (timer + 1.5 + players/3)` minutes, where `rounds` = laps × max(3, seated) (`to20`: 6, as the client
-  used), `timer` = the writing clock in minutes (no timer counts as 2), `players` = max(3, seated) (20 s per player), rounded
+  formula: `rounds × (timer + 1.5 + players/3)` minutes, where `rounds` = laps × max(3, seated) (`to20`: 4), `timer` = the writing clock in minutes (no timer counts as 2), `players` = max(3, seated) (20 s per player), rounded
   to the nearest 5 and at least 5. The client shows "About {estimateMin} minutes." and drops its own formula.
 - **B16 — the lobby remembers the last game.** After `play_again` the view carries `lastGame` (lobby only; `null` in a first
   lobby and from Start onward): `{ "winnerNames": ["Nick"], "nightWinner": { "author": "Dana", "caption": "…", "cartoonId": 878, "image": "card_878.jpg", "table": ["Nick","Sam"], "at": <ms> } | null }`.
@@ -331,14 +333,14 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
   its seat. Which copy wins: "The connection". Copies older
   than 6 h are refused. The sealed copy is AES-256-GCM (authenticated, and unreadable on the phone: it holds the real caption
   and every bet), keyed from `RESTORE_KEY`.
-- **Pings.** The phone's `{type:'ping'}` gets `{type:'pong'}`. The server also sends `{type:'ping'}` every 25 s (ignore it or
+- **Pings.** The phone's `{type:'ping'}` gets `{type:'pong'}`. The server also sends `{type:'ping'}` every 15 s (ignore it or
   use it as a liveness signal) and drops a socket that misses a protocol-level pong.
 - **cid dedupe** is per seat (pid + cid), last 500 per room (the last 200 travel in the sealed copy, S2). A repeated cid gets an `ack` and
   nothing else. A `caption` answered with `caption_check` is not recorded: the re-send (with `fix` or `keep`) may reuse the cid.
 - **`message`** is `null` or `{ "text": "The table skipped that one.", "at": <ms> }`. Lines used: "The table skipped that one.",
   "Nobody wrote. New cartoon.", "Nick takes Sam’s chip.", "Sam is hosting now." (the full list: R13, below)
 - **Extra view fields** (additive): `players[].gone` (left or away 15 min; not seated, kept for names and standings),
-  `players[].sittingOut` (joined mid-round; in from the next round), `moverId` (whose phone shows "Move on without <dealer>":
+  `players[].sittingOut` (joined mid-round; in from the next round), `players[].off` (mid-game, phone off 30 s: the host may `remove`), `moverId` (whose phone shows "Move on without <dealer>":
   the host's, or when the host *is* the away dealer or is off, the first seated phone that is on), `ending.verdicts[].extra`
   (an optional second line: new title / upset / favorite lost), `ending.verdicts[].lineKeys` (append to `cc.career.seenLines`).
 - **`captions[].points[].why`** ∈ `blind` (+2), `blind_fd` (+5), `late` (+1), `writer` (+2 per chip), `revenge` (+4)
@@ -354,8 +356,9 @@ Made by the engine/server build (Dec 24 2026) where the shapes above left someth
   twice ("One framed a night", above).
 - **Ending.** Only the host taps through; `play_again` keeps settings and seats (gone players dropped).
 - **Names** are trimmed to 20 code points (format and control characters stripped, whitespace collapsed) on the server, and
-  kept as text: the phone renders names and captions with text nodes, never HTML. Removing a player (`remove`) works in the lobby
-  only; the removed phone gets `kicked`.
+  kept as text: the phone renders names and captions with text nodes, never HTML. Removing a player (`remove`) in the
+  lobby deletes the seat (its phone gets `kicked`). Mid-game it works on a phone that has been off 30 s (`players[].off`): the seat
+  is given up as by `leave`, but its key still opens it until the next deal, so a phone that was only flat is back in, score and all.
 
 Added by the integration pass (Dec 24 2026, e2e):
 - **The invite link is `/g/<CODE>`.** The server serves `index.html` there; the phone reads the code from the path (or `?code=`)

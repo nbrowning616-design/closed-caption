@@ -19,7 +19,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const BOOT = crypto.randomBytes(4).toString('hex');            // changes on every restart; phones tell a restart from a closed room
 const PUBLIC = path.join(__dirname, 'public');
 const INDEX = path.join(PUBLIC, 'index.html');
-const HEARTBEAT_MS = 25000, SEAL_EVERY_MS = 20000, ROOM_IDLE_MS = 60 * 60000, CIDS_KEPT = 500, MAX_ROOMS = 2000;
+const HEARTBEAT_MS = 15000, SEAL_EVERY_MS = 20000, ROOM_IDLE_MS = 60 * 60000, CIDS_KEPT = 500, MAX_ROOMS = 2000;
 const SEAL_CIDS = 200;                                          // S2: the sealed copy carries the last 200 cids (the outbox replays at most 15 s)
 const RESTORE_WINDOW_MS = 60000;                                // after a restart, a newer copy may still replace an older one this long, even once someone has acted
 const TEST_HOOKS = process.env.TEST_HOOKS === '1';              // GET /__test/mute?pid=&ms= (e2e only; never set in production)
@@ -147,7 +147,9 @@ function pageFor(req, code) {
 }
 function sendIndex(req, res) {
   const code = req.params && req.params.code !== undefined ? cleanCode(req.params.code) : null;
-  const html = pageFor(req, code);
+  // The page names the room's host: addresses that keep trying codes get it without the name, like the hello's own limit
+  const guess = code && !rooms.has(code) && limited(addressOf(req), 'guesses', GUESS_LIMIT);
+  const html = pageFor(req, guess || (code && overLimit(addressOf(req), 'guesses', GUESS_LIMIT)) ? null : code);
   if (!html) return res.status(503).type('text').send('The app is not built yet.');
   res.set('Cache-Control', 'no-cache').type('html').send(html);
 }
@@ -362,6 +364,7 @@ function limited(ip, kind, lim) {
   list.push(t);
   return false;
 }
+const overLimit = (ip, kind, lim) => { const e = limits.get(ip), t = now(); return !!e && e[kind].filter(at => t - at < lim.ms).length >= lim.n; };
 setInterval(() => {   // forget quiet addresses
   const t = now();
   for (const [ip, e] of limits) if (!e.creates.some(at => t - at < CREATE_LIMIT.ms) && !e.guesses.some(at => t - at < GUESS_LIMIT.ms)) limits.delete(ip);
@@ -506,7 +509,12 @@ function restore(ws, msg) {
     room.cidSet = new Set(room.cids);
     room.restoredAt = now(); room.sealedAt = plain.sealedAt;
     room.beatSynced = 0;   // Store.add dedupes, so re-adding tonight's frames after a restart is safe and keeps the store whole
-    for (const p of room.game.players) if (p.connected) { p.connected = false; p.disconnectedAt = now(); }   // nobody is back yet
+    // The table's time stood still while the server was down (a free host sleeps through a dinner break): those who were on are
+    // off from now, and those already off have been so no longer than they had when the copy was made
+    const slept = Math.max(0, now() - plain.sealedAt);
+    for (const p of room.game.players) {
+      if (p.connected) { p.connected = false; p.disconnectedAt = now(); } else if (p.disconnectedAt) p.disconnectedAt += slept;
+    }
     freshClocks(room.game);
     if (cur) carryOver(cur, room);
     log('room', code, cur ? 'restored from a newer copy' : 'restored', room.game.phase, 'round', room.game.round);

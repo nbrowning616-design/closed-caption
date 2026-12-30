@@ -84,7 +84,7 @@ function steps() {
       v: view({ phase: 'stolen', captions: captions(2), myBet: { placed: true, chips: ['k4', 'k4'] }, stolen: { chipId: 'c1', fromId: 'p_dana', captionKey: 'k3' }, players: players({ p_you: { placed: true, chipsLeft: 0 }, p_nick: { placed: true, chipsLeft: 1 }, p_dana: { placed: true, chipsLeft: 1 }, p_sam: { placed: true, chipsLeft: 1 } }) }) },
     { ms: 11000, fresh: true, idea: 'The Closed Caption turns from red to green. It could still be real or fake.',
       v: view({ phase: 'flip', flipped: true, captions: captions(2).map((c) => (c.faceDown ? Object.assign(c, { text: 'Nobody told him the Nobel was a banquet.' }) : c)), players: players({ p_you: { chipsLeft: 0 }, p_nick: { chipsLeft: 1 } }) }) },
-    { ms: 11000, idea: 'Kept a chip? Bet it now, still in secret. It pays less, because you know more.',
+    { ms: 11000, idea: 'Kept a chip? Bet it now. It stays hidden until everyone is done, and pays 1 point.',
       clock: 20000, v: view({ phase: 'late', flipped: true, captions: captions(3), myBet: { placed: true, chips: [] }, players: players({ p_you: { chipsLeft: 0, placed: true }, p_nick: { chipsLeft: 1, placed: true }, p_dana: { chipsLeft: 1 }, p_sam: { chipsLeft: 1 } }) }) },
     { ms: 11000, fresh: true, idea: 'Then the real caption, in black and gold. An early chip on it pays 2, or 5 if it was the hidden one. A late chip pays 1.',
       v: view({ phase: 'real', flipped: true, captions: captions(4) }) },

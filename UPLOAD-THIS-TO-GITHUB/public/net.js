@@ -52,7 +52,7 @@ export function viaFromUrl() {
 // The server names its build in `welcome`. A page from before an update may not know a step of the game the server now has, so
 // it reloads: once per build and tab (cc.reloaded), so two servers in the middle of an update can never keep it reloading.
 // What was under way comes along in cc.carry: the table it was joining, the unacked messages, and what the app adds (the draft).
-const inTab = (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) || d; } catch (e) { return d; } };
+export const inTab = (k, d) => { try { return JSON.parse(sessionStorage.getItem(k)) || d; } catch (e) { return d; } };
 function staleBuild(build) {
   const mine = window.CC_BUILD;
   if (!build || !mine || mine.startsWith('__') || build === mine) return false;
@@ -86,7 +86,7 @@ const CID_RUN = Math.random().toString(36).slice(2, 8);
 // goes out before this socket has its seat there (`seated`), so what is tapped during a restart waits for the table to be back.
 const outbox = carried && Array.isArray(carried.outbox) ? carried.outbox : [];
 const OUTBOX_MAX_AGE = 15000;   // a message older than this is not replayed on a reconnect (REVIEW_ENG 1)
-const DEAD_AFTER = 40000;       // no message from the server for this long = a dead socket (REVIEW_ENG 2)
+const DEAD_AFTER = 15000;       // no message from the server for this long = a dead socket (it answers a ping every 10 s): nobody watches a frozen screen while the table bets
 const CONNECT_MS = 10000;       // a handshake with no reply for this long is abandoned (REVIEW3_ENG N2)
 let backoff = 500;
 let heartbeat = null;
@@ -130,10 +130,13 @@ function expectAnswer(cid) {
 }
 function forgetSent(cid) { const i = outbox.findIndex((o) => o.cid === cid); if (i >= 0) outbox.splice(i, 1); }
 
+let lapsed = [];
+// What was tapped on this table and has no answer yet: the app keeps showing it as done
+export const unanswered = () => outbox.map((o) => o.msg);
 function flushOutbox() {
   const now = Date.now();
-  // An entry past its age is not replayed; the app is told, so a caption or a bet that never landed is explained (S10)
-  for (let i = outbox.length - 1; i >= 0; i--) if (now - outbox[i].at > OUTBOX_MAX_AGE) { const [o] = outbox.splice(i, 1); emit('dropped', o); }
+  // An entry past its age is not replayed. Whether it had landed (only its answer was lost) shows in the table's next state
+  for (let i = outbox.length - 1; i >= 0; i--) if (now - outbox[i].at > OUTBOX_MAX_AGE) lapsed.push(...outbox.splice(i, 1));
   for (const o of outbox) if (o.room === seated) raw(o.msg);
 }
 
@@ -211,7 +214,7 @@ export const socketState = () => (ws && ws.readyState === 1 ? 'open' : ws && ws.
 
 export function disconnect() {
   closedByUs = true; want = null; room = null; seated = null; parked = false;
-  outbox.length = 0;        // what was not acked belonged to the room just left
+  outbox.length = 0; lapsed = [];   // what was not acked belonged to the room just left
   clearInterval(heartbeat); clearTimeout(reconnectTimer);
   if (ws) { try { ws.close(); } catch (e) { /* ignore */ } }
   ws = null;
@@ -319,6 +322,7 @@ function handle(m) {
       }
       rememberFromView(m);
       emit('state', m);
+      for (const o of lapsed.splice(0)) emit('dropped', o);   // S10
       break;
     }
     case 'gallery':

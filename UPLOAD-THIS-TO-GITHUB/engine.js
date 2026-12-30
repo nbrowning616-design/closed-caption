@@ -33,7 +33,7 @@ const HOLD_FLIP_MS = 5000;                               // the full-screen Clos
 const HOLD_REAL_MS = 6000;                               // the full-screen real caption: two seconds of nothing, then the answer
 const AWAY_WAIT_MS = 12000;                              // a phone that's off is waited on this long in the betting, not a whole clock
 const AWAY_WAIT_WRITE_MS = 25000;                        // R14: longer during the writing (an iOS app switch is longer than 12 s)
-const DEALER_AWAY_MS = Number(process.env.DEALER_AWAY_MS) > 0 ? Number(process.env.DEALER_AWAY_MS) : 120000;   // the dealer's socket closed this long → the host may move on (env: tests only)
+const DEALER_AWAY_MS = Number(process.env.DEALER_AWAY_MS) > 0 ? Number(process.env.DEALER_AWAY_MS) : 30000;   // a phone off this long (two minutes until Dec 29; owner: "carry on sooner") → the host may move on without the dealer, the deal passes it by, and the host may remove it (env: tests only)
 const BACK_GRACE_MS = 45000;                             // the first phone back to a table everyone had left (a break, a restart) waits this long for the rest
 const GONE_MS = 15 * 60000;                              // disconnected this long → gone (seat freed, host passes)
 const HOST_AWAY_MS = 60000;                              // the host's phone off this long where only the host has a button (the lobby, the last screen) → the next phone hosts
@@ -78,6 +78,7 @@ const activePlayers = (game) => game.players.filter(p => active(game, p));
 const awayWait = (game) => (game.phase === 'write' ? AWAY_WAIT_WRITE_MS : AWAY_WAIT_MS);
 const on = (p, now, game) => p.connected || (!!p.disconnectedAt && now - p.disconnectedAt < (game ? awayWait(game) : AWAY_WAIT_MS));
 const offFor = (p, now) => (p.connected || !p.disconnectedAt ? 0 : now - p.disconnectedAt);
+const isOff = (p, now) => seated(p) && offFor(p, now) >= DEALER_AWAY_MS;
 const majority = (n) => Math.floor(n / 2) + 1;
 const say = (game, text, now) => { game.message = { text, at: now }; };
 const chipsOf = (game, pid) => game.chips.filter(c => c.placedBy === pid);
@@ -138,6 +139,7 @@ function createGame(opts = {}) {
     nextUpNow: null,
     standInFor: null,       // the host whose phone went off in the lobby or on the last screen, while another stands in
     dealerAwayNow: false,   // kept on the game so the moment the dealer counts as away is a change (and is broadcast)
+    offNow: [],             // the same for everyone whose phone has been off that long: the host may remove them
     error: null, changed: false,
   };
 }
@@ -179,7 +181,7 @@ function join(game, a, now) {
   if (!name) return fail(game, 'Enter your name.');
   const scores = game.players.filter(seated).map(p => p.score);
   // Level with last place; someone back after leaving gets no more than they left with, and no second turn to deal
-  const was = game.phase === 'lobby' ? null : (game.leavers || {})[name.toLowerCase()];
+  const was = game.phase === 'lobby' ? null : leaverOf(game, name);
   const lowest = game.phase === 'lobby' || !scores.length ? 0 : Math.min(...scores, was ? was.score : Infinity);
   const p = {
     id: a.pid, name, displayName: name, color: freeColor(game), score: lowest, fooled: 0, fooledPeople: 0, beat: 0, gamesHere: 0,
@@ -189,6 +191,7 @@ function join(game, a, now) {
     fromRound: game.phase === 'lobby' ? 0 : game.round + 1,   // mid-game: in from the next round
     joinedAt: now,
   };
+  if (!game.players.some(x => x.connected)) tableIsBack(game, null, now);   // someone new is the first one here: nobody loses the table for having been off meanwhile
   game.players.push(p);
   assignDisplayNames(game);
   if (!game.hostId) game.hostId = p.id;
@@ -217,8 +220,12 @@ const cleanName = (s) => cleanText(s, NAME_MAX);
 const cpLength = (s) => [...String(s || '')].length;
 // R15: what the table calls each player. First names alone; when two share one, "Sam B" (a second word was given) or
 // "Sam", "Sam 2", "Sam 3"; anything still colliding gets a number. Recomputed whenever the seats change, in seat order.
+const TITLE = /^(the|dr|mr|mrs|ms|miss|sir|lady|aunt|auntie|uncle|grandma|grandpa|big|little|lil|old)$/i;
 function assignDisplayNames(game) {
-  const parts = game.players.map(p => { const w = String(p.name).trim().split(/\s+/); return { p, first: w[0], initial: w[1] ? [...w[1]][0].toUpperCase() : null }; });
+  const parts = game.players.map(p => {
+    const w = String(p.name).trim().split(/\s+/).map(x => x.replace(/\.+$/, '') || x), k = w[1] && TITLE.test(w[0]) ? 2 : 1;   // "The Dude", "Dr Bob", "Uncle Nick": the first word alone is no name
+    return { p, first: w.slice(0, k).join(' '), initial: w[k] ? [...w[k]][0].toUpperCase() : null };
+  });
   const byFirst = new Map();
   for (const x of parts) { const k = x.first.toLowerCase(); if (!byFirst.has(k)) byFirst.set(k, []); byFirst.get(k).push(x); }
   const used = new Set();
@@ -258,11 +265,11 @@ function cleanCareer(c) {
 function connect(game, a, now) {
   const p = player(game, a.pid);
   if (!p) return fail(game, 'Not at this table.');
-  if (p.gone && game.phase !== 'lobby') p.fromRound = Math.max(p.fromRound, game.round + 1);   // back after being gone: next round
+  if (p.gone && game.phase !== 'lobby' && game.phase !== 'write') p.fromRound = Math.max(p.fromRound, game.round + 1);   // back after being gone: next round, or this one while it is still being written
   if (p.gone && game.players.filter(x => seated(x) && x.id !== p.id).length >= MAX_PLAYERS) return fail(game, 'That table is full.');
   if (p.gone && game.players.some(x => x !== p && seated(x) && x.color === p.color)) p.color = freeColor(game);   // back after 15 minutes: the color may have gone to someone new
   if (!game.players.some(x => x.connected)) tableIsBack(game, p, now);
-  p.connected = true; p.disconnectedAt = null; p.gone = false;
+  p.connected = true; p.disconnectedAt = null; p.gone = false; delete p.graced;
   if (game.standInFor === p.id && onlyHostMoves(game)) { game.hostId = p.id; game.standInFor = null; }   // back while the stand-in still has nothing under way: the table is theirs again
   resumeWriting(game, now);
   if (a.seen) p.seen = cleanSeen([...(p.seen || []), ...a.seen]);
@@ -281,7 +288,11 @@ function tableIsBack(game, first, now) {
   const emptied = Math.max(...off.map(x => x.disconnectedAt));
   // Where only the host has a button, the first one back may stand in at once (the host has it again on returning)
   if (onlyHostMoves(game)) { for (const x of off) x.disconnectedAt = Math.max(x.disconnectedAt, now - HOST_AWAY_MS); return; }
-  for (const x of off) if (x !== first) x.disconnectedAt = emptied - x.disconnectedAt < AWAY_WAIT_WRITE_MS ? now + BACK_GRACE_MS : now - (emptied - x.disconnectedAt);
+  for (const x of off) {
+    if (x === first) continue;
+    // Once per absence: the one phone left on, dropping for a second now and then, is not a table coming back each time
+    if (!x.graced && emptied - x.disconnectedAt < AWAY_WAIT_WRITE_MS) { x.disconnectedAt = now + BACK_GRACE_MS; x.graced = true; } else x.disconnectedAt = now - (emptied - x.disconnectedAt);
+  }
 }
 // A phone that was off when the game ended says hello with the rating from before it; the room's own is a game ahead and stays
 function newerCareer(mine, theirs) {
@@ -294,20 +305,34 @@ function disconnect(game, a, now) {
   if (!p.connected) return;
   p.connected = false; p.disconnectedAt = now;
 }
+// Mid-game a seat is given up, not deleted: the score stays, it no longer deals and nothing waits for it
+function giveUpSeat(game, p, now) {
+  p.connected = false; p.disconnectedAt = p.disconnectedAt || now; p.gone = true;
+  (game.leavers || (game.leavers = {}))[String(p.name).toLowerCase()] = { score: p.score, deals: p.deals || 0 };
+}
+const leaverOf = (game, name) => { const l = game.leavers || {}, k = name.toLowerCase(); return Object.hasOwn(l, k) ? l[k] : undefined; };   // (a player can be called "constructor")
 function leave(game, a, now) {
   const p = player(game, a.pid);
   if (!p) return fail(game, 'Not at this table.');
   if (game.phase === 'lobby') game.players = game.players.filter(x => x.id !== p.id);
-  else { p.connected = false; p.disconnectedAt = p.disconnectedAt || now; p.gone = true; (game.leavers || (game.leavers = {}))[String(p.name).toLowerCase()] = { score: p.score, deals: p.deals || 0 }; say(game, `${firstName(p)} has left the table.`, now); }   // the score stays; the seat no longer deals
+  else { giveUpSeat(game, p, now); say(game, `${firstName(p)} has left the table.`, now); }
   assignDisplayNames(game);
   recolorLobby(game);
 }
 function remove(game, a, now) {
   if (a.by !== game.hostId) return fail(game, 'Only the host can do that.');
-  if (game.phase !== 'lobby') return fail(game, 'Players can be removed in the lobby only.');
   if (a.pid === game.hostId) return fail(game, 'The host stays.');
-  if (!player(game, a.pid)) return fail(game, 'Not at this table.');
-  game.players = game.players.filter(x => x.id !== a.pid);
+  const p = player(game, a.pid);
+  if (!p) return fail(game, 'Not at this table.');
+  // Mid-game (owner, Dec 29): only someone whose phone has been off a while. It is the same as if they had been away fifteen
+  // minutes: the table plays on without them, and if their phone comes back they are back in, score and all.
+  if (game.phase !== 'lobby') {
+    if (game.phase === 'ending') return fail(game, 'The game is over.');
+    if (p.gone) return;
+    if (!isOff(p, now)) return fail(game, `${firstName(p)} is here.`);
+    giveUpSeat(game, p, now);
+    say(game, `${firstName(p)} is out of the game.`, now);
+  } else game.players = game.players.filter(x => x.id !== p.id);
   assignDisplayNames(game);
   recolorLobby(game);
 }
@@ -866,7 +891,8 @@ function settle(game, now) {
   const awaited = away && player(game, waitedOnId(game));
   if (awaited && !awaited.gone && !game.dealerAwayNow) say(game, `${firstName(awaited)}’s phone has gone quiet.`, now);   // R12 (the host in the ending, S1)
   game.dealerAwayNow = away;
-  game.nextUpNow = nextDealerId(game, now);   // on the game, so "Sam deals next" is corrected on every phone when Sam's has been off two minutes
+  game.offNow = IN_ROUND.has(game.phase) ? game.players.filter(p => isOff(p, now)).map(p => p.id) : [];
+  game.nextUpNow = nextDealerId(game, now);   // on the game, so "Sam deals next" is corrected on every phone when Sam's has been off a while
   // R7: the vote closes on its own when everyone has voted or the clock runs out (a change, so it is broadcast)
   if (voteOpen(game) && votesIn(game, now)) { game.ending.voteClosed = true; resolveNight(game); }
 }
@@ -922,7 +948,7 @@ function viewFor(game, pid, now = Date.now()) {
     nextDealerId: nextDealerId(game, now), lastRound: endsAfterThisRound(game, now),
     players: game.players.map(p => ({
       id: p.id, name: p.name, displayName: p.displayName || p.name, color: p.color, score: p.score,
-      connected: p.connected, away: !p.connected && !p.gone, gone: !!p.gone,
+      connected: p.connected, away: !p.connected && !p.gone, gone: !!p.gone, off: IN_ROUND.has(game.phase) && isOff(p, now),   // off: long enough for the host to remove them
       wrote: game.subs[p.id] !== undefined,
       placed: late ? !!game.lateDone[p.id] : !!game.placed[p.id],
       chipsLeft: p.id === pid ? chipsLeft(game, p.id) : game.phase === 'bets' ? CHIPS : late ? blindLeft(p.id) : chipsLeft(game, p.id),   // what the others placed shows once everyone's is down, not before

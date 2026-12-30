@@ -124,6 +124,7 @@ function StepBtn(g, label, onclick, attrs = {}) {
 }
 
 // The step a tap is meant for, by the names `next.from` uses: the server ignores a tap whose step is already over
+const betStep = (g) => `${g.round}:${g.phase}`;   // which betting a bet was meant for
 const stepOf = (g) => (g.phase === 'ending' ? `ending:${g.step || 0}` : g.phase === 'flip' && g.flipped ? 'flipped' : g.phase);
 const cardId = () => (G() && G().cartoon ? G().cartoon.id : undefined);   // the cartoon a caption or a skip is meant for
 
@@ -901,17 +902,8 @@ function Lobby() {
     if (r === 'copied') flash('Link copied.');
   };
   const canShare = typeof navigator.share === 'function';
-  const removeRow = (p) => {
-    if (S.confirmRemove === p.id) {
-      return h('span', { class: 'confirm' },
-        TextBtn(`Remove ${shownName(p)}`, () => { S.confirmRemove = null; send({ type: 'remove', pid: p.id }); render(); }, { class: 'btn-text danger' }),
-        TextBtn('Keep', () => { S.confirmRemove = null; render(); }));
-    }
-    return h('button', { class: 'x', 'aria-label': `Remove ${shownName(p)}`, onclick: () => {
-      S.confirmRemove = p.id; render();
-      clearTimeout(S.confirmTimer); S.confirmTimer = setTimeout(() => { if (S.confirmRemove === p.id) { S.confirmRemove = null; render(); } }, 4000);
-    } }, '×');
-  };
+  const removeRow = (p) => (S.confirmRemove === p.id ? RemoveAsk(p)
+    : h('button', { class: 'x', 'aria-label': `Remove ${shownName(p)}`, onclick: () => askRemove(p) }, '×'));
   const ask = LeaveCtl();   // the same Leave → "Leave the table? Leave · Stay" as every in-room screen; the title steps aside for it
   const asking = ask && ask.classList.contains('leave-confirm');
   return h('main', { class: 'screen lobby' },
@@ -979,6 +971,14 @@ function tidyDraft(text, typos = []) {
   if (t && !/[.!?…"’”)\]]$/.test(t)) t += '.';
   return t;
 }
+// The host removes a player in two taps: the first asks, for four seconds (the lobby's ×; between rounds, a phone that is off)
+function askRemove(p) {
+  S.confirmRemove = p.id; render();
+  clearTimeout(S.confirmTimer); S.confirmTimer = setTimeout(() => { if (S.confirmRemove === p.id) { S.confirmRemove = null; render(); } }, 4000);
+}
+const RemoveAsk = (p) => h('span', { class: 'confirm' },
+  TextBtn(`Remove ${shownName(p)}`, () => { S.confirmRemove = null; send({ type: 'remove', pid: p.id }); render(); }, { class: 'btn-text danger' }),
+  TextBtn('Keep', () => { S.confirmRemove = null; render(); }));
 function firstGame(g) {
   if (typeof g.firstGame === 'boolean') return g.firstGame;
   if (S.demo) return false;
@@ -1002,7 +1002,7 @@ function Write(g, moment) {
     parts.push(h('p', { class: 'line ink' }, 'Fix the spelling? ', t.typos.map((x, i) => h('span', null, i ? ', ' : '', h('i', null, x.from), ' → ', h('i', null, x.to)))));
     const answer = (fix) => {
       S.captionCid = send({ type: 'caption', text: S.draft, cartoonId: cardId(), [fix ? 'fix' : 'keep']: true });
-      holdTaps(); S.typo = null; S.sentDraft = tidyDraft(S.draft, fix ? t.typos : []); render();
+      holdTaps(); S.typo = null; S.sentDraft = tidyDraft(S.draft, fix ? t.typos : []); if (!S.demo && m) m.wrote = true; keepDraft(); render();
     };
     parts.push(h('div', { class: 'btn-row' }, Secondary('Keep it', () => answer(false)), Primary('Fix it', () => answer(true))));
     return parts;
@@ -1031,6 +1031,7 @@ function Write(g, moment) {
     S.captionCid = send({ type: 'caption', text, cartoonId: cardId() });
     S.sentDraft = tidyDraft(text);
     if (S.demo) return;
+    keepDraft();
     holdTaps(); m.wrote = true; render();   // optimistic: the waiting line until the state arrives
   };
   const left = 100 - cpLen(S.draft);
@@ -1039,7 +1040,7 @@ function Write(g, moment) {
     h('textarea', { class: 'field', id: 'caption', name: 'caption', rows: '2', maxlength: '100', autocomplete: 'off', autocapitalize: 'sentences', placeholder: 'Write a fake caption.', enterkeyhint: 'send',
       onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } },
       oninput: (e) => {
-        S.draft = e.target.value.replace(/\n/g, ' ');
+        S.draft = e.target.value.replace(/\n/g, ' '); keepDraft();
         autosize(e.target);
         const n = 100 - cpLen(S.draft);
         const c = document.getElementById('count'); if (c) { c.textContent = countText(n); c.classList.toggle('over', n < 0); }
@@ -1184,7 +1185,7 @@ export function betLine(g, b = betInfo(g)) {
   if (b.sittingOut) return 'You join in the next round.';
   if (b.done) {
     const n = b.placed ? ((g.myBet && g.myBet.chips) || []).length : 0;
-    if (n) return 'Placed.';
+    if (n) return b.late ? 'Placed. Hidden until everyone is done.' : 'Placed.';
     return b.placed ? 'Passed.' : 'No chips in hand.';
   }
   const s = b.staged;
@@ -1211,7 +1212,7 @@ function instructLine(g, b) {
 // Every instruction the two-row strip can show this round, for the height reserved once per round (fitPlay: no shift)
 function stripLines(g) {
   const longest = g.players.map(shownName).sort((a, b) => b.length - a.length)[0] || 'Someone';
-  return ['Placed.', 'Passed.', 'No chips in hand.', 'You join in the next round.',
+  return ['Placed. Hidden until everyone is done.', 'Passed.', 'No chips in hand.', 'You join in the next round.',
     'Which one is real? Place 1 or 2 chips.', 'One chip picked. Add one, or tap Place.',
     'Last chip. 1 point if it’s on the real one.', 'Last chips. 1 point each on the real one.', 'Last chip picked. Tap Place.',
     'Blind Double Down. Tap Place.', 'Double Down. Tap Place.', 'Two chips picked. Tap Place.',
@@ -1247,7 +1248,7 @@ function BetUI(g) {
   const lift = (c) => { const i = staged.lastIndexOf(c.key); if (i >= 0) staged.splice(i, 1); refresh(); };
   const liftLast = () => { staged.pop(); refresh(); };
   const left = max - staged.length;
-  const place = () => once('bet', () => { send({ type: 'bet', chips: staged.slice() }); if (!S.demo) { g.myBet = { placed: true, chips: staged.slice() }; render(); } });
+  const place = () => once('bet', () => { send({ type: 'bet', chips: staged.slice(), at: betStep(g) }); if (!S.demo) { g.myBet = { placed: true, chips: staged.slice() }; render(); } });
   // The button says what it places: "Place one chip" / "Place two chips"; with nothing staged it waits, disabled
   const placeLabel = staged.length === 2 ? 'Place two chips' : staged.length === 1 ? 'Place one chip' : 'Place';
   return [
@@ -1259,7 +1260,7 @@ function BetUI(g) {
     CaptionList(g, { staged, tap, lift, tappable: (c) => !c.mine, showChips: late, stage: true }),
     late
       ? h('div', { class: 'btn-row' },
-        Secondary('Pass', () => once('pass', () => { send({ type: 'pass' }); if (!S.demo) { g.myBet = { placed: true, chips: [] }; render(); } })),
+        Secondary('Pass', () => once('pass', () => { send({ type: 'pass', at: betStep(g) }); if (!S.demo) { g.myBet = { placed: true, chips: [] }; render(); } })),
         Primary(placeLabel, place, { disabled: staged.length === 0 }))
       : Primary(placeLabel, place, { disabled: staged.length === 0 }),
   ];
@@ -1437,7 +1438,11 @@ function Scores(g) {
   const high = Math.max(...rows.map((p) => p.score)); const lead = rows.filter((p) => p.score === high);
   const leads = last && high > 0 ? `That was the last round. ${names(lead)} ${lead.length > 1 || lead[0].id === S.you ? 'finish' : 'finishes'} on ${high}.` : high > 0 ? `${names(lead)} ${lead.length > 1 || lead[0].id === S.you ? 'lead' : 'leads'} the game with ${high}.` : '';
   const deals = !last && nd ? ` ${nd === S.you ? 'You deal' : `${nameOf(nd)} deals`} next.` : '';
-  return [hero, list, h('p', { class: 'next-up' }, (leads + deals).trim()),
+  // The host may take someone whose phone has been off a while out of the game, so nothing waits for them again
+  const off = isHost() && !last ? rows.filter((p) => p.off && p.id !== S.you) : [];
+  const away = off.length ? h('p', { class: 'off-line' }, off.map((p) => (S.confirmRemove === p.id ? RemoveAsk(p)
+    : h('span', null, `${poss(shownName(p))} phone is off. `, TextBtn('Remove', () => askRemove(p), { 'aria-label': `Remove ${shownName(p)}` }))))) : null;
+  return [hero, list, h('p', { class: 'next-up' }, (leads + deals).trim()), away,
     isDealer() ? DealerNext(g, last ? 'See the results' : 'Next round', 'scores') : waitLine(`Waiting for ${dealerName()}.`)];
 }
 function Unknown() { return [Line('One moment.')]; }
@@ -1524,6 +1529,9 @@ function Ending(oldPrint) {
     const winnerBlock = h('div', { class: 'winner' },
       h('p', { class: 'nm' }, w.length > 1 ? `${listNames(w)} share it.` : `${w[0] || ''} wins.`),
       h('p', { class: 'sub' }, g.round > 1 ? `${g.round} rounds.` : ''));
+    // Level on points, one winner: say what settled it (the chips on their fakes), or the two equal totals below make no sense
+    const winner1 = w.length === 1 && (e.standings || []).find((s) => s.pid === e.winnerIds[0]);
+    if (winner1 && e.standings.some((s) => s.pid !== winner1.pid && s.score === winner1.score)) winnerBlock.appendChild(h('p', { class: 'sub' }, 'Tied on points. More chips on their fakes.'));
     const best = bestFake(e, (e.winnerIds || [])[0]);
     if (best && best.caption) winnerBlock.appendChild(h('p', { class: 'best' }, h('span', { class: 'caption' }, `“${best.caption}”`), h('span', { class: 'sc credit' }, `${w.length > 1 ? `${w[0]} · ` : ''}fooled ${numWord(best.fooled)}`)));
     body.appendChild(winnerBlock);
@@ -1654,6 +1662,24 @@ function dropOldDraft(g) {
   S.writeKey = key; S.typo = null; S.captionCid = null;
   if (key) { S.draft = ''; S.sentDraft = null; }
 }
+// A half-written caption outlives the page: phones drop one that is out of sight, and a pull can reload it. (This tab only.)
+const draftNow = () => { const g = S.view; return g && g.phase === 'write' && g.cartoon ? { code: g.code, cartoonId: g.cartoon.id, draft: S.draft, sentDraft: S.sentDraft, captionCid: S.captionCid } : null; };
+function keepDraft() { if (!S.demo) try { sessionStorage.setItem('cc.draft', JSON.stringify(draftNow())); } catch (e) { /* kept in memory only */ } }
+// Another player's move can arrive while this phone's own is still on its way: what was just sent stays sent on the screen
+function stillSending(g) {
+  const p = g.players.find((x) => x.id === S.you);
+  for (const m of net.unanswered()) {
+    if (m.type === 'caption' && g.phase === 'write' && g.cartoon && m.cartoonId === g.cartoon.id) { if (p) p.wrote = true; }
+    else if ((m.type === 'bet' || m.type === 'pass') && m.at === betStep(g) && g.myBet && !g.myBet.placed) g.myBet = { placed: true, chips: m.chips || [] };
+  }
+}
+// Did it land after all? The table's own state says so
+function landed(g, m) {
+  const p = g && g.players.find((x) => x.id === S.you);
+  if (!p) return true;
+  if (m.type === 'caption') return g.phase === 'write' && g.cartoon && g.cartoon.id === m.cartoonId ? !!p.wrote : true;   // the writing is over: the next screen says if it ended without theirs
+  return m.at === betStep(g) ? !!(g.myBet && g.myBet.placed) : m.type === 'pass' || (g.captions || []).some((c) => (c.chips || []).some((ch) => ch.placedBy === S.you));
+}
 // The Gallery is open while nothing is being played: in the lobby and at the end. When a game starts it is over.
 const inGallery = () => S.route === 'gallery' && !!S.view && (S.view.phase === 'lobby' || S.view.phase === 'ending');
 function wire() {
@@ -1662,6 +1688,7 @@ function wire() {
     // A refusal clears with the next state; the "didn't go through" notice (S10) keeps its four seconds
     if (!(S.errorSticky && S.errorAt && now() - S.errorAt < 4000)) { S.error = null; S.errorAt = null; S.errorSticky = false; }
     S.serverView = JSON.stringify(m.game);
+    stillSending(m.game);
     if (S.netDown) { S.netDown = 0; clearTimeout(S.netTimer); }
     dropOldDraft(m.game);
     if (S.returning) {
@@ -1710,8 +1737,8 @@ function wire() {
     const c = S.carry; S.carry = null;
     if (!c || g.phase !== 'write' || c.code !== g.code || !g.cartoon || c.cartoonId !== g.cartoon.id) return;
     S.draft = c.draft || ''; S.sentDraft = c.sentDraft || null; S.captionCid = c.captionCid || null;
+    if (S.sentDraft && !me().wrote && !S.captionCid) S.sentDraft = null;
   }
-  const draftNow = () => { const g = S.view; return g && g.phase === 'write' && g.cartoon ? { code: g.code, cartoonId: g.cartoon.id, draft: S.draft, sentDraft: S.sentDraft, captionCid: S.captionCid } : null; };
   net.on('replaced', () => { S.carry = draftNow(); offTable(); S.error = null; go('elsewhere'); });
   net.on('reload', (carry) => { carry.app = draftNow(); });
   net.on('ack', (m) => { if (m && m.text && S.captionCid && m.cid === S.captionCid) { S.sentDraft = m.text; if (S.route === 'game') render(); } });
@@ -1729,9 +1756,8 @@ function wire() {
   net.on('open', () => { /* the first state clears the line */ });
   // S10: an unacked caption or bet older than 15 s is not replayed; say so once, so the rollback explains itself
   net.on('dropped', (m) => {
-    if (!m || !m.msg || !['caption', 'bet', 'pass'].includes(m.msg.type)) return;
-    S.error = 'That didn’t go through. Try again.'; S.errorAt = now(); S.errorSticky = true;
-    if (S.view && S.serverView) S.view = JSON.parse(S.serverView);
+    if (!m || !m.msg || !['caption', 'bet', 'pass'].includes(m.msg.type) || landed(S.view, m.msg)) return;
+    S.error = m.msg.type !== 'caption' && m.msg.at !== betStep(S.view) ? 'Your bet didn’t go through.' : 'That didn’t go through. Try again.'; S.errorAt = now(); S.errorSticky = true;
     if (S.route === 'game') render();
   });
 }
@@ -1756,6 +1782,7 @@ export function boot() {
       if (params.get('draft')) S.draft = params.get('draft');
       if (params.get('error')) { S.error = params.get('error'); S.errorAt = f.now; }
       if (params.get('staged')) { S.staged = params.get('staged').split(','); S.stagedKey = `${f.game.code}:${f.game.round}:${f.game.phase}`; }
+      if (params.get('remove')) S.confirmRemove = params.get('remove');   // the host's Remove, asked once
       if (params.get('leave')) S.leaveAsk = f.now;   // the inline "Leave the table?" confirm, for the shots
       if (params.get('steal')) S.stealStage = { key: `${f.game.code}:${f.game.round}:steal`, chipId: params.get('steal') };
       if (params.get('typo')) S.typo = { typos: params.get('typo').split(',').map((t) => { const [from, to] = t.split(':'); return { from, to }; }) };
@@ -1772,7 +1799,7 @@ export function boot() {
   const room = net.store.get('cc.room', null);
   const seatFor = (c) => c && net.store.get('cc.seat.' + c, null);
   const carry = net.carried;                                  // this page reloaded itself for an update
-  S.carry = (carry && carry.app) || null;
+  S.carry = (carry && carry.app) || net.inTab('cc.draft', null);   // or the phone dropped the page while its player was elsewhere
   const going = (carry && carry.want) || null;                 // where it was going: back to a seat, or a first hello
   const code = (going && going.code) || urlCode;
   const back = code ? (seatFor(code) ? code : null) : going ? null : (seatFor(room) ? room : null);

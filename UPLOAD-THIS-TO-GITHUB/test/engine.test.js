@@ -400,7 +400,7 @@ test('leaving mid-game keeps the score, frees the deal; the host passes when gon
 });
 
 /* ── dealer away ── */
-test('dealer away: after 120 s the mover sees the button; move_on makes the dealer’s choices', () => {
+test('dealer away: after a while the mover sees the button; move_on makes the dealer’s choices', () => {
   const t = tableWhere(faceDownIsFake, { n: 4 });
   const [nick, sam, dana, lee] = t.pids;
   t.next('read');
@@ -445,7 +445,7 @@ test('dealer away: after 120 s the mover sees the button; move_on makes the deal
   const u = tableWhere(faceDownIsFake);
   u.next('read');
   u.do({ type: 'disconnect', pid: u.pid(1) }); u.do({ type: 'disconnect', pid: u.pid(0) });
-  u.tick(E.DEALER_AWAY_MS + 1);
+  u.tick(E.DEALER_AWAY_MS + 1); u.beat();   // the betting closed on its clock meanwhile
   assert.equal(u.view(u.pid(2)).moverId, u.pid(2));
   u.do({ type: 'connect', pid: u.pid(0) });
   assert.equal(u.view(u.pid(2)).dealerAway, false);

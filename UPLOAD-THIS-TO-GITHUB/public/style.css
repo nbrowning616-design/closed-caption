@@ -538,6 +538,8 @@ li.mine .cap-letter { color: var(--muted); }
 .points-list .top .name, .points-list .you .name { font-weight: 600; }
 .points-list .why { font-size: 15px; line-height: 1.3; padding: 1px 0 0 23px; }
 .next-up { text-align: center; font-size: 17px; line-height: 1.3; }
+.off-line { display: flex; flex-direction: column; align-items: center; font-size: 15px; color: var(--muted); }
+.off-line .btn-text { padding: 0 6px; } .off-line .confirm { display: inline-flex; } .off-line .btn-text.danger { color: var(--accent); text-decoration-color: var(--accent); }
 .screen[data-fit="1"] .points-list { --pad: 7px; }
 .screen[data-fit="2"] .points-list { --pad: 5px; } .screen[data-fit="3"] .points-list { --pad: 3px; }
 .screen[data-fit="2"] .hero-name, .screen[data-fit="3"] .hero-name { font-size: 34px; } .screen[data-fit="2"] .hero-pts, .screen[data-fit="3"] .hero-pts { font-size: 32px; }

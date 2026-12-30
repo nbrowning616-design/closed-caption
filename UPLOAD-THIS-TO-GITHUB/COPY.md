@@ -35,7 +35,7 @@ an end card. The strip reads How to play.
 | 3 | Blind bets | Two chips. Bet one or both on the caption you think is real, not your own. → (one picked) Add another, or tap Place and keep one for later. Two on one caption is a Double Down. → (two picked) Tap Place. Bets stay secret until the betting closes. | Waits for your taps (your own is not tappable); a ghost ring per tap. Place moves on; else 5 s after the second tap, 12 s after a lone one, 24 s untouched. |
 | 4 | The steal | Say you put both on C. The dealer, Nick, now steals one chip: Dana’s. | The steal card: "Nick took Dana’s chip.", the caption it was on, where its points go. |
 | 5 | The turn | The Closed Caption turns from red to green. It could still be real or fake. | The full-screen Closed Caption, red then green with Sam's fake. |
-| 6 | The last bets | Kept a chip? Bet it now, still in secret. It pays less, because you know more. | The green block at the head of the list; the late clock (20 s); your hand is empty. |
+| 6 | The last bets | Kept a chip? Bet it now. It stays hidden until everyone is done, and pays 1 point. | The green block at the head of the list; the late clock (20 s); your hand is empty. |
 | 7 | The real caption | Then the real caption, in black and gold. An early chip on it pays 2, a late one 1. | C, full screen under its cartoon. "You picked it." |
 | 8 | Who wrote what | Your fake got more votes than the real one, so it beat it. One vote per person. | "Your fake beat the real caption.", B tagged at three votes, C in black and gold at one. |
 | 9 | The points | Two points for every chip on your fake. The dealer gets 4 if nobody else picks the real one. | "Most points this round", You, +10; the table with the reasons. |
@@ -74,6 +74,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Lobby | header links (C24 b) | guest: How to play · Gallery (How to play returns to the lobby) · host: Gallery |
 | Lobby | host invite (C27) | the QR, the big code, Send the link / Copy link — no printed URL |
 | Lobby | seat tags | you · host · away |
+| The points | host, a phone off 30 s | Sam’s phone is off. Remove → Remove Sam · Keep (4 s) · then: Sam is out of the game. |
 | Lobby | remove | × → Remove Sam · Keep (4 s) |
 | Every in-room screen | leave control, and the phone's Back at a table | Leave → Leave the table? Leave · Stay (4 s, inline) |
 | Any round screen | joined mid-round | You join in the next round. |
@@ -175,7 +176,7 @@ the rest goes on; the demo also plays itself, and waits while the cartoon is enl
 | Table skipped a cartoon | The table skipped that one. |
 | Skip vote short by one | One more to skip. |
 | Player joined mid-game | Dana joined in last place. |
-| Dealer's (or, in the ending, host's) phone away, 2 min | Sam’s phone has gone quiet. |
+| Dealer's (or, in the ending, host's) phone away, 30 s | Sam’s phone has gone quiet. |
 | Moved on without the dealer or host | The table moved on without Sam. |
 | New host | Sam is hosting now. |
 | The steal (not shown: the card says it) | Nick takes Sam’s chip. |
