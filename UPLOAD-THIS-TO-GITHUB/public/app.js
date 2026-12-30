@@ -872,7 +872,7 @@ async function shareInvite(text) {
   try { await navigator.share({ text }); return 'shared'; } catch (e) { return e && e.name === 'AbortError' ? 'shared' : 'refused'; }
 }
 const onApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const canText = () => onApple() || /Android|Mobi/.test(navigator.userAgent);
+const canText = () => onApple() || /Android|Mobi/.test(navigator.userAgent) || !!S.demo;   // the sample screens show what a phone shows
 const smsLink = (text) => `sms:${onApple() ? '&' : '?'}body=${encodeURIComponent(text)}`;   // a new message with the words in it, nobody picked yet
 // B16: the lobby after Play again remembers the game just played
 function lastGameLine(g) {
