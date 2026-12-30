@@ -353,10 +353,12 @@ button.cap-tap:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .caps li.facedown .cap-body { flex-direction: column; align-items: stretch; gap: 2px; }
 .fd-label { display: block; font-weight: 600; font-size: 17px; line-height: 1.2; font-variant-caps: all-small-caps; letter-spacing: 0.06em; }
 .fd-hidden { display: block; font-size: 16px; line-height: 1.3; }
-.caps li.facedown .you-tag { font-size: inherit; color: inherit; }
+.caps li.facedown .you-tag { font-size: inherit; color: inherit; white-space: inherit; }
+.caps.stage .fd-label { white-space: nowrap; }
+@media (max-width: 389px) { .fd-label { font-size: 15px; letter-spacing: 0.03em; } }   /* its name and its question stay on one line beside the chip column */
 /* chips on the red block sit on paper, so every player's color reads */
-.caps li.facedown .cap-meta.chips { margin-top: 5px; }
-.caps li.facedown.hidden .cap-meta.chips { align-self: flex-start; flex-basis: auto; margin-top: 5px; padding: 3px 9px; border-radius: 12px; background: var(--paper); color: var(--ink); }
+.caps li.facedown .cap-meta.chips { margin-top: 5px; align-self: flex-start; }
+.caps li.facedown.hidden .cap-meta.chips { flex-basis: auto; margin-top: 5px; padding: 3px 9px; border-radius: 12px; background: var(--paper); color: var(--ink); }
 .caps li.facedown.hidden .cap-stage .chip { box-shadow: 0 0 0 2px var(--paper); }
 .caps li.facedown .cap-stage .chip.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--paper); }
 /* six captions or more: the block gives back what it can */
@@ -832,7 +834,7 @@ button.cap-tap:not([disabled]):active { background: rgba(20,20,20,0.05); }
 .screen.play[data-tight] .caps li.facedown .cap-meta.chips { margin-top: 2px; }
 .screen.play[data-tight] .caps li.facedown.hidden .cap-meta.chips { padding: 0 8px; }
 /* from the third step the chips follow the last word instead of taking a line of their own, and so does the hidden one's note */
-.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-body, .facedown .cap-body) { display: block; }
+.screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-body, .facedown .cap-body) { display: block; font-size: var(--tight-cap); line-height: 1.25; }   /* or the line keeps the height of the larger type around it */
 .screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps :is(.cap-text, .fd-label, .fd-hidden) { display: inline; margin-right: 8px; }
 .screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps .cap-meta { gap: 2px 10px; min-height: 0; margin: 0; vertical-align: middle; }
 .screen.play:is([data-tight="3"], [data-tight="4"], [data-tight="5"]) .caps.steal .cap-meta { gap: 8px 10px; }
